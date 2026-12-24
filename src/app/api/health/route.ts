@@ -1,17 +1,16 @@
-import { NextResponse } from 'next/server';
-import { isDatabaseConfigured } from '@/db';
-
+import { getDb } from '@/db';
+import { sql } from 'drizzle-orm';
 export async function GET() {
-  const hasGemini = Boolean(
-    process.env.GEMINI_API_KEY || process.env.GOOGLE_GENERATIVE_AI_API_KEY
-  );
-  const hasDatabase = isDatabaseConfigured();
-
-  return NextResponse.json({
-    status: 'ok',
-    service: 'AECS English Learning Platform (Abroad Education Consultancy Services)',
-    databaseConfigured: hasDatabase,
-    geminiConfigured: hasGemini,
-    timestamp: new Date().toISOString(),
-  });
+  try {
+    if ((process.env.AUTH_SECRET || process.env.JWT_SECRET || '').length < 32) throw Error();
+    await getDb().execute(sql`select students.version,events.used from students,events limit 0`);
+    return Response.json({
+      status: 'ready',
+      geminiConfigured: Boolean(
+        process.env.GEMINI_API_KEY || process.env.GOOGLE_GENERATIVE_AI_API_KEY,
+      ),
+    });
+  } catch {
+    return Response.json({ status: 'unavailable' }, { status: 503 });
+  }
 }

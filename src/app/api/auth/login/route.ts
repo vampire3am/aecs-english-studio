@@ -7,7 +7,7 @@ import { setStudentSessionCookie, verifyPassword } from '@/lib/auth';
 
 const loginSchema = z.object({
   email: z.string().email('Valid email required'),
-  password: z.string().min(1, 'Password required'),
+  password: z.string().max(256).min(1, 'Password required'),
 });
 
 export async function POST(req: Request) {
@@ -15,7 +15,7 @@ export async function POST(req: Request) {
     if (!isDatabaseConfigured()) {
       return NextResponse.json(
         { error: 'Database is not configured yet. Connect Neon Postgres first.' },
-        { status: 503 }
+        { status: 503 },
       );
     }
 
@@ -24,24 +24,17 @@ export async function POST(req: Request) {
     if (!parsed.success) {
       return NextResponse.json(
         { error: parsed.error.issues[0]?.message ?? 'Invalid credentials' },
-        { status: 400 }
+        { status: 400 },
       );
     }
 
     const email = parsed.data.email.trim().toLowerCase();
     const db = getDb();
 
-    const [student] = await db
-      .select()
-      .from(students)
-      .where(eq(students.email, email))
-      .limit(1);
+    const [student] = await db.select().from(students).where(eq(students.email, email)).limit(1);
 
     if (!student || !verifyPassword(parsed.data.password, student.passwordHash)) {
-      return NextResponse.json(
-        { error: 'Invalid email or password.' },
-        { status: 401 }
-      );
+      return NextResponse.json({ error: 'Invalid email or password.' }, { status: 401 });
     }
 
     const today = new Date().toISOString().slice(0, 10);
@@ -57,6 +50,7 @@ export async function POST(req: Request) {
 
     await setStudentSessionCookie({
       studentId: student.id,
+      version: student.version,
       email: student.email,
       fullName: student.fullName,
       age: student.age,
@@ -72,14 +66,11 @@ export async function POST(req: Request) {
         level: student.level,
         xp: student.xp,
         streak: newStreak,
-        hearts: 5,
+        hearts: student.lastActiveDate === today ? student.hearts : 5,
       },
     });
   } catch (error) {
     console.error('Login error:', error);
-    return NextResponse.json(
-      { error: 'Unable to sign in right now.' },
-      { status: 500 }
-    );
+    return NextResponse.json({ error: 'Unable to sign in right now.' }, { status: 500 });
   }
 }

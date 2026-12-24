@@ -1,3 +1,5 @@
+import { GRAMMAR_TOPICS } from '@/data/curriculum';
+import { practice, issue, fail } from '@/lib/practice';
 import { NextResponse } from 'next/server';
 import { desc, eq } from 'drizzle-orm';
 import { z } from 'zod';
@@ -8,74 +10,96 @@ import { BOOKS_LIBRARY } from '@/data/books';
 import { generateUniqueQuestion } from '@/lib/gemini';
 
 const requestSchema = z.object({
-  topicSlug: z.string().default('present-simple'),
-  difficulty: z
-    .enum(['beginner', 'easy', 'intermediate', 'hard'])
-    .default('beginner'),
-  preferredType: z
-    .enum(['multiple_choice', 'tile_builder', 'fill_blank'])
-    .optional(),
-  avoidPrompts: z.array(z.string()).optional().default([]),
+  chapter: z.number().int().min(0).default(0),
+  mode: z.enum(['reading', 'listening']).default('reading'),
+  topicSlug: z.string().max(120).default('present-simple'),
+  difficulty: z.enum(['beginner', 'easy', 'intermediate', 'hard']).default('beginner'),
+  preferredType: z.enum(['multiple_choice', 'tile_builder', 'fill_blank']).optional(),
+  avoidPrompts: z.array(z.string().max(2000)).max(30).optional().default([]),
   bookSlug: z.string().optional(),
 });
 
 export async function POST(req: Request) {
-  try {
-    const session = await getStudentSession();
-    const body = await req.json();
-    const parsed = requestSchema.safeParse(body);
+  return practice(req, async (id, ageLimit) => {
+    try {
+      const session = await getStudentSession();
+      const body = await req.json();
+      const parsed = requestSchema.safeParse(body);
 
-    if (!parsed.success) {
-      return NextResponse.json(
-        { error: 'Invalid question request' },
-        { status: 400 }
-      );
-    }
-
-    const { topicSlug, difficulty, preferredType, avoidPrompts, bookSlug } =
-      parsed.data;
-
-    let dbAvoidPrompts: string[] = [];
-    if (session && isDatabaseConfigured()) {
-      try {
-        const db = getDb();
-        const recent = await db
-          .select({ questionText: questionHistory.questionText })
-          .from(questionHistory)
-          .where(eq(questionHistory.studentId, session.studentId))
-          .orderBy(desc(questionHistory.createdAt))
-          .limit(20);
-        dbAvoidPrompts = recent.map((r) => r.questionText);
-      } catch {
-        // Ignore DB read error for non-blocking question generation
+      if (!parsed.success) {
+        return NextResponse.json({ error: 'Invalid question request' }, { status: 400 });
       }
-    }
 
-    let bookContext: { title: string; excerpt: string } | undefined;
-    if (bookSlug) {
-      const book = BOOKS_LIBRARY.find((b) => b.slug === bookSlug);
-      if (book && book.chapters.length > 0) {
-        const chapter =
-          book.chapters[Math.floor(Math.random() * book.chapters.length)];
-        bookContext = { title: book.title, excerpt: chapter.content };
+      const { topicSlug, difficulty, preferredType, avoidPrompts, bookSlug } = parsed.data;
+
+      const topic = GRAMMAR_TOPICS.find((t) => t.slug === topicSlug);
+      if (!topic || (ageLimit < 13 && topic.difficulty === 'hard' && !bookSlug))
+        return fail('Choose a different topic.');
+      let dbAvoidPrompts: string[] = [];
+      if (session && isDatabaseConfigured()) {
+        try {
+          const db = getDb();
+          const recent = await db
+            .select({ questionText: questionHistory.questionText })
+            .from(questionHistory)
+            .where(eq(questionHistory.studentId, session.studentId))
+            .orderBy(desc(questionHistory.createdAt))
+            .limit(20);
+          dbAvoidPrompts = recent.map((r) => r.questionText);
+        } catch {
+          // Ignore DB read error for non-blocking question generation
+        }
       }
+
+      let bookContext: { title: string; excerpt: string } | undefined;
+      if (bookSlug) {
+        const book = BOOKS_LIBRARY.find((b) => b.slug === bookSlug);
+        if (!book || book.minAge > ageLimit || !book.chapters[parsed.data.chapter]) return fail();
+        {
+          const chapter = book.chapters[parsed.data.chapter];
+          bookContext = { title: book.title, excerpt: chapter.content };
+        }
+      }
+
+      const question = await generateUniqueQuestion({
+        topicSlug,
+        difficulty,
+        age: session?.age ?? 12,
+        preferredType,
+        avoidPrompts: [...new Set([...avoidPrompts, ...dbAvoidPrompts])],
+        bookContext,
+      });
+
+      if (bookContext && !question.aiPowered) {
+        const passage =
+          bookContext.excerpt.split(/(?<=[.!?])\s+/).find((s) => /[A-Za-z]{5,}/.test(s)) ??
+          bookContext.excerpt;
+        const words = passage.match(/\b[A-Za-z]{5,}\b/g);
+        const word =
+          words?.[Math.floor(Math.random() * Math.min(8, words.length))] || passage.split(' ')[0];
+        Object.assign(question, {
+          type: 'fill_blank',
+          prompt: passage.replace(word, '____'),
+          instruction: 'Complete this line from the chapter.',
+          correctAnswer: word,
+          explanation: 'From ' + bookContext.title,
+          tiles: undefined,
+          options: undefined,
+        });
+      }
+      const { correctAnswer, explanation, ...visible } = question;
+      const key = await issue(id, 'quiz', {
+        slug: bookSlug ? [parsed.data.mode, bookSlug, parsed.data.chapter].join(':') : topicSlug,
+        category: bookSlug ? parsed.data.mode : topic.category,
+        bookSlug,
+        correctAnswer,
+        explanation,
+        prompt: question.prompt,
+      });
+      return NextResponse.json({ question: { ...visible, key } });
+    } catch (error) {
+      console.error('Generate question error:', error);
+      return NextResponse.json({ error: 'Failed to generate question' }, { status: 500 });
     }
-
-    const question = await generateUniqueQuestion({
-      topicSlug,
-      difficulty,
-      age: session?.age ?? 12,
-      preferredType,
-      avoidPrompts: [...new Set([...avoidPrompts, ...dbAvoidPrompts])],
-      bookContext,
-    });
-
-    return NextResponse.json({ question });
-  } catch (error) {
-    console.error('Generate question error:', error);
-    return NextResponse.json(
-      { error: 'Failed to generate question' },
-      { status: 500 }
-    );
-  }
+  });
 }

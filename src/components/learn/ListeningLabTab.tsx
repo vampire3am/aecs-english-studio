@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Eye, EyeOff, Headphones, Sparkles, Square, Volume2 } from 'lucide-react';
 import { BOOKS_LIBRARY, type BookItem } from '@/data/books';
 import { DIFFICULTY_META, GRAMMAR_TOPICS, type Difficulty } from '@/data/curriculum';
@@ -12,10 +12,8 @@ interface ListeningLabTabProps {
 }
 
 export function ListeningLabTab({ age, onStatsUpdate }: ListeningLabTabProps) {
-  const ageBooks =
-    age >= 13
-      ? BOOKS_LIBRARY.filter((b) => b.minAge >= 13)
-      : BOOKS_LIBRARY.filter((b) => b.minAge < 13);
+  useEffect(() => () => window.speechSynthesis?.cancel(), []);
+  const ageBooks = BOOKS_LIBRARY.filter((b) => b.minAge <= age);
 
   const [tier, setTier] = useState<'all' | Difficulty>('all');
   const [accent, setAccent] = useState<'en-US' | 'en-GB' | 'en-AU'>('en-GB');
@@ -24,21 +22,24 @@ export function ListeningLabTab({ age, onStatsUpdate }: ListeningLabTabProps) {
   const [rate, setRate] = useState(1.0);
   const [quizBook, setQuizBook] = useState<BookItem | null>(null);
 
-  const filtered =
-    tier === 'all'
-      ? ageBooks
-      : ageBooks.filter((b) => b.difficulty === tier);
+  const filtered = tier === 'all' ? ageBooks : ageBooks.filter((b) => b.difficulty === tier);
 
-  const chapter = selectedBook.chapters[0];
+  const [track, setTrack] = useState(0);
+  const chapter = selectedBook.chapters[track] ?? selectedBook.chapters[0];
 
   const playAudio = () => {
-    if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+    if (!('speechSynthesis' in window)) {
+      setShowTranscript(true);
+      alert('Speech unavailable. Read the transcript instead.');
+      return;
+    }
     window.speechSynthesis.cancel();
     const utter = new SpeechSynthesisUtterance(
-      `${selectedBook.title}. ${chapter.title}. ${chapter.content}`
+      `${selectedBook.title}. ${chapter.title}. ${chapter.content}`,
     );
     utter.lang = accent;
     utter.rate = rate;
+    utter.onerror = () => setShowTranscript(true);
     window.speechSynthesis.speak(utter);
   };
 
@@ -51,20 +52,30 @@ export function ListeningLabTab({ age, onStatsUpdate }: ListeningLabTabProps) {
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap gap-2">
-        {(['all', 'beginner', 'easy', 'intermediate', 'hard'] as const).map((t) => (
-          <button
-            key={t}
-            type="button"
-            onClick={() => setTier(t)}
-            className={`rounded-xl px-4 py-2 text-xs font-extrabold capitalize transition ${
-              tier === t
-                ? 'bg-[#2546b0] text-white'
-                : 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-50'
-            }`}
-          >
-            {t}
-          </button>
-        ))}
+        {(['all', 'beginner', 'easy', 'intermediate', 'hard'] as const)
+          .filter((t) => t === 'all' || ageBooks.some((b) => b.difficulty === t))
+          .map((t) => (
+            <button
+              key={t}
+              type="button"
+              onClick={() => {
+                stopAudio();
+                setTier(t);
+                setTrack(0);
+                setShowTranscript(false);
+                setSelectedBook(
+                  ageBooks.find((b) => t === 'all' || b.difficulty === t) ?? selectedBook,
+                );
+              }}
+              className={`rounded-xl px-4 py-2 text-xs font-extrabold capitalize transition ${
+                tier === t
+                  ? 'bg-[#1754d8] text-white'
+                  : 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-50'
+              }`}
+            >
+              {t}
+            </button>
+          ))}
       </div>
 
       <div className="grid gap-6 lg:grid-cols-12">
@@ -78,20 +89,20 @@ export function ListeningLabTab({ age, onStatsUpdate }: ListeningLabTabProps) {
                 type="button"
                 onClick={() => {
                   stopAudio();
+                  setTrack(0);
+                  stopAudio();
                   setSelectedBook(b);
                 }}
                 className={`w-full text-left rounded-2xl border-2 p-4 transition ${
                   active
-                    ? 'border-[#2546b0] bg-blue-50/60'
+                    ? 'border-[#1754d8] bg-blue-50/60'
                     : 'border-slate-200 bg-white hover:border-slate-300'
                 }`}
               >
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-sm font-extrabold text-slate-900">
-                    {b.title}
-                  </span>
+                  <span className="text-sm font-extrabold text-slate-900">{b.title}</span>
                   <span
-                    className={`rounded-full border px-2 py-0.5 text-[10px] font-extrabold ${
+                    className={`shrink-0 whitespace-nowrap rounded-full border px-2 py-0.5 text-xs font-extrabold ${
                       DIFFICULTY_META[b.difficulty].colorClass
                     }`}
                   >
@@ -106,16 +117,29 @@ export function ListeningLabTab({ age, onStatsUpdate }: ListeningLabTabProps) {
 
         {/* Audio Player & Comprehension */}
         <div className="lg:col-span-7 rounded-3xl border-2 border-slate-200 bg-white p-6 sm:p-8 shadow-sm space-y-5">
-          <div className="flex items-center gap-2 text-xs font-extrabold uppercase tracking-wider text-[#ea6a1b]">
+          <div className="flex items-center gap-2 text-xs font-extrabold uppercase tracking-wider text-[#1754d8]">
             <Headphones className="h-4 w-4" /> Audio Listening Lab
           </div>
 
           <div>
-            <h2 className="text-2xl font-extrabold text-slate-900">
-              {selectedBook.title}
-            </h2>
+            <h2 className="text-2xl font-extrabold text-slate-900">{selectedBook.title}</h2>
             <p className="text-sm text-slate-500">
-              Track 1: {chapter.title} • {selectedBook.ageTag}
+              <select
+                className="choice"
+                aria-label="Listen to chapter"
+                value={track}
+                onChange={(e) => {
+                  stopAudio();
+                  setTrack(Number(e.target.value));
+                }}
+              >
+                {selectedBook.chapters.map((c, i) => (
+                  <option key={i} value={i}>
+                    {c.title}
+                  </option>
+                ))}
+              </select>{' '}
+              Track {track + 1} · {chapter.title} • {selectedBook.ageTag}
             </p>
           </div>
 
@@ -123,7 +147,7 @@ export function ListeningLabTab({ age, onStatsUpdate }: ListeningLabTabProps) {
             <button
               type="button"
               onClick={playAudio}
-              className="inline-flex items-center gap-2 rounded-xl border-b-4 border-[#1a3385] bg-[#2546b0] px-5 py-2.5 text-xs font-extrabold text-white hover:bg-[#1e3a96] active:border-b-0 active:translate-y-1 transition"
+              className="inline-flex items-center gap-2 rounded-xl border-[#1a3385] bg-[#1754d8] px-5 py-2.5 text-xs font-extrabold text-white hover:bg-[#1e3a96] active:translate-y-1 transition"
             >
               <Volume2 className="h-4 w-4" /> Listen Now
             </button>
@@ -153,7 +177,7 @@ export function ListeningLabTab({ age, onStatsUpdate }: ListeningLabTabProps) {
                   onClick={() => setRate(spd)}
                   className={`rounded-lg px-2.5 py-1 text-xs font-extrabold ${
                     rate === spd
-                      ? 'bg-[#ea6a1b] text-white'
+                      ? 'bg-[#1754d8] text-white'
                       : 'bg-white border border-slate-200 text-slate-600'
                   }`}
                 >
@@ -167,7 +191,7 @@ export function ListeningLabTab({ age, onStatsUpdate }: ListeningLabTabProps) {
             <button
               type="button"
               onClick={() => setShowTranscript((s) => !s)}
-              className="inline-flex items-center gap-1.5 text-xs font-extrabold text-[#2546b0] hover:underline"
+              className="inline-flex items-center gap-1.5 text-xs font-extrabold text-[#1754d8] hover:underline"
             >
               {showTranscript ? (
                 <>
@@ -183,9 +207,9 @@ export function ListeningLabTab({ age, onStatsUpdate }: ListeningLabTabProps) {
             <button
               type="button"
               onClick={() => setQuizBook(selectedBook)}
-              className="inline-flex items-center gap-2 rounded-xl border-b-4 border-[#c4520d] bg-[#ea6a1b] px-4 py-2.5 text-xs font-extrabold text-white hover:bg-[#d65c12] active:border-b-0 active:translate-y-1 transition"
+              className="inline-flex items-center gap-2 rounded-xl border-[#1245ad] bg-[#1754d8] px-4 py-2.5 text-xs font-extrabold text-white hover:bg-[#11399d] active:translate-y-1 transition"
             >
-              <Sparkles className="h-4 w-4" /> Take AI Listening Quiz
+              <Sparkles className="h-4 w-4" /> Check comprehension
             </button>
           </div>
 
@@ -206,6 +230,8 @@ export function ListeningLabTab({ age, onStatsUpdate }: ListeningLabTabProps) {
           }}
           age={age}
           bookSlug={quizBook.slug}
+          mode="listening"
+          chapter={track}
           bookTitle={quizBook.title}
           onClose={() => setQuizBook(null)}
           onStatsUpdate={onStatsUpdate}

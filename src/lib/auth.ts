@@ -1,3 +1,6 @@
+import { getDb } from '@/db';
+import { students } from '@/db/schema';
+import { eq } from 'drizzle-orm';
 import { SignJWT, jwtVerify } from 'jose';
 import { cookies } from 'next/headers';
 import crypto from 'node:crypto';
@@ -5,10 +8,8 @@ import crypto from 'node:crypto';
 const COOKIE_NAME = 'acs_student_session';
 
 function getSecretKey(): Uint8Array {
-  const secret =
-    process.env.AUTH_SECRET ||
-    process.env.JWT_SECRET ||
-    'acs-upward-education-dev-secret-change-in-prod';
+  const secret = process.env.AUTH_SECRET || process.env.JWT_SECRET;
+  if (!secret || secret.length < 32) throw Error('Set AUTH_SECRET (32+ characters)');
   return new TextEncoder().encode(secret);
 }
 
@@ -28,6 +29,7 @@ export function verifyPassword(password: string, storedHash: string): boolean {
 }
 
 export interface StudentSessionPayload {
+  version?: number;
   studentId: number;
   email: string;
   fullName: string;
@@ -35,37 +37,30 @@ export interface StudentSessionPayload {
   level: string;
 }
 
-export async function signStudentToken(
-  payload: StudentSessionPayload
-): Promise<string> {
-  return new SignJWT({ ...payload })
+export async function signStudentToken(payload: StudentSessionPayload): Promise<string> {
+  return new SignJWT({ studentId: payload.studentId, version: payload.version ?? 0 })
     .setProtectedHeader({ alg: 'HS256' })
     .setIssuedAt()
     .setExpirationTime('14d')
     .sign(getSecretKey());
 }
 
-export async function verifyStudentToken(
-  token: string
-): Promise<StudentSessionPayload | null> {
+export async function verifyStudentToken(token: string): Promise<StudentSessionPayload | null> {
   try {
     const { payload } = await jwtVerify(token, getSecretKey());
     if (typeof payload.studentId !== 'number') return null;
-    return {
-      studentId: payload.studentId,
-      email: String(payload.email ?? ''),
-      fullName: String(payload.fullName ?? ''),
-      age: Number(payload.age ?? 14),
-      level: String(payload.level ?? 'beginner'),
-    };
-  } catch {
-    return null;
+    return await lookup(payload.studentId, payload.version);
+  } catch (e) {
+    if (
+      e instanceof Error &&
+      (e.name.startsWith('JWT') || e.name.startsWith('JWS') || e.name.startsWith('JOSE'))
+    )
+      return null;
+    throw e;
   }
 }
 
-export async function setStudentSessionCookie(
-  payload: StudentSessionPayload
-): Promise<void> {
+export async function setStudentSessionCookie(payload: StudentSessionPayload): Promise<void> {
   const token = await signStudentToken(payload);
   const cookieStore = await cookies();
   cookieStore.set(COOKIE_NAME, token, {
@@ -87,4 +82,19 @@ export async function getStudentSession(): Promise<StudentSessionPayload | null>
   const token = cookieStore.get(COOKIE_NAME)?.value;
   if (!token) return null;
   return verifyStudentToken(token);
+}
+
+async function lookup(id: number, version: unknown) {
+  const [row] = await getDb()
+    .select({
+      studentId: students.id,
+      email: students.email,
+      fullName: students.fullName,
+      age: students.age,
+      level: students.level,
+      version: students.version,
+    })
+    .from(students)
+    .where(eq(students.id, id));
+  return row && row.version === version ? row : null;
 }

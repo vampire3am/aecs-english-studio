@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { Space_Grotesk, Plus_Jakarta_Sans, JetBrains_Mono } from 'next/font/google';
 import './globals.css';
+import './studio.css';
 
 const spaceGrotesk = Space_Grotesk({
   variable: '--font-display',

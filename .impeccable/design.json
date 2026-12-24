@@ -1,0 +1,219 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-24T06:58:39.541Z",
+  "title": "Design System: AECS English Studio",
+  "extensions": {
+    "colorMeta": {
+      "ink": {
+        "canonical": "#102448",
+        "role": "neutral",
+        "displayName": "Ink",
+        "tonalRamp": [
+          "oklch(15% 0.020 260)",
+          "oklch(27% 0.045 260)",
+          "oklch(38% 0.072 260)",
+          "oklch(50% 0.090 260)",
+          "oklch(62% 0.076 260)",
+          "oklch(74% 0.050 260)",
+          "oklch(86% 0.027 260)",
+          "oklch(95% 0.009 260)"
+        ]
+      },
+      "blue": {
+        "canonical": "#1754d8",
+        "role": "primary",
+        "displayName": "Blue",
+        "tonalRamp": [
+          "oklch(15% 0.046 260)",
+          "oklch(27% 0.105 260)",
+          "oklch(38% 0.168 260)",
+          "oklch(50% 0.210 260)",
+          "oklch(62% 0.178 260)",
+          "oklch(74% 0.116 260)",
+          "oklch(86% 0.063 260)",
+          "oklch(95% 0.021 260)"
+        ]
+      },
+      "line": {
+        "canonical": "#d8e4f0",
+        "role": "neutral",
+        "displayName": "Line",
+        "tonalRamp": [
+          "oklch(15% 0.007 260)",
+          "oklch(27% 0.015 260)",
+          "oklch(38% 0.024 260)",
+          "oklch(50% 0.030 260)",
+          "oklch(62% 0.025 260)",
+          "oklch(74% 0.017 260)",
+          "oklch(86% 0.009 260)",
+          "oklch(95% 0.003 260)"
+        ]
+      },
+      "quiet": {
+        "canonical": "#465d77",
+        "role": "neutral",
+        "displayName": "Quiet",
+        "tonalRamp": [
+          "oklch(15% 0.011 260)",
+          "oklch(27% 0.025 260)",
+          "oklch(38% 0.040 260)",
+          "oklch(50% 0.050 260)",
+          "oklch(62% 0.043 260)",
+          "oklch(74% 0.028 260)",
+          "oklch(86% 0.015 260)",
+          "oklch(95% 0.005 260)"
+        ]
+      },
+      "mist": {
+        "canonical": "#f2f7fc",
+        "role": "neutral",
+        "displayName": "Mist",
+        "tonalRamp": [
+          "oklch(15% 0.004 260)",
+          "oklch(27% 0.010 260)",
+          "oklch(38% 0.016 260)",
+          "oklch(50% 0.020 260)",
+          "oklch(62% 0.017 260)",
+          "oklch(74% 0.011 260)",
+          "oklch(86% 0.006 260)",
+          "oklch(95% 0.002 260)"
+        ]
+      },
+      "paper": {
+        "canonical": "#ffffff",
+        "role": "neutral",
+        "displayName": "Paper",
+        "tonalRamp": [
+          "oklch(15% 0.000 260)",
+          "oklch(27% 0.000 260)",
+          "oklch(38% 0.000 260)",
+          "oklch(50% 0.000 260)",
+          "oklch(62% 0.000 260)",
+          "oklch(74% 0.000 260)",
+          "oklch(86% 0.000 260)",
+          "oklch(95% 0.000 260)"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "Hero headings"
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Skill titles"
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Studio label"
+      }
+    },
+    "shadows": [
+      {
+        "name": "sheet",
+        "value": "0 10px 32px #172f5210",
+        "purpose": "Practice and account sheets"
+      },
+      {
+        "name": "action",
+        "value": "0 5px 14px #174cb626",
+        "purpose": "Primary action"
+      }
+    ],
+    "motion": [
+      {
+        "name": "flight",
+        "value": "1s cubic-bezier(0.18,0.82,0.22,1)",
+        "purpose": "Plane entrance"
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "menu",
+        "value": "1050px"
+      },
+      {
+        "name": "phone",
+        "value": "760px"
+      },
+      {
+        "name": "compact",
+        "value": "380px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Start learning",
+      "kind": "button",
+      "refersTo": "primary",
+      "description": "Begin a session.",
+      "html": "<a href=\"#start\" class=\"ds-primary\">Start learning <svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\"><path d=\"M4 12h16m-7-7 7 7-7 7\"/></svg></a>",
+      "css": ".ds-primary{font:600 14px \"Plus Jakarta Sans\",sans-serif;color:var(--ink,#102448);text-decoration:none;display:inline-flex;align-items:center;gap:12px;min-height:52px;padding:0 23px;border-radius:40px;font-size:15px;font-weight:700;transition:background .2s,box-shadow .2s;background:var(--blue,#1754d8);color:white;box-shadow:0 5px 14px #174cb626}.ds-primary:hover{background:#0c3ca9}.ds-primary:focus-visible{outline:3px solid #146bea;outline-offset:4px}.ds-primary:active{opacity:.9}"
+    },
+    {
+      "name": "Explore skills",
+      "kind": "button",
+      "refersTo": "secondary",
+      "description": "Browse practice areas.",
+      "html": "<a href=\"#skills\" class=\"ds-secondary\">Explore skills <svg style=\"transform:rotate(-45deg)\" width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\"><path d=\"M4 12h16m-7-7 7 7-7 7\"/></svg></a>",
+      "css": ".ds-secondary{font:600 14px \"Plus Jakarta Sans\",sans-serif;color:var(--ink,#102448);text-decoration:none;display:inline-flex;align-items:center;gap:12px;min-height:52px;padding:0 23px;border-radius:40px;font-size:15px;font-weight:700;transition:background .2s,box-shadow .2s;background:#ffffff80;border:1px solid #9eb5cf;backdrop-filter:blur(12px)}.ds-secondary:hover{background:white}.ds-secondary:focus-visible{outline:3px solid #146bea;outline-offset:4px}.ds-secondary:active{opacity:.9}"
+    },
+    {
+      "name": "Email",
+      "kind": "input",
+      "refersTo": "field",
+      "description": "Account email address.",
+      "html": "<input class=\"ds-field\" aria-label=\"Email\" placeholder=\"Email\" type=\"email\">",
+      "css": ".ds-field{font:600 14px \"Plus Jakarta Sans\",sans-serif;color:var(--ink,#102448);text-decoration:none;font-size:16px;padding:12px;background:white;border:1px solid #b9cbe2;border-radius:12px;caret-color:var(--blue,#1754d8)}.ds-field:hover{border-color:#9eb5cf}.ds-field:focus-visible{outline:3px solid #146bea;outline-offset:4px}.ds-field:active{opacity:.9}"
+    },
+    {
+      "name": "Navigation",
+      "kind": "nav",
+      "refersTo": "navigation",
+      "description": "Masthead link.",
+      "html": "<nav style=\"background:#ffffffc7;backdrop-filter:blur(24px);padding:20px\"><a class=\"ds-navigation\" href=\"#library\">Library</a></nav>",
+      "css": ".ds-navigation{font:600 14px \"Plus Jakarta Sans\",sans-serif;color:var(--ink,#102448);text-decoration:none;font-weight:600}.ds-navigation:hover{color:var(--blue,#1754d8)}.ds-navigation:focus-visible{outline:3px solid #146bea;outline-offset:4px}.ds-navigation:active{opacity:.9}"
+    },
+    {
+      "name": "Reading",
+      "kind": "custom",
+      "refersTo": "skill",
+      "description": "Open reading practice.",
+      "html": "<a class=\"ds-skill\" href=\"#reading\"><svg width=\"32\" height=\"32\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"#1754d8\" stroke-width=\"1.65\"><path d=\"M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5Q17 3 12 6v14\"/></svg> Reading <svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\"><path d=\"M4 12h16m-7-7 7 7-7 7\"/></svg></a>",
+      "css": ".ds-skill{font:600 14px \"Plus Jakarta Sans\",sans-serif;color:var(--ink,#102448);text-decoration:none;display:flex;align-items:center;gap:18px;font-size:23px;font-weight:700;letter-spacing:-.03em}.ds-skill:hover{color:var(--blue,#1754d8)}.ds-skill:focus-visible{outline:3px solid #146bea;outline-offset:4px}.ds-skill:active{opacity:.9}"
+    },
+    {
+      "name": "Practice sheet",
+      "kind": "card",
+      "refersTo": "sheet",
+      "description": "Group practice instructions.",
+      "html": "<section class=\"ds-sheet\" tabindex=\"0\">Writing<p style=\"font:15px/1.7 sans-serif;color:#465d77\">Draft a response and request feedback on your writing.</p></section>",
+      "css": ".ds-sheet{font:600 14px \"Plus Jakarta Sans\",sans-serif;color:var(--ink,#102448);text-decoration:none;background:white;border:1px solid var(--line,#d8e4f0);border-radius:22px;padding:clamp(22px,3vw,42px);box-shadow:0 10px 32px #172f5210;font:32px/1.12 Georgia,serif}.ds-sheet:hover{background:white}.ds-sheet:focus-visible{outline:3px solid #146bea;outline-offset:4px}.ds-sheet:active{opacity:.9}"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Paper Plane",
+    "overview": "A folded blue plane links the masthead to the illustrated mountains. The dotted route brings the eye from the introductory copy toward the horizon. Leave clear sky around the headline.\n\nBelow the landscape, the page settles into a reading rhythm. Short descriptions, familiar icons and fine rules help students scan the four skills before choosing where to practise.",
+    "keyCharacteristics": [
+      "Navy Georgia headings with blue italic emphasis",
+      "A translucent masthead over pale sky",
+      "Open columns for discovery and white sheets for focused work"
+    ],
+    "rules": [],
+    "dos": [
+      "Do keep the blue italic phrase on the second line of the hero.",
+      "Do leave room for the flight path beneath the phone actions."
+    ],
+    "donts": [
+      "Don't add individual shadows to the four skill links.",
+      "Don't rely on cover color alone to distinguish books."
+    ]
+  },
+  "designMdFingerprint": {
+    "algorithm": "sha256",
+    "normalization": "lf-v1",
+    "digest": "84ae363b23f93060876a5a23a7b26614985de6b94ffbfd3c2baac4fe1469a336"
+  }
+}

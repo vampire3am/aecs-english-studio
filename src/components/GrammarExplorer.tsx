@@ -59,12 +59,12 @@ export function GrammarExplorer({ defaultAge = 14 }: { defaultAge?: number }) {
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="relative flex-1 min-w-[240px]">
             <Search className="absolute left-3.5 top-3.5 h-4 w-4 text-slate-400" />
-            <input
+            <input aria-label="Search grammar"
               type="search"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Search any tense, rule, formula, or example (e.g. Past Perfect, Conditionals, Articles)..."
-              className="w-full rounded-2xl border-2 border-slate-200 bg-slate-50 py-2.5 pl-10 pr-4 text-sm font-medium text-slate-900 outline-none focus:border-[#2546b0] focus:bg-white transition"
+              className="w-full rounded-2xl border-2 border-slate-200 bg-slate-50 py-2.5 pl-10 pr-4 text-sm font-medium text-slate-900 outline-none focus:border-[#1754d8] focus:bg-white transition"
             />
           </div>
 
@@ -74,7 +74,7 @@ export function GrammarExplorer({ defaultAge = 14 }: { defaultAge?: number }) {
               onClick={() => setViewMode('kid')}
               className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-2 transition ${
                 viewMode === 'kid'
-                  ? 'bg-[#ea6a1b] text-white shadow-sm'
+                  ? 'bg-[#1754d8] text-white shadow-sm'
                   : 'text-slate-600 hover:text-slate-900'
               }`}
             >
@@ -85,7 +85,7 @@ export function GrammarExplorer({ defaultAge = 14 }: { defaultAge?: number }) {
               onClick={() => setViewMode('master')}
               className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-2 transition ${
                 viewMode === 'master'
-                  ? 'bg-[#2546b0] text-white shadow-sm'
+                  ? 'bg-[#1754d8] text-white shadow-sm'
                   : 'text-slate-600 hover:text-slate-900'
               }`}
             >
@@ -103,7 +103,7 @@ export function GrammarExplorer({ defaultAge = 14 }: { defaultAge?: number }) {
               onClick={() => setSubGroup(tab.id)}
               className={`rounded-xl px-3.5 py-2 text-xs font-extrabold transition ${
                 subGroup === tab.id
-                  ? 'bg-[#2546b0] text-white shadow-sm'
+                  ? 'bg-[#1754d8] text-white shadow-sm'
                   : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
               }`}
             >
@@ -125,7 +125,7 @@ export function GrammarExplorer({ defaultAge = 14 }: { defaultAge?: number }) {
                 onClick={() => setDifficulty(lvl)}
                 className={`rounded-lg px-3 py-1 text-xs font-extrabold capitalize transition ${
                   difficulty === lvl
-                    ? 'bg-[#ea6a1b] text-white'
+                    ? 'bg-[#1754d8] text-white'
                     : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
                 }`}
               >
@@ -146,16 +146,16 @@ export function GrammarExplorer({ defaultAge = 14 }: { defaultAge?: number }) {
           return (
             <article
               key={topic.slug}
-              className="acs-card flex flex-col justify-between rounded-3xl border-2 border-slate-200 bg-white p-6 shadow-sm hover:border-[#2546b0]/40 hover:shadow-md transition"
+              className="acs-card flex flex-col justify-between rounded-3xl border-2 border-slate-200 bg-white p-6 shadow-sm hover:border-[#1754d8]/40 hover:shadow-md transition"
             >
               <div className="space-y-4">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-[#2546b0]">
-                    <BookMarked className="h-3.5 w-3.5 text-[#ea6a1b]" />
+                  <span className="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-[#1754d8]">
+                    <BookMarked className="h-3.5 w-3.5 text-[#1754d8]" />
                     {topic.category}
                   </span>
                   <span
-                    className={`rounded-full border px-2.5 py-0.5 text-[11px] font-extrabold ${meta.colorClass}`}
+                    className={`rounded-full border px-2.5 py-0.5 text-xs font-extrabold ${meta.colorClass}`}
                   >
                     {meta.label}
                   </span>
@@ -165,7 +165,7 @@ export function GrammarExplorer({ defaultAge = 14 }: { defaultAge?: number }) {
                   <h2 className="text-xl font-extrabold text-slate-900">
                     {topic.title}
                   </h2>
-                  <p className="mt-2 rounded-xl bg-blue-50/90 border border-blue-100 px-3 py-2 text-xs font-mono font-semibold text-[#2546b0]">
+                  <p className="mt-2 rounded-xl bg-blue-50/90 border border-blue-100 px-3 py-2 text-xs font-mono font-semibold text-[#1754d8]">
                     {topic.formula}
                   </p>
                 </div>
@@ -186,7 +186,7 @@ export function GrammarExplorer({ defaultAge = 14 }: { defaultAge?: number }) {
                       <span className="text-slate-700">{topic.structures.negative}</span>
                     </p>
                     <p>
-                      <span className="font-extrabold text-[#2546b0]">(?) Question: </span>
+                      <span className="font-extrabold text-[#1754d8]">(?) Question: </span>
                       <span className="text-slate-700">{topic.structures.question}</span>
                     </p>
                   </div>
@@ -195,13 +195,13 @@ export function GrammarExplorer({ defaultAge = 14 }: { defaultAge?: number }) {
                 {/* Signal Words */}
                 {topic.signalWords && topic.signalWords.length > 0 && (
                   <div className="flex flex-wrap items-center gap-1.5">
-                    <span className="text-[11px] font-extrabold uppercase tracking-wider text-slate-400 mr-1">
+                    <span className="text-xs font-extrabold uppercase tracking-wider text-slate-400 mr-1">
                       Clue Words:
                     </span>
                     {topic.signalWords.map((w) => (
                       <span
                         key={w}
-                        className="rounded-lg bg-orange-50 border border-orange-200/80 px-2 py-0.5 text-[11px] font-bold text-[#c4520d]"
+                        className="rounded-lg bg-blue-50 border border-orange-200/80 px-2 py-0.5 text-xs font-bold text-[#1245ad]"
                       >
                         {w}
                       </span>
@@ -211,13 +211,13 @@ export function GrammarExplorer({ defaultAge = 14 }: { defaultAge?: number }) {
 
                 {/* Examples */}
                 <div className="space-y-1">
-                  <p className="text-[11px] font-extrabold uppercase tracking-wider text-slate-400">
+                  <p className="text-xs font-extrabold uppercase tracking-wider text-slate-400">
                     Examples
                   </p>
                   <ul className="space-y-1 text-xs font-medium text-slate-700">
                     {topic.examples.map((ex, i) => (
                       <li key={i} className="flex items-start gap-2">
-                        <Sparkles className="h-3.5 w-3.5 shrink-0 text-[#ea6a1b] mt-0.5" />
+                        <Sparkles className="h-3.5 w-3.5 shrink-0 text-[#1754d8] mt-0.5" />
                         <span>{ex}</span>
                       </li>
                     ))}
@@ -228,7 +228,7 @@ export function GrammarExplorer({ defaultAge = 14 }: { defaultAge?: number }) {
               <button
                 type="button"
                 onClick={() => setActiveTopic(topic)}
-                className="mt-6 w-full inline-flex items-center justify-center gap-2 rounded-2xl border-b-4 border-[#1a3385] bg-[#2546b0] px-4 py-2.5 text-xs font-extrabold text-white hover:bg-[#1e3a96] active:border-b-0 active:translate-y-1 transition"
+                className="mt-6 w-full inline-flex items-center justify-center gap-2 rounded-2xl border-[#1a3385] bg-[#1754d8] px-4 py-2.5 text-xs font-extrabold text-white hover:bg-[#1e3a96] active:translate-y-1 transition"
               >
                 <Play className="h-4 w-4 fill-white" />
                 Practice {topic.title}
@@ -239,7 +239,7 @@ export function GrammarExplorer({ defaultAge = 14 }: { defaultAge?: number }) {
       </div>
 
       {activeTopic && (
-        <ChallengeModal
+        <ChallengeModal preview
           topic={activeTopic}
           age={viewMode === 'kid' ? 10 : 16}
           onClose={() => setActiveTopic(null)}

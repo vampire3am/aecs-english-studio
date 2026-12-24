@@ -1,113 +1,48 @@
-import { NextResponse } from 'next/server';
-import { and, eq, sql } from 'drizzle-orm';
-import { z } from 'zod';
-import { getDb, isDatabaseConfigured } from '@/db';
-import { grammarProgress, questionHistory, students } from '@/db/schema';
+import { attempt, fail, reward } from '@/lib/practice';
 import { getStudentSession } from '@/lib/auth';
 import { hashQuestion } from '@/lib/gemini';
-
-const submitSchema = z.object({
-  topicSlug: z.string(),
-  category: z.enum(['tenses', 'grammar', 'vocabulary', 'writing']).default('tenses'),
-  questionText: z.string(),
-  isCorrect: z.boolean(),
-});
-
+import { sql } from 'drizzle-orm';
+import { z } from 'zod';
 export async function POST(req: Request) {
-  try {
-    const session = await getStudentSession();
-    if (!session) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    }
-
-    const body = await req.json();
-    const parsed = submitSchema.safeParse(body);
-    if (!parsed.success) {
-      return NextResponse.json({ error: 'Invalid submission' }, { status: 400 });
-    }
-
-    const { topicSlug, category, questionText, isCorrect } = parsed.data;
-    const xpEarned = isCorrect ? 20 : 5;
-
-    if (!isDatabaseConfigured()) {
-      return NextResponse.json({
-        xpEarned,
-        isCorrect,
-        saved: false,
-      });
-    }
-
-    const db = getDb();
-
-    await db.insert(questionHistory).values({
-      studentId: session.studentId,
-      topicSlug,
-      questionHash: hashQuestion(questionText),
-      questionText,
-      isCorrect,
-      xpEarned,
-    });
-
-    const [updatedStudent] = await db
-      .update(students)
-      .set({
-        xp: sql`${students.xp} + ${xpEarned}`,
-        hearts: isCorrect
-          ? students.hearts
-          : sql`GREATEST(1, ${students.hearts} - 1)`,
-      })
-      .where(eq(students.id, session.studentId))
-      .returning({
-        xp: students.xp,
-        hearts: students.hearts,
-        streak: students.streak,
-      });
-
-    const existingTopic = await db
-      .select()
-      .from(grammarProgress)
-      .where(
-        and(
-          eq(grammarProgress.studentId, session.studentId),
-          eq(grammarProgress.topicSlug, topicSlug)
-        )
-      )
-      .limit(1);
-
-    if (existingTopic.length > 0) {
-      const nextScore = Math.min(
-        100,
-        existingTopic[0].masteryScore + (isCorrect ? 15 : 3)
-      );
-      await db
-        .update(grammarProgress)
-        .set({
-          masteryScore: nextScore,
-          lessonsCompleted: existingTopic[0].lessonsCompleted + 1,
-          updatedAt: new Date(),
-        })
-        .where(eq(grammarProgress.id, existingTopic[0].id));
-    } else {
-      await db.insert(grammarProgress).values({
-        studentId: session.studentId,
-        topicSlug,
-        category,
-        masteryScore: isCorrect ? 15 : 5,
-        lessonsCompleted: 1,
-      });
-    }
-
-    return NextResponse.json({
-      xpEarned,
-      isCorrect,
-      student: updatedStudent,
-      saved: true,
-    });
-  } catch (error) {
-    console.error('Submit progress error:', error);
-    return NextResponse.json(
-      { error: 'Failed to save progress' },
-      { status: 500 }
-    );
+  const s = await getStudentSession();
+  if (!s) return fail('Sign in again.', 401);
+  const input = z
+    .object({ key: z.string().uuid(), answer: z.string().trim().min(1).max(2000) })
+    .safeParse(await req.json().catch(() => null));
+  if (!input.success) return fail();
+  const { key, answer } = input.data;
+  const q = await attempt(s.studentId, 'quiz', key);
+  if (!q || (q.answer && q.answer !== answer)) return fail();
+  const norm = (v: string) =>
+    v
+      .trim()
+      .toLowerCase()
+      .replace(/[.!?]+$/, '')
+      .replace(/\s+/g, ' ');
+  const isCorrect = norm(answer) === norm(q.correctAnswer),
+    points = isCorrect ? 20 : 5;
+  const student = await reward(
+    s.studentId,
+    key,
+    points,
+    sql`
+ history as (insert into question_history(student_id,topic_slug,question_hash,question_text,is_correct,xp_earned)
+ select student_id,${q.slug},${hashQuestion(q.prompt)},${q.prompt},${isCorrect},${points} from claimed),
+ mastery as (insert into grammar_progress(student_id,topic_slug,category,mastery_score,lessons_completed)
+ select student_id,${q.slug},${q.category},${isCorrect ? 15 : 0},1 from claimed
+ on conflict(student_id,topic_slug) do update set mastery_score=least(100,grammar_progress.mastery_score+excluded.mastery_score),lessons_completed=grammar_progress.lessons_completed+1,updated_at=now()),
+ passed as (update book_progress set quiz_passed=true where student_id in(select student_id from claimed) and book_slug=${q.bookSlug || ''} and ${isCorrect})`,
+    !isCorrect,
+    JSON.stringify({ ...q, answer }),
+  );
+  if (!student) {
+    const saved = await attempt(s.studentId, 'quiz', key);
+    if (saved?.answer !== answer) return fail();
   }
+  return Response.json({
+    student,
+    isCorrect,
+    correctAnswer: q.correctAnswer,
+    explanation: q.explanation,
+  });
 }

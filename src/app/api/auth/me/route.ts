@@ -40,10 +40,7 @@ export async function GET() {
       .from(grammarProgress)
       .where(eq(grammarProgress.studentId, student.id));
 
-    const bp = await db
-      .select()
-      .from(bookProgress)
-      .where(eq(bookProgress.studentId, student.id));
+    const bp = await db.select().from(bookProgress).where(eq(bookProgress.studentId, student.id));
 
     return NextResponse.json({
       student,

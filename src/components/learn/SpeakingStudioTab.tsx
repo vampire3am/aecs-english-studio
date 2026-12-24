@@ -1,32 +1,14 @@
 'use client';
 
 import { useState } from 'react';
-import {
-  Loader2,
-  MessageSquare,
-  Mic,
-  MicOff,
-  Send,
-  Sparkles,
-  Volume2,
-} from 'lucide-react';
+import { Loader2, MessageSquare, Mic, MicOff, Send, Sparkles, Volume2 } from 'lucide-react';
 
 interface SpeakingStudioTabProps {
   age: number;
-  onXpEarned: (delta: number) => void;
+  onStatsUpdate: (stats: { xp: number }) => void;
 }
 
-const KID_PHRASES = [
-  'The friendly dolphin jumped over the bright blue waves.',
-  'Yesterday I visited my grandmother and baked chocolate cookies.',
-  'Tomorrow morning we will explore the science museum together.',
-];
-
-const MASTER_PHRASES = [
-  'Although empirical funding was constrained, the laboratory delivered breakthrough findings.',
-  'Could you clarify the prerequisite coursework for the autumn Master’s intake?',
-  'Not only did the research reshape policy, but it also accelerated global reform.',
-];
+import { KID_PHRASES, MASTER_PHRASES } from '@/data/drills';
 
 const KID_SCENARIOS = [
   'Making a new friend on the school playground',
@@ -39,7 +21,22 @@ const MASTER_SCENARIOS = [
   'Graduate Research / Tech Job Interview',
 ];
 
-export function SpeakingStudioTab({ age, onXpEarned }: SpeakingStudioTabProps) {
+export function SpeakingStudioTab({ age, onStatsUpdate }: SpeakingStudioTabProps) {
+  const [notice, notify] = useState('');
+  async function credit(index: number, text: string) {
+    try {
+      const r = await fetch('/api/drill', {
+        method: 'POST',
+        body: JSON.stringify({ kind: 'speak', index, text }),
+      });
+      if (!r.ok) throw Error();
+      const { student } = await r.json();
+      if (student) onStatsUpdate(student);
+      notify(student ? 'Saved · +15 XP' : 'Already credited today');
+    } catch {
+      notify('Unable to save. Please retry.');
+    }
+  }
   const isKid = age < 13;
   const phrases = isKid ? KID_PHRASES : MASTER_PHRASES;
   const scenarios = isKid ? KID_SCENARIOS : MASTER_SCENARIOS;
@@ -108,7 +105,7 @@ export function SpeakingStudioTab({ age, onXpEarned }: SpeakingStudioTabProps) {
     const SpeechRec = win.SpeechRecognition || win.webkitSpeechRecognition;
     if (!SpeechRec) {
       setSpeechError(
-        'Microphone recognition works in Chrome/Edge browsers. You can still listen to US/UK/AU accents and practice aloud!'
+        'Microphone recognition works in Chrome/Edge browsers. You can still listen to US/UK/AU accents and practice aloud!',
       );
       return;
     }
@@ -123,13 +120,17 @@ export function SpeakingStudioTab({ age, onXpEarned }: SpeakingStudioTabProps) {
       setSpokenText(transcript);
 
       const clean = (s: string) =>
-        s.toLowerCase().replace(/[^a-z0-9\s]/g, '').split(/\s+/).filter(Boolean);
+        s
+          .toLowerCase()
+          .replace(/[^a-z0-9\s]/g, '')
+          .split(/\s+/)
+          .filter(Boolean);
       const targetWords = clean(phrases[phraseIdx]);
       const spokenWords = clean(transcript);
       const matches = targetWords.filter((w) => spokenWords.includes(w)).length;
       const pct = Math.round((matches / Math.max(1, targetWords.length)) * 100);
       setAccuracy(pct);
-      if (pct >= 70) onXpEarned(15);
+      if (pct >= 70) credit(phraseIdx, transcript);
     };
 
     rec.onerror = () => {
@@ -157,11 +158,15 @@ export function SpeakingStudioTab({ age, onXpEarned }: SpeakingStudioTabProps) {
         body: JSON.stringify({
           scenario,
           age,
-          history: updatedHistory.map((m) => ({ role: m.role, text: m.text })),
+          history: updatedHistory.slice(-12).map((m) => ({ role: m.role, text: m.text })),
           userMessage: content,
         }),
       });
       const data = await res.json();
+      if (!res.ok) {
+        notify(data.error);
+        return;
+      }
       const reply = data.reply || 'Could you elaborate on that point?';
       if (data.metrics) {
         setLatestMetrics(data.metrics);
@@ -175,8 +180,16 @@ export function SpeakingStudioTab({ age, onXpEarned }: SpeakingStudioTabProps) {
           suggestion: data.suggestedReply,
         },
       ]);
-      onXpEarned(10);
+      if (data.student) onStatsUpdate(data.student);
+      if (!data.aiPowered) {
+        setLatestMetrics(null);
+        notify('Offline conversation practice · ungraded');
+      } else notify('AI conversation practice');
+      if (data.student)
+        notify((data.aiPowered ? 'AI' : 'Offline') + ' conversation · +10 participation XP');
       if (autoSpeak) speakText(reply, 1.0);
+    } catch {
+      notify('Unable to send. Please retry.');
     } finally {
       setSending(false);
     }
@@ -184,11 +197,16 @@ export function SpeakingStudioTab({ age, onXpEarned }: SpeakingStudioTabProps) {
 
   return (
     <div className="grid gap-6 lg:grid-cols-12">
+      {notice && (
+        <p className="col-span-full" role="status">
+          {notice}
+        </p>
+      )}
       {/* Left: Pronunciation & Accent Lab */}
-      <div className="lg:col-span-5 rounded-2xl border border-[#e4ded3] bg-white p-6 folio-shadow space-y-5">
+      <div className="lg:col-span-5 rounded-2xl border border-[#d8e4f0] bg-white p-6 folio-shadow space-y-5">
         <div className="flex items-center justify-between gap-2">
           <div>
-            <span className="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-[#ea6a1b]">
+            <span className="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-[#1754d8]">
               <Volume2 className="h-4 w-4" /> Pronunciation Lab
             </span>
             <h2 className="mt-1 font-[family-name:var(--font-display)] text-xl font-bold text-[#141926]">
@@ -199,7 +217,7 @@ export function SpeakingStudioTab({ age, onXpEarned }: SpeakingStudioTabProps) {
           <select
             value={accent}
             onChange={(e) => setAccent(e.target.value as 'en-US' | 'en-GB' | 'en-AU')}
-            className="rounded-lg border border-[#e4ded3] bg-[#faf7f2] px-2.5 py-1.5 text-xs font-bold text-[#141926]"
+            className="rounded-lg border border-[#d8e4f0] bg-[#f2f7fc] px-2.5 py-1.5 text-xs font-bold text-[#141926]"
           >
             <option value="en-US">US English</option>
             <option value="en-GB">UK English</option>
@@ -207,7 +225,7 @@ export function SpeakingStudioTab({ age, onXpEarned }: SpeakingStudioTabProps) {
           </select>
         </div>
 
-        <div className="rounded-xl border border-[#e4ded3] bg-[#faf7f2] p-4 space-y-3">
+        <div className="rounded-xl border border-[#d8e4f0] bg-[#f2f7fc] p-4 space-y-3">
           <p className="text-sm sm:text-base font-bold text-[#141926] leading-snug">
             &ldquo;{phrases[phraseIdx]}&rdquo;
           </p>
@@ -215,14 +233,14 @@ export function SpeakingStudioTab({ age, onXpEarned }: SpeakingStudioTabProps) {
             <button
               type="button"
               onClick={() => speakText(phrases[phraseIdx], 1.0)}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-[#2546b0] px-3 py-2 text-xs font-extrabold text-white hover:bg-[#1a3385]"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-[#1754d8] px-3 py-2 text-xs font-extrabold text-white hover:bg-[#1a3385]"
             >
               <Volume2 className="h-3.5 w-3.5" /> Natural (1.0x)
             </button>
             <button
               type="button"
               onClick={() => speakText(phrases[phraseIdx], 0.72)}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-[#e4ded3] bg-white px-3 py-2 text-xs font-extrabold text-[#2546b0] hover:bg-blue-50"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-[#d8e4f0] bg-white px-3 py-2 text-xs font-extrabold text-[#1754d8] hover:bg-blue-50"
             >
               Slow (0.72x)
             </button>
@@ -235,9 +253,7 @@ export function SpeakingStudioTab({ age, onXpEarned }: SpeakingStudioTabProps) {
             onClick={startVoiceCheck}
             disabled={listening}
             className={`inline-flex items-center gap-2 rounded-xl px-5 py-3 text-xs font-extrabold text-white transition ${
-              listening
-                ? 'bg-rose-600 animate-pulse'
-                : 'bg-[#ea6a1b] hover:bg-[#d65c12]'
+              listening ? 'bg-rose-600 animate-pulse' : 'bg-[#1754d8] hover:bg-[#11399d]'
             }`}
           >
             {listening ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
@@ -251,7 +267,7 @@ export function SpeakingStudioTab({ age, onXpEarned }: SpeakingStudioTabProps) {
               setSpokenText('');
               setAccuracy(null);
             }}
-            className="text-xs font-extrabold text-[#2546b0] hover:underline"
+            className="text-xs font-extrabold text-[#1754d8] hover:underline"
           >
             Next Phrase &rarr;
           </button>
@@ -264,16 +280,16 @@ export function SpeakingStudioTab({ age, onXpEarned }: SpeakingStudioTabProps) {
         )}
 
         {spokenText && (
-          <div className="rounded-xl border border-[#e4ded3] bg-[#faf7f2] p-4 space-y-1.5">
+          <div className="rounded-xl border border-[#d8e4f0] bg-[#f2f7fc] p-4 space-y-1.5">
             <p className="text-xs font-bold text-slate-500">Transcript:</p>
             <p className="text-sm font-bold text-[#141926]">&ldquo;{spokenText}&rdquo;</p>
             {accuracy !== null && (
               <p
                 className={`text-xs font-extrabold tabular-nums ${
-                  accuracy >= 75 ? 'text-emerald-700' : 'text-[#ea6a1b]'
+                  accuracy >= 75 ? 'text-emerald-700' : 'text-[#1754d8]'
                 }`}
               >
-                Pronunciation Match: {accuracy}% {accuracy >= 70 ? '(+15 XP)' : ''}
+                Transcript match: {accuracy}%
               </p>
             )}
           </div>
@@ -281,10 +297,10 @@ export function SpeakingStudioTab({ age, onXpEarned }: SpeakingStudioTabProps) {
       </div>
 
       {/* Right: Live Conversation Roleplay + Sub-Scores */}
-      <div className="lg:col-span-7 rounded-2xl border border-[#e4ded3] bg-white p-6 folio-shadow flex flex-col justify-between space-y-4">
-        <div className="space-y-3 border-b border-[#e4ded3] pb-4">
+      <div className="lg:col-span-7 rounded-2xl border border-[#d8e4f0] bg-white p-6 folio-shadow flex flex-col justify-between space-y-4">
+        <div className="space-y-3 border-b border-[#d8e4f0] pb-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-[#2546b0]">
+            <span className="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-[#1754d8]">
               <MessageSquare className="h-4 w-4" /> Live Conversation Roleplay
             </span>
             <label className="inline-flex items-center gap-2 text-xs font-bold text-slate-600 cursor-pointer">
@@ -292,7 +308,7 @@ export function SpeakingStudioTab({ age, onXpEarned }: SpeakingStudioTabProps) {
                 type="checkbox"
                 checked={autoSpeak}
                 onChange={(e) => setAutoSpeak(e.target.checked)}
-                className="accent-[#2546b0]"
+                className="accent-[#1754d8]"
               />
               Auto-speak replies
             </label>
@@ -309,7 +325,7 @@ export function SpeakingStudioTab({ age, onXpEarned }: SpeakingStudioTabProps) {
                 },
               ]);
             }}
-            className="w-full rounded-xl border border-[#e4ded3] bg-[#faf7f2] px-3 py-2 text-xs font-extrabold text-[#141926] outline-none focus:border-[#2546b0]"
+            className="w-full rounded-xl border border-[#d8e4f0] bg-[#f2f7fc] px-3 py-2 text-xs font-extrabold text-[#141926] outline-none focus:border-[#1754d8]"
           >
             {scenarios.map((sc) => (
               <option key={sc} value={sc}>
@@ -328,10 +344,10 @@ export function SpeakingStudioTab({ age, onXpEarned }: SpeakingStudioTabProps) {
               ].map((m) => (
                 <div
                   key={m.label}
-                  className="rounded-lg border border-[#e4ded3] bg-[#faf7f2] px-2.5 py-1.5 flex items-center justify-between text-[11px] font-bold"
+                  className="rounded-lg border border-[#d8e4f0] bg-[#f2f7fc] px-2.5 py-1.5 flex items-center justify-between text-xs font-bold"
                 >
                   <span className="text-slate-600">{m.label}</span>
-                  <span className="text-[#2546b0]">{m.val}%</span>
+                  <span className="text-[#1754d8]">{m.val}%</span>
                 </div>
               ))}
             </div>
@@ -342,15 +358,13 @@ export function SpeakingStudioTab({ age, onXpEarned }: SpeakingStudioTabProps) {
           {messages.map((m, idx) => (
             <div
               key={idx}
-              className={`flex flex-col ${
-                m.role === 'user' ? 'items-end' : 'items-start'
-              }`}
+              className={`flex flex-col ${m.role === 'user' ? 'items-end' : 'items-start'}`}
             >
               <div
                 className={`max-w-[85%] rounded-2xl px-4 py-3 text-sm font-medium ${
                   m.role === 'user'
-                    ? 'bg-[#0b1536] text-white'
-                    : 'bg-[#faf7f2] border border-[#e4ded3] text-[#141926]'
+                    ? 'bg-[#122c59] text-white'
+                    : 'bg-[#f2f7fc] border border-[#d8e4f0] text-[#141926]'
                 }`}
               >
                 <p>{m.text}</p>
@@ -358,7 +372,7 @@ export function SpeakingStudioTab({ age, onXpEarned }: SpeakingStudioTabProps) {
                   <button
                     type="button"
                     onClick={() => speakText(m.text)}
-                    className="mt-1.5 inline-flex items-center gap-1 text-[11px] font-bold text-[#2546b0] hover:underline"
+                    className="mt-1.5 inline-flex items-center gap-1 text-xs font-bold text-[#1754d8] hover:underline"
                   >
                     <Volume2 className="h-3 w-3" /> Replay audio
                   </button>
@@ -366,7 +380,7 @@ export function SpeakingStudioTab({ age, onXpEarned }: SpeakingStudioTabProps) {
               </div>
 
               {m.tip && (
-                <p className="mt-1 text-[11px] font-semibold text-emerald-800 bg-emerald-50 rounded-lg px-2.5 py-1">
+                <p className="mt-1 text-xs font-semibold text-emerald-800 bg-emerald-50 rounded-lg px-2.5 py-1">
                   <Sparkles className="inline h-3 w-3 mr-1" />
                   {m.tip}
                 </p>
@@ -376,7 +390,7 @@ export function SpeakingStudioTab({ age, onXpEarned }: SpeakingStudioTabProps) {
                 <button
                   type="button"
                   onClick={() => sendMessage(m.suggestion)}
-                  className="mt-1.5 text-[11px] font-bold text-[#ea6a1b] hover:underline"
+                  className="mt-1.5 text-xs font-bold text-[#1754d8] hover:underline"
                 >
                   Suggested reply: &ldquo;{m.suggestion}&rdquo;
                 </button>
@@ -390,19 +404,19 @@ export function SpeakingStudioTab({ age, onXpEarned }: SpeakingStudioTabProps) {
             e.preventDefault();
             sendMessage();
           }}
-          className="flex gap-2 pt-2 border-t border-[#e4ded3]"
+          className="flex gap-2 pt-2 border-t border-[#d8e4f0]"
         >
           <input
             type="text"
             value={chatInput}
             onChange={(e) => setChatInput(e.target.value)}
             placeholder="Type your spoken response..."
-            className="flex-1 rounded-xl border border-[#e4ded3] bg-[#faf7f2] px-4 py-2.5 text-sm font-medium text-[#141926] outline-none focus:border-[#2546b0] focus:bg-white"
+            className="flex-1 rounded-xl border border-[#d8e4f0] bg-[#f2f7fc] px-4 py-2.5 text-sm font-medium text-[#141926] outline-none focus:border-[#1754d8] focus:bg-white"
           />
           <button
             type="submit"
             disabled={sending || !chatInput.trim()}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-[#2546b0] px-4 py-2.5 text-xs font-extrabold text-white hover:bg-[#1a3385] disabled:opacity-40 transition"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-[#1754d8] px-4 py-2.5 text-xs font-extrabold text-white hover:bg-[#1a3385] disabled:opacity-40 transition"
           >
             {sending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
             Send

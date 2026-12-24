@@ -1,87 +1,36 @@
-import { NextResponse } from 'next/server';
-import { and, eq, sql } from 'drizzle-orm';
-import { z } from 'zod';
-import { getDb, isDatabaseConfigured } from '@/db';
-import { bookProgress, students } from '@/db/schema';
 import { getStudentSession } from '@/lib/auth';
-
-const bookProgressSchema = z.object({
-  bookSlug: z.string(),
-  difficulty: z.enum(['beginner', 'easy', 'intermediate', 'hard']),
-  chaptersCompleted: z.number().int().min(1),
-  quizPassed: z.boolean().optional().default(false),
-});
-
+import { fail, reward } from '@/lib/practice';
+import { getDb } from '@/db';
+import { events, students } from '@/db/schema';
+import { BOOKS_LIBRARY } from '@/data/books';
+import { sql, eq } from 'drizzle-orm';
 export async function POST(req: Request) {
-  try {
-    const session = await getStudentSession();
-    if (!session) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    }
-
-    const body = await req.json();
-    const parsed = bookProgressSchema.safeParse(body);
-    if (!parsed.success) {
-      return NextResponse.json({ error: 'Invalid book progress' }, { status: 400 });
-    }
-
-    const { bookSlug, difficulty, chaptersCompleted, quizPassed } = parsed.data;
-    const xpEarned = quizPassed ? 30 : 15;
-
-    if (!isDatabaseConfigured()) {
-      return NextResponse.json({ ok: true, xpEarned });
-    }
-
-    const db = getDb();
-    const existing = await db
-      .select()
-      .from(bookProgress)
-      .where(
-        and(
-          eq(bookProgress.studentId, session.studentId),
-          eq(bookProgress.bookSlug, bookSlug)
-        )
-      )
-      .limit(1);
-
-    if (existing.length > 0) {
-      await db
-        .update(bookProgress)
-        .set({
-          chaptersCompleted: Math.max(
-            existing[0].chaptersCompleted,
-            chaptersCompleted
-          ),
-          quizPassed: existing[0].quizPassed || quizPassed,
-          updatedAt: new Date(),
-        })
-        .where(eq(bookProgress.id, existing[0].id));
-    } else {
-      await db.insert(bookProgress).values({
-        studentId: session.studentId,
-        bookSlug,
-        difficulty,
-        chaptersCompleted,
-        quizPassed,
-      });
-    }
-
-    const [updatedStudent] = await db
-      .update(students)
-      .set({ xp: sql`${students.xp} + ${xpEarned}` })
-      .where(eq(students.id, session.studentId))
-      .returning({ xp: students.xp });
-
-    return NextResponse.json({
-      ok: true,
-      xpEarned,
-      xp: updatedStudent?.xp,
-    });
-  } catch (error) {
-    console.error('Book progress error:', error);
-    return NextResponse.json(
-      { error: 'Failed to save book progress' },
-      { status: 500 }
-    );
-  }
+  const s = await getStudentSession();
+  if (!s) return fail('Sign in again.', 401);
+  const { bookSlug, chaptersCompleted: n } = (await req.json().catch(() => null)) ?? {};
+  const b = BOOKS_LIBRARY.find((b) => b.slug === bookSlug && b.minAge <= s.age);
+  if (!b || !Number.isInteger(n) || n < 1 || n > b.chapters.length) return fail('Invalid chapter');
+  const id = s.studentId,
+    key = 'chapter:' + id + ':' + b.slug + ':' + n;
+  const db = getDb();
+  await db.insert(events).values({ key, studentId: id, kind: 'chapter' }).onConflictDoNothing();
+  const student = await reward(
+    id,
+    key,
+    15,
+    sql`
+ progress as (insert into book_progress(student_id,book_slug,difficulty,chapters_completed)
+ select student_id,${b.slug},${b.difficulty},1 from claimed
+ on conflict(student_id,book_slug) do update set chapters_completed=book_progress.chapters_completed+1,updated_at=now())`,
+  );
+  const [r] = await db.select({ xp: students.xp }).from(students).where(eq(students.id, id));
+  const { rows } = await db.execute(
+    sql`select count(*) as total from events where student_id=${id} and used and key like ${'chapter:' + id + ':' + b.slug + ':%'}`,
+  );
+  return Response.json({
+    ...r,
+    student,
+    complete: Number(rows[0].total) >= b.chapters.length,
+    xpEarned: student ? 15 : 0,
+  });
 }

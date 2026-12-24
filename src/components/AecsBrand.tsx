@@ -1,37 +1,15 @@
-import Image from 'next/image';
 import Link from 'next/link';
-
-interface AecsBrandProps {
-  href?: string;
-  size?: 'sm' | 'md' | 'lg';
-}
-
-export function AecsBrand({ href = '/', size = 'md' }: AecsBrandProps) {
-  const boxClass =
-    size === 'sm' ? 'h-10 w-10' : size === 'lg' ? 'h-14 w-14' : 'h-12 w-12';
-
+export function AecsBrand({ href = '/' }: { href?: string; size?: 'sm' | 'md' | 'lg' }) {
   return (
-    <Link href={href} className="inline-flex items-center gap-3 group">
-      <div
-        className={`relative shrink-0 ${boxClass} overflow-hidden rounded-xl bg-white p-0.5 shadow-sm ring-1 ring-slate-200`}
-      >
-        <Image
-          src="/aecs-logo.jpg"
-          alt="AECS - Abroad Education Consultancy Services Logo"
-          width={80}
-          height={100}
-          className="h-full w-full object-contain"
-          priority
-        />
-      </div>
-      <div>
-        <span className="block text-base font-extrabold tracking-tight text-slate-900 group-hover:text-[#2546b0] transition">
-          AECS English Studio
-        </span>
-        <span className="block text-[10px] sm:text-[11px] font-extrabold uppercase tracking-wider text-[#ea6a1b]">
-          Abroad Education Consultancy Services
-        </span>
-      </div>
+    <Link className="brand" href={href}>
+      <svg width="35" height="33" viewBox="0 0 34 32" aria-hidden>
+        <path fill="#225be7" d="M0 10L34 0 13 29 10 16Z" />
+        <path fill="#112e74" d="M10 16L34 0 13 29Z" />
+        <path fill="#538cff" d="M34 0L13 19 26 26Z" />
+      </svg>
+      <span>
+        AECS <b>English Studio</b>
+      </span>
     </Link>
   );
 }

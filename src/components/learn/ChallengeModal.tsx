@@ -1,5 +1,6 @@
 'use client';
 
+import { localQuestion } from '@/lib/exercise';
 import { useCallback, useEffect, useState } from 'react';
 import {
   CheckCircle2,
@@ -11,12 +12,15 @@ import {
   X,
   XCircle,
 } from 'lucide-react';
-import type { GrammarTopic } from '@/data/curriculum';
+import { GRAMMAR_TOPICS, type GrammarTopic } from '@/data/curriculum';
 import type { GeneratedQuestion } from '@/lib/gemini';
 
 interface ChallengeModalProps {
+  preview?: boolean;
   topic: GrammarTopic;
   age: number;
+  chapter?: number;
+  mode?: 'reading' | 'listening';
   bookSlug?: string;
   bookTitle?: string;
   onClose: () => void;
@@ -25,13 +29,17 @@ interface ChallengeModalProps {
 
 export function ChallengeModal({
   topic,
+  preview = false,
   age,
+  chapter = 0,
+  mode = 'reading',
   bookSlug,
   bookTitle,
   onClose,
   onStatsUpdate,
 }: ChallengeModalProps) {
   const isKid = age < 13;
+  const [message, notify] = useState('');
   const [question, setQuestion] = useState<GeneratedQuestion | null>(null);
   const [loading, setLoading] = useState(true);
   const [avoidPrompts, setAvoidPrompts] = useState<string[]>([]);
@@ -48,7 +56,9 @@ export function ChallengeModal({
 
   const runTransition = (fn: () => void) => {
     if (typeof document !== 'undefined' && 'startViewTransition' in document) {
-      (document as Document & { startViewTransition: (cb: () => void) => void }).startViewTransition(fn);
+      (
+        document as Document & { startViewTransition: (cb: () => void) => void }
+      ).startViewTransition(fn);
     } else {
       fn();
     }
@@ -56,6 +66,22 @@ export function ChallengeModal({
 
   const fetchFreshQuestion = useCallback(
     async (historyToAvoid: string[]) => {
+      setQuestion(null);
+      notify('');
+      if (preview) {
+        const q = localQuestion(
+          GRAMMAR_TOPICS.find((t) => t.slug === topic.slug) ?? GRAMMAR_TOPICS[0],
+          historyToAvoid.length,
+          'tile_builder',
+        );
+        setAvailableTiles(q.tiles ?? []);
+        setQuestion(q);
+        setSelectedTiles([]);
+        setResult(null);
+        setAvoidPrompts([...historyToAvoid, q.prompt]);
+        setLoading(false);
+        return;
+      }
       setLoading(true);
       setResult(null);
       setSelectedOption('');
@@ -70,11 +96,17 @@ export function ChallengeModal({
           body: JSON.stringify({
             topicSlug: topic.slug,
             difficulty: topic.difficulty,
-            avoidPrompts: historyToAvoid,
+            avoidPrompts: historyToAvoid.slice(-20),
             bookSlug,
+            chapter,
+            mode,
           }),
         });
         const data = await res.json();
+        if (!res.ok) {
+          notify(data.error);
+          return;
+        }
         if (data.question) {
           const q: GeneratedQuestion = data.question;
           setQuestion(q);
@@ -89,11 +121,12 @@ export function ChallengeModal({
         setLoading(false);
       }
     },
-    [topic.slug, topic.difficulty, bookSlug]
+    [topic.slug, topic.difficulty, preview, bookSlug, chapter, mode],
   );
 
   useEffect(() => {
-    fetchFreshQuestion([]);
+    const timer = setTimeout(() => fetchFreshQuestion([]), 0);
+    return () => clearTimeout(timer);
   }, [fetchFreshQuestion]);
 
   const pickTile = (word: string, idx: number) => {
@@ -131,30 +164,35 @@ export function ChallengeModal({
       userAnswer = selectedOption.trim();
     }
 
-    const normalize = (s: string) =>
-      s.toLowerCase().replace(/[.!?]+$/g, '').replace(/\s+/g, ' ').trim();
-    const isCorrect = normalize(userAnswer) === normalize(question.correctAnswer);
-
-    setResult(isCorrect ? 'correct' : 'wrong');
+    if (preview) {
+      setResult(userAnswer === question.correctAnswer ? 'correct' : 'wrong');
+      return;
+    }
     setSubmitting(true);
-
+    notify('');
     try {
       const res = await fetch('/api/progress/submit', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          topicSlug: topic.slug,
-          category: topic.category,
-          questionText: question.prompt,
-          isCorrect,
+          key: (question as GeneratedQuestion & { key: string }).key,
+          answer: userAnswer,
         }),
       });
       const data = await res.json();
-      if (data.student) {
-        onStatsUpdate(data.student);
+      if (!res.ok) {
+        notify(data.error);
+        return;
       }
+      setQuestion({
+        ...question,
+        correctAnswer: data.correctAnswer,
+        explanation: data.explanation,
+      });
+      setResult(data.isCorrect ? 'correct' : 'wrong');
+      if (data.student) onStatsUpdate(data.student);
     } catch {
-      // Ignore network hiccup on stats update
+      notify('Connection interrupted. Please retry.');
     } finally {
       setSubmitting(false);
     }
@@ -164,33 +202,43 @@ export function ChallengeModal({
     question?.type === 'tile_builder'
       ? selectedTiles.length > 0
       : question?.type === 'fill_blank'
-      ? blankInput.trim().length > 0
-      : selectedOption.length > 0;
+        ? blankInput.trim().length > 0
+        : selectedOption.length > 0;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
+    <dialog
+      aria-label="Practice question"
+      onCancel={onClose}
+      ref={(el) => {
+        if (el && !el.open) el.showModal();
+      }}
+      className="w-screen h-dvh max-w-none max-h-none fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4"
+    >
       <div className="relative w-full max-w-2xl rounded-3xl border-2 border-slate-200 bg-white p-6 sm:p-8 shadow-2xl max-h-[92vh] overflow-y-auto">
-        {/* Header */}
+        {message && <p role="alert">{message}</p>}
         <div className="flex items-start justify-between gap-4 border-b border-slate-100 pb-4">
           <div>
             <div className="flex flex-wrap items-center gap-2">
               <span
-                className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-extrabold ${
-                  isKid
-                    ? 'bg-emerald-100 text-emerald-800'
-                    : 'bg-blue-100 text-blue-800'
+                className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-extrabold ${
+                  isKid ? 'bg-emerald-100 text-emerald-800' : 'bg-blue-100 text-blue-800'
                 }`}
               >
                 <Sparkles className="h-3 w-3" />
                 {bookTitle ? `Book Quiz: ${bookTitle}` : topic.title}
               </span>
+              {question && !question.aiPowered && (
+                <small>{preview ? 'Preview · no XP' : 'Offline practice'}</small>
+              )}
               {question?.aiPowered && (
-                <span className="rounded-full bg-purple-100 px-2.5 py-0.5 text-[11px] font-bold text-purple-700">
-                  Adaptive • Unique
+                <span className="rounded-full bg-purple-100 px-2.5 py-0.5 text-xs font-bold text-purple-700">
+                  AI question
                 </span>
               )}
             </div>
-            <p className="mt-1.5 text-xs font-mono text-slate-500">{topic.formula}</p>
+            {!bookSlug && (
+              <p className="mt-1.5 text-xs font-mono text-slate-500">{topic.formula}</p>
+            )}
           </div>
 
           <button
@@ -203,27 +251,22 @@ export function ChallengeModal({
           </button>
         </div>
 
-        {/* Kid Tip or Rule Banner */}
-        <div
-          className={`mt-4 rounded-2xl p-3.5 text-xs font-semibold ${
-            isKid
-              ? 'bg-amber-50 text-amber-900 border border-amber-200'
-              : 'bg-slate-50 text-slate-700 border border-slate-200'
-          }`}
-        >
-          <span className="font-extrabold">
-            {isKid ? '🌟 Kid Tip: ' : '📘 Quick Rule: '}
-          </span>
-          {isKid ? topic.kidTip : topic.shortRule}
-        </div>
-
-        {/* Question Body */}
+        {!bookSlug && (
+          <div
+            className={`mt-4 rounded-2xl p-3.5 text-xs font-semibold ${
+              isKid
+                ? 'bg-amber-50 text-amber-900 border border-amber-200'
+                : 'bg-slate-50 text-slate-700 border border-slate-200'
+            }`}
+          >
+            <span className="font-extrabold">{isKid ? '🌟 Kid Tip: ' : '📘 Quick Rule: '}</span>
+            {isKid ? topic.kidTip : topic.shortRule}
+          </div>
+        )}
         {loading ? (
           <div className="py-16 flex flex-col items-center justify-center gap-3 text-slate-500">
             <Loader2 className="h-8 w-8 animate-spin text-emerald-500" />
-            <p className="text-sm font-bold">
-              Crafting a brand-new, never-seen question with AI...
-            </p>
+            <p className="text-sm font-bold">Preparing your question…</p>
           </div>
         ) : question ? (
           <div className="mt-6 space-y-5">
@@ -244,8 +287,8 @@ export function ChallengeModal({
                     result === 'correct'
                       ? 'border-emerald-400 bg-emerald-50'
                       : result === 'wrong'
-                      ? 'border-rose-400 bg-rose-50'
-                      : 'border-slate-300 bg-slate-50'
+                        ? 'border-rose-400 bg-rose-50'
+                        : 'border-slate-300 bg-slate-50'
                   }`}
                 >
                   {selectedTiles.length === 0 && (
@@ -259,7 +302,7 @@ export function ChallengeModal({
                       type="button"
                       onClick={() => unpickTile(word, idx)}
                       style={{ viewTransitionName: `modal-sel-${idx}` }}
-                      className="word-tile-item rounded-xl border-2 border-b-4 border-blue-200 bg-white px-3.5 py-2 text-sm font-bold text-slate-800 hover:bg-blue-50 active:border-b-2 active:translate-y-0.5"
+                      className="word-tile-item rounded-xl border-2 border-blue-200 bg-white px-3.5 py-2 text-sm font-bold text-slate-800 hover:bg-blue-50 active:translate-y-0.5"
                     >
                       {word}
                     </button>
@@ -273,7 +316,7 @@ export function ChallengeModal({
                       type="button"
                       onClick={() => pickTile(word, idx)}
                       style={{ viewTransitionName: `modal-avail-${idx}` }}
-                      className="word-tile-item rounded-xl border-2 border-b-4 border-slate-200 bg-white px-3.5 py-2 text-sm font-bold text-slate-700 hover:border-emerald-400 hover:bg-emerald-50 active:border-b-2 active:translate-y-0.5"
+                      className="word-tile-item rounded-xl border-2 border-slate-200 bg-white px-3.5 py-2 text-sm font-bold text-slate-700 hover:border-emerald-400 hover:bg-emerald-50 active:translate-y-0.5"
                     >
                       {word}
                     </button>
@@ -335,7 +378,11 @@ export function ChallengeModal({
                 <div className="flex items-center gap-2 font-extrabold">
                   <CheckCircle2 className="h-5 w-5 text-emerald-600" />
                   <span>
-                    {isKid ? 'Woohoo! +20 XP Earned! 🎉' : 'Correct! +20 XP'}
+                    {preview
+                      ? 'Correct! Sign in to save studio practice.'
+                      : isKid
+                        ? 'Woohoo! +20 XP Earned! 🎉'
+                        : 'Correct! +20 XP'}
                   </span>
                 </div>
                 <p className="text-sm">{question.explanation}</p>
@@ -354,21 +401,24 @@ export function ChallengeModal({
 
             {/* Footer Controls */}
             <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-100">
-              <button
-                type="button"
-                onClick={() => fetchFreshQuestion(avoidPrompts)}
-                className="inline-flex items-center gap-2 rounded-xl border-2 border-slate-200 bg-white px-4 py-2.5 text-xs font-extrabold text-slate-700 hover:bg-slate-50 transition"
-              >
-                <RefreshCw className="h-4 w-4 text-blue-600" />
-                Fresh New Question
-              </button>
+              {result === null && (
+                <button
+                  disabled={submitting}
+                  type="button"
+                  onClick={() => fetchFreshQuestion(avoidPrompts)}
+                  className="inline-flex items-center gap-2 rounded-xl border-2 border-slate-200 bg-white px-4 py-2.5 text-xs font-extrabold text-slate-700 hover:bg-slate-50 transition"
+                >
+                  <RefreshCw className="h-4 w-4 text-blue-600" />
+                  Skip question
+                </button>
+              )}
 
               {result === null ? (
                 <button
                   type="button"
                   disabled={!canCheck || submitting}
                   onClick={checkAnswer}
-                  className="inline-flex items-center gap-2 rounded-2xl border-b-4 border-emerald-700 bg-emerald-500 px-6 py-3 text-sm font-extrabold text-white hover:bg-emerald-600 disabled:opacity-40 active:border-b-0 active:translate-y-1 transition"
+                  className="inline-flex items-center gap-2 rounded-2xl border-emerald-700 bg-emerald-700 px-6 py-3 text-sm font-extrabold text-white hover:bg-emerald-600 disabled:opacity-40 active:translate-y-1 transition"
                 >
                   Check Answer
                 </button>
@@ -376,19 +426,22 @@ export function ChallengeModal({
                 <button
                   type="button"
                   onClick={() => fetchFreshQuestion(avoidPrompts)}
-                  className="inline-flex items-center gap-2 rounded-2xl border-b-4 border-blue-800 bg-blue-600 px-6 py-3 text-sm font-extrabold text-white hover:bg-blue-700 active:border-b-0 active:translate-y-1 transition"
+                  className="inline-flex items-center gap-2 rounded-2xl border-blue-800 bg-blue-600 px-6 py-3 text-sm font-extrabold text-white hover:bg-blue-700 active:translate-y-1 transition"
                 >
-                  <Flame className="h-4 w-4" /> Next Unique Challenge
+                  <Flame className="h-4 w-4" /> Next question
                 </button>
               )}
             </div>
           </div>
         ) : (
           <p className="py-10 text-center text-sm text-rose-600">
-            Could not load question. Please try again.
+            Could not load question.{' '}
+            <button className="underline" onClick={() => fetchFreshQuestion(avoidPrompts)}>
+              Try again
+            </button>
           </p>
         )}
       </div>
-    </div>
+    </dialog>
   );
 }

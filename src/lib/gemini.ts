@@ -1,4 +1,5 @@
 import { GoogleGenAI } from '@google/genai';
+import { localQuestion } from './exercise';
 import crypto from 'node:crypto';
 import { z } from 'zod';
 import { GRAMMAR_TOPICS, type Difficulty } from '@/data/curriculum';
@@ -36,10 +37,9 @@ const THEMES = [
 ];
 
 function getGeminiClient(): GoogleGenAI | null {
-  const apiKey =
-    process.env.GEMINI_API_KEY || process.env.GOOGLE_GENERATIVE_AI_API_KEY;
+  const apiKey = process.env.GEMINI_API_KEY || process.env.GOOGLE_GENERATIVE_AI_API_KEY;
   if (!apiKey) return null;
-  return new GoogleGenAI({ apiKey });
+  return new GoogleGenAI({ apiKey, httpOptions: { timeout: 20000 } });
 }
 
 export function hashQuestion(text: string): string {
@@ -54,17 +54,9 @@ export async function generateUniqueQuestion(params: {
   avoidPrompts?: string[];
   bookContext?: { title: string; excerpt: string };
 }): Promise<GeneratedQuestion> {
-  const {
-    topicSlug,
-    difficulty,
-    age,
-    preferredType,
-    avoidPrompts = [],
-    bookContext,
-  } = params;
+  const { topicSlug, difficulty, age, preferredType, avoidPrompts = [], bookContext } = params;
 
-  const topic =
-    GRAMMAR_TOPICS.find((t) => t.slug === topicSlug) ?? GRAMMAR_TOPICS[0];
+  const topic = GRAMMAR_TOPICS.find((t) => t.slug === topicSlug) ?? GRAMMAR_TOPICS[0];
   const isKid = age < 13;
   const theme = THEMES[Math.floor(Math.random() * THEMES.length)];
   const nonce = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
@@ -79,7 +71,7 @@ export async function generateUniqueQuestion(params: {
           Math.floor(Math.random() * 3)
         ]);
 
-  const client = getGeminiClient();
+  const client = params.age < 13 ? null : getGeminiClient();
 
   if (client) {
     try {
@@ -99,8 +91,8 @@ export async function generateUniqueQuestion(params: {
         chosenType === 'tile_builder'
           ? `type MUST be "tile_builder". Provide "tiles": an array of 5 to 9 shuffled individual words/phrases that form one exact grammatical English sentence, plus 1-2 extra distractor words if difficulty is intermediate/hard (or exact words for beginner/easy). "correctAnswer" MUST be the exact grammatically correct sentence joined by single spaces. "prompt" should be a fun instruction or incomplete cue (e.g. "Arrange the tiles to describe what happened yesterday:" or a Nepali/context clue).`
           : chosenType === 'fill_blank'
-          ? `type MUST be "fill_blank". "prompt" must contain a clear sentence with "_____" where the target grammar word/verb phrase belongs (give the base verb in parentheses if needed, e.g., "(go)"). "correctAnswer" is the exact missing word/phrase.`
-          : `type MUST be "multiple_choice". Provide "options": an array of exactly 4 distinct plausible choices. "correctAnswer" MUST match one of the 4 options verbatim.`;
+            ? `type MUST be "fill_blank". "prompt" must contain a clear sentence with "_____" where the target grammar word/verb phrase belongs (give the base verb in parentheses if needed, e.g., "(go)"). "correctAnswer" is the exact missing word/phrase.`
+            : `type MUST be "multiple_choice". Provide "options": an array of exactly 4 distinct plausible choices. "correctAnswer" MUST match one of the 4 options verbatim.`;
 
       const systemPrompt = `You are a senior English assessment designer for AECS (Abroad Education Consultancy Services).
 Generate ONE brand-new, high-rigor, non-repetitive English practice question.
@@ -108,8 +100,8 @@ Student age: ${age} (${
         isKid
           ? 'Youth under 13: clear, age-appropriate, engaging everyday English'
           : age >= 18
-          ? 'Adult 18+ (Bachelor’s/Master’s/IELTS/PTE candidate): STRICTLY rigorous academic, professional, or IELTS Band 7.5–9.0 level. NEVER use childish characters, animals, or trivial elementary sentences.'
-          : 'Teen 13–17: engaging, mature high-school and pre-university English'
+            ? 'Adult 18+ (Bachelor’s/Master’s/IELTS/PTE candidate): STRICTLY rigorous academic, professional, or IELTS Band 7.5–9.0 level. NEVER use childish characters, animals, or trivial elementary sentences.'
+            : 'Teen 13–17: engaging, mature high-school and pre-university English'
       }).
 Difficulty: ${difficulty}.
 Unique seed: ${nonce}.
@@ -130,7 +122,7 @@ Return ONLY valid JSON matching this exact shape:
 }`;
 
       const response = await client.models.generateContent({
-        model: 'gemini-3.5-flash-lite',
+        model: process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite',
         contents: systemPrompt,
         config: {
           responseMimeType: 'application/json',
@@ -148,163 +140,30 @@ Return ONLY valid JSON matching this exact shape:
         difficulty,
         prompt: String(parsed.prompt),
         instruction: String(parsed.instruction || 'Solve this challenge'),
-        options: Array.isArray(parsed.options)
-          ? parsed.options.map(String)
-          : undefined,
-        tiles: Array.isArray(parsed.tiles)
-          ? parsed.tiles.map(String)
-          : undefined,
+        options: Array.isArray(parsed.options) ? parsed.options.map(String) : undefined,
+        tiles: Array.isArray(parsed.tiles) ? parsed.tiles.map(String) : undefined,
         correctAnswer: String(parsed.correctAnswer),
         explanation: String(parsed.explanation),
         funFact: parsed.funFact ? String(parsed.funFact) : undefined,
         aiPowered: true,
       });
 
+      if (
+        !parsed.prompt ||
+        !parsed.correctAnswer ||
+        !parsed.explanation ||
+        (chosenType === 'multiple_choice' &&
+          !validated.options?.includes(validated.correctAnswer)) ||
+        (chosenType === 'tile_builder' && !validated.tiles?.length)
+      )
+        throw Error('Incomplete question');
       return validated;
     } catch (err) {
       console.error('Gemini question generation error, using dynamic fallback:', err);
     }
   }
 
-  return buildDynamicFallbackQuestion({
-    topicSlug,
-    difficulty,
-    age,
-    chosenType,
-    avoidPrompts,
-    nonce,
-  });
-}
-
-function buildDynamicFallbackQuestion(params: {
-  topicSlug: string;
-  difficulty: Difficulty;
-  age: number;
-  chosenType: 'multiple_choice' | 'tile_builder' | 'fill_blank';
-  avoidPrompts: string[];
-  nonce: string;
-}): GeneratedQuestion {
-  const { topicSlug, difficulty, age, chosenType, avoidPrompts, nonce } = params;
-  const isAdult = age >= 18;
-  const isKid = age < 13;
-
-  const adultPool = [
-    {
-      sentence: 'Not only did the cohort master complex syntax, but it also excelled in discourse',
-      blankPrompt: 'Had the committee reviewed the longitudinal data earlier, it _____ (avoid) the policy error.',
-      blankAnswer: 'would have avoided',
-      mcPrompt: 'Select the grammatically accurate negative inversion for formal academic writing:',
-      options: [
-        'Seldom have empirical studies yielded such unambiguous evidence.',
-        'Seldom empirical studies have yielded such unambiguous evidence.',
-        'Seldom did empirical studies yielded such unambiguous evidence.',
-        'Seldom have yielded empirical studies such unambiguous evidence.',
-      ],
-      mcAnswer: 'Seldom have empirical studies yielded such unambiguous evidence.',
-      explanation: 'Negative adverbials ("Seldom", "Not only", "Rarely") at the start of a clause trigger auxiliary-subject inversion.',
-    },
-    {
-      sentence: 'Having analyzed the survey data, the researchers published their findings',
-      blankPrompt: 'The dean insisted that every incoming Master’s candidate _____ (submit) the ethics form.',
-      blankAnswer: 'submit',
-      mcPrompt: 'Which option demonstrates accurate academic hedging for IELTS Task 2?',
-      options: [
-        'Preliminary evidence suggests that urban greenery may mitigate heat-island effects.',
-        'Urban greenery always eliminates heat-island effects in every city.',
-        'Everyone knows trees 100% solve city heat forever.',
-        'Heat-island effects will definitely disappear completely next year.',
-      ],
-      mcAnswer: 'Preliminary evidence suggests that urban greenery may mitigate heat-island effects.',
-      explanation: 'Academic discourse avoids sweeping absolutes and uses calibrated hedging ("suggests", "may mitigate").',
-    },
-    {
-      sentence: 'Although funding remained constrained, the laboratory delivered breakthrough results',
-      blankPrompt: 'By the time the autumn semester commences, she _____ (complete) her prerequisite coursework.',
-      blankAnswer: 'will have completed',
-      mcPrompt: 'Identify the sentence with exact punctuation for a conjunctive adverb:',
-      options: [
-        'Tuition costs rose sharply; nevertheless, international applications continued to climb.',
-        'Tuition costs rose sharply, nevertheless, international applications continued to climb.',
-        'Tuition costs rose sharply nevertheless; international applications continued to climb.',
-        'Tuition costs rose sharply: nevertheless international applications continued to climb.',
-      ],
-      mcAnswer: 'Tuition costs rose sharply; nevertheless, international applications continued to climb.',
-      explanation: 'A semicolon precedes conjunctive adverbs ("nevertheless", "however") linking two independent clauses, followed by a comma.',
-    },
-  ];
-
-  const youthPool = [
-    {
-      sentence: 'Maya reads English stories every morning',
-      blankPrompt: 'Maya _____ (read) English stories every morning.',
-      blankAnswer: 'reads',
-      mcPrompt: 'Choose the correct Present Simple form: "Leo _____ to the library every Friday."',
-      options: ['go', 'goes', 'going', 'went'],
-      mcAnswer: 'goes',
-      explanation: 'With singular third-person subjects, Present Simple verbs take -s or -es.',
-    },
-    {
-      sentence: 'We discovered a hidden map yesterday',
-      blankPrompt: 'We _____ (discover) a hidden map yesterday.',
-      blankAnswer: 'discovered',
-      mcPrompt: 'Pick the correct Past Simple verb: "She _____ a brilliant story last night."',
-      options: ['write', 'writes', 'wrote', 'written'],
-      mcAnswer: 'wrote',
-      explanation: '"Wrote" is the irregular Past Simple (V2) form of "write".',
-    },
-  ];
-
-  const pool = isKid && (difficulty === 'beginner' || difficulty === 'easy') ? youthPool : isAdult || difficulty === 'hard' || difficulty === 'intermediate' ? adultPool : youthPool;
-  const freshPool = pool.filter((item) => !avoidPrompts.includes(item.mcPrompt));
-  const item =
-    (freshPool.length > 0 ? freshPool : pool)[
-      Math.floor(Math.random() * (freshPool.length > 0 ? freshPool.length : pool.length))
-    ];
-
-  if (chosenType === 'tile_builder') {
-    const words = item.sentence.split(' ');
-    const shuffled = [...words].sort(() => Math.random() - 0.5);
-    return {
-      id: `q-${nonce}`,
-      type: 'tile_builder',
-      topicSlug,
-      difficulty,
-      prompt: 'Tap the word tiles in order to build a correct sentence:',
-      instruction: 'Build the sentence',
-      tiles: shuffled,
-      correctAnswer: item.sentence,
-      explanation: item.explanation,
-      funFact: 'Connect GEMINI_API_KEY for infinite AI-generated stories and scenarios!',
-      aiPowered: false,
-    };
-  }
-
-  if (chosenType === 'fill_blank') {
-    return {
-      id: `q-${nonce}`,
-      type: 'fill_blank',
-      topicSlug,
-      difficulty,
-      prompt: item.blankPrompt,
-      instruction: 'Type the missing word(s)',
-      correctAnswer: item.blankAnswer,
-      explanation: item.explanation,
-      aiPowered: false,
-    };
-  }
-
-  return {
-    id: `q-${nonce}`,
-    type: 'multiple_choice',
-    topicSlug,
-    difficulty,
-    prompt: item.mcPrompt,
-    instruction: 'Choose the best answer',
-    options: item.options,
-    correctAnswer: item.mcAnswer,
-    explanation: item.explanation,
-    aiPowered: false,
-  };
+  return localQuestion(topic, Math.floor(Math.random() * topic.examples.length), chosenType);
 }
 
 export async function evaluateWritingWithAI(params: {
@@ -314,7 +173,7 @@ export async function evaluateWritingWithAI(params: {
   level: Difficulty;
 }): Promise<{
   score: number;
-  ieltsBand: string;
+
   metrics: {
     taskResponse: number;
     cohesionCoherence: number;
@@ -326,19 +185,9 @@ export async function evaluateWritingWithAI(params: {
   strengths: string[];
   tips: string[];
   aiPowered: boolean;
-}> {
-  const client = getGeminiClient();
+} | null> {
+  const client = params.age < 13 ? null : getGeminiClient();
   const isKid = params.age < 13;
-
-  const toBand = (s: number) => {
-    if (s >= 90) return '8.5';
-    if (s >= 82) return '8.0';
-    if (s >= 75) return '7.5';
-    if (s >= 68) return '7.0';
-    if (s >= 60) return '6.5';
-    if (s >= 50) return '6.0';
-    return '5.5';
-  };
 
   if (client) {
     try {
@@ -370,20 +219,34 @@ Return ONLY valid JSON:
 }`;
 
       const response = await client.models.generateContent({
-        model: 'gemini-3.5-flash-lite',
+        model: process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite',
         contents: systemPrompt,
         config: { responseMimeType: 'application/json', temperature: 0.4 },
       });
 
-      const parsed = JSON.parse(response.text?.trim() ?? '{}');
-      const clamp = (v: unknown, d: number) =>
-        Math.min(100, Math.max(0, Number(v ?? d)));
+      const metric = z.number().int().min(0).max(100);
+      const parsed = z
+        .object({
+          score: metric,
+          metrics: z.object({
+            taskResponse: metric,
+            cohesionCoherence: metric,
+            grammaticalRange: metric,
+            lexicalFluency: metric,
+          }),
+          feedback: z.string(),
+          correctedVersion: z.string(),
+          strengths: z.array(z.string()),
+          tips: z.array(z.string()),
+        })
+        .parse(JSON.parse(response.text?.trim() ?? '{}'));
+      const clamp = (v: unknown, d: number) => Math.min(100, Math.max(0, Number(v ?? d)));
       const score = clamp(parsed.score, 78);
       const m = parsed.metrics ?? {};
 
       return {
         score,
-        ieltsBand: toBand(score),
+
         metrics: {
           taskResponse: clamp(m.taskResponse, score),
           cohesionCoherence: clamp(m.cohesionCoherence, score - 2),
@@ -401,23 +264,5 @@ Return ONLY valid JSON:
     }
   }
 
-  const wordCount = params.submission.trim().split(/\s+/).filter(Boolean).length;
-  const baseScore = Math.min(90, Math.max(62, 58 + wordCount));
-  return {
-    score: baseScore,
-    ieltsBand: toBand(baseScore),
-    metrics: {
-      taskResponse: baseScore,
-      cohesionCoherence: Math.max(55, baseScore - 3),
-      grammaticalRange: Math.max(55, baseScore - 4),
-      lexicalFluency: Math.max(55, baseScore - 2),
-    },
-    feedback: isKid
-      ? `Great effort writing ${wordCount} words! Check your verb tenses and keep connecting your ideas clearly.`
-      : `Evaluated ${wordCount} words across Task Response, Cohesion, Grammatical Range, and Lexical Fluency. Expand with complex clauses and formal transitions to reach Band 8.0+.`,
-    correctedVersion: params.submission.trim(),
-    strengths: ['Addresses the core prompt', 'Clear central idea'],
-    tips: ['Combine simple sentences into complex or compound-complex structures using "although", "whereas", or "consequently".'],
-    aiPowered: false,
-  };
+  return null;
 }
