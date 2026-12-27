@@ -1,7 +1,7 @@
 import { getDb } from '@/db';
 import { students } from '@/db/schema';
 import { eq } from 'drizzle-orm';
-import { SignJWT, jwtVerify } from 'jose';
+import { SignJWT, jwtVerify, errors } from 'jose';
 import { cookies } from 'next/headers';
 import crypto from 'node:crypto';
 
@@ -46,18 +46,17 @@ export async function signStudentToken(payload: StudentSessionPayload): Promise<
 }
 
 export async function verifyStudentToken(token: string): Promise<StudentSessionPayload | null> {
+  const secret = getSecretKey();
+  let payload;
   try {
-    const { payload } = await jwtVerify(token, getSecretKey());
-    if (typeof payload.studentId !== 'number') return null;
-    return await lookup(payload.studentId, payload.version);
-  } catch (e) {
-    if (
-      e instanceof Error &&
-      (e.name.startsWith('JWT') || e.name.startsWith('JWS') || e.name.startsWith('JOSE'))
-    )
-      return null;
-    throw e;
+    ({ payload } = await jwtVerify(token, secret, { algorithms: ['HS256'] }));
+  } catch (error) {
+    // Production minification changes error names. A rejected cookie is a signed-out session.
+    if (error instanceof errors.JOSEError) return null;
+    throw error;
   }
+  if (typeof payload.studentId !== 'number') return null;
+  return lookup(payload.studentId, payload.version);
 }
 
 export async function setStudentSessionCookie(payload: StudentSessionPayload): Promise<void> {

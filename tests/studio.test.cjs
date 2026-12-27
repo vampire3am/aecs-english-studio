@@ -59,6 +59,21 @@ test('student progress and grading on a disposable database', { timeout: 75000 }
     return JSON.parse(body);
   }
   await api('health');
+  const { SignJWT } = await import('jose');
+  const oldToken = await new SignJWT({ studentId: 1 })
+    .setProtectedHeader({ alg: 'HS256' })
+    .setExpirationTime('1h')
+    .sign(new TextEncoder().encode(randomUUID()));
+  cookie = 'acs_student_session=' + oldToken;
+  await api('auth/me', undefined, 401);
+  const home = await fetch(new URL('/', url), { headers: { cookie } });
+  assert.equal(home.status, 200);
+  const html = await home.text();
+  assert.match(html, /your terms/);
+  assert.doesNotMatch(html, /NEXT_HTTP_ERROR_FALLBACK|__next_error__|\$RX\(/);
+  cookie = 'acs_student_session=expired';
+  await api('auth/me', undefined, 401);
+  cookie = '';
   for (const path of [
     'ai/conversation',
     'ai/vocab-pack',
