@@ -19,6 +19,10 @@ export function Tasks({ tasks }: { tasks: DayTask[] }) {
   ));
 }
 export function destination(ref: string) {
+  if (ref.startsWith('rehearsal:')) {
+    const [, path, level] = ref.split(':');
+    return '/learn/rehearsal?path=' + encodeURIComponent(path) + '&level=' + level;
+  }
   return ref === 'words' || ref === 'notebook'
     ? '/learn/' + ref
     : '/learn/practice?item=' + encodeURIComponent(ref);

@@ -93,6 +93,7 @@ export type Word = {
 };
 export type Panel = {
   completed: string[];
+  passed: string[];
   goal: Goal;
   configured: boolean;
   plan: DayTask[];

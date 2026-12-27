@@ -1,3 +1,7 @@
+## Rehearsal and speech increment
+
+Implemented three lessons per level, rubric-based practice milestones, timed four-skill sets across six pathways, persisted progress, optional adult speech assessment and the additive 0004 migration. Verified simulated flows and migration consistency. See PRODUCT_TRANSFORMATION_REPORT.md for the test evidence and scope boundaries. Full-length exam forms, independent calibration and staging remain open.
+
 # Product transformation
 1. Marketing, visual system and student navigation
 2. Preferences, dashboard and evidence

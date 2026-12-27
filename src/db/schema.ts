@@ -325,3 +325,18 @@ export const dialogue = pgTable(
   },
   (t) => [index('by_learner').on(t.studentId, t.createdAt)],
 );
+
+export const rehearsals = pgTable(
+  'rehearsals',
+  {
+    key: text('key').primaryKey(),
+    studentId: owner(),
+    path: text('path').notNull(),
+    sequence: jsonb('sequence').notNull(),
+    position: integer('position').notNull().default(0),
+    active: text('active'),
+    createdAt: created(),
+    finished: timestamp('finished'),
+  },
+  (t) => [index('rehearsal_history').on(t.studentId, t.createdAt)],
+);

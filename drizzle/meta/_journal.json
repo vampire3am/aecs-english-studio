@@ -29,6 +29,13 @@
       "when": 1798358314887,
       "tag": "0003_journeys",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1798361093163,
+      "tag": "0004_rehearsals",
+      "breakpoints": true
     }
   ]
 }

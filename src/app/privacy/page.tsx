@@ -20,10 +20,11 @@ export default function Privacy() {
           <h2>Practice tools</h2>
           <p>
             When enabled, Gemini processes lesson prompts, age, practice history, conversation text
-            and writing to produce exercises and feedback. Private playback recordings stay in this
-            page until the question closes. During dictation the browser or its speech provider may
-            process audio when you enable the microphone. You can use typed practice instead. Email
-            verification and password reset messages use Resend when configured.
+            and writing to produce exercises and feedback. Recordings stay local unless an adult
+            confirms submission to Microsoft Azure Speech for read-aloud feedback. The studio saves
+            returned metrics without retaining raw audio. During dictation the browser or its speech
+            provider may process audio when you enable the microphone. You can use typed practice
+            instead. Email verification and password reset messages use Resend when configured.
           </p>
           <h2>Families and deletion</h2>
           <p>

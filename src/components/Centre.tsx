@@ -14,7 +14,13 @@ type Recognition = {
   onend: () => void;
   lang: string;
 };
-type Open = Question & { key: string; limit: number; order: boolean; end: number };
+type Open = Question & {
+  speech?: boolean;
+  key: string;
+  limit: number;
+  order: boolean;
+  end: number;
+};
 type Step = { q: Open; text: string; result?: Mark };
 export function Feedback({ r }: { r: Mark }) {
   return (
@@ -61,6 +67,7 @@ export default function Centre({
   skill = '',
   path,
   mic,
+  series,
   preset = false,
 }: {
   catalog: Listing[];
@@ -68,6 +75,7 @@ export default function Centre({
   skill?: string;
   path: string;
   mic: boolean;
+  series?: string;
   preset?: boolean;
 }) {
   const chosen = catalog.find((q) => q.id === initial);
@@ -168,7 +176,7 @@ export default function Centre({
     warn('');
     try {
       const item = items[i],
-        opened = await post<Open>({ action: 'begin', id: item.id, timed }, 'session');
+        opened = await post<Open>({ action: 'begin', id: item.id, timed, series }, 'session');
       const s = { q: { ...item, ...opened, end: Date.now() + opened.limit * 1000 }, text: '' };
       save(i ? [...steps, s] : [s]);
       setQueue(items);
@@ -189,7 +197,7 @@ export default function Centre({
         'session',
       );
       update({ ...step, result });
-      router.refresh();
+      if (!series) router.refresh();
     } catch (e) {
       warn((e as Error).message);
     } finally {
@@ -229,7 +237,12 @@ export default function Centre({
           </div>
           {guided && <p>{q.tip}</p>}
           <h3 className="whitespace-pre-line">{q.prompt}</h3>
-          {q.type === 'Picture description' && (
+          {[
+            'Picture description',
+            'Write About the Photo',
+            'Speak About the Photo',
+            'Describe Image',
+          ].includes(q.type) && (
             <Image
               src="/range.svg"
               alt="A sunset above layered mountain ranges"
@@ -336,7 +349,9 @@ export default function Centre({
                   />
                 </label>
                 <small>{step.text.trim().split(/\s+/).filter(Boolean).length} words</small>
-                {q.skill === 'Speaking' && mic && <Recorder key={q.key} />}
+                {q.skill === 'Speaking' && mic && (
+                  <Recorder key={q.key} task={q.speech ? q.key : undefined} />
+                )}
                 {q.skill === 'Speaking' && (
                   <>
                     <p>
@@ -380,8 +395,13 @@ export default function Centre({
                 Next question
               </button>
             ) : (
-              <Link className="go" href="/learn/progress">
-                See progress
+              <Link
+                className="go"
+                href={
+                  series ? '/learn/rehearsal?key=' + series + '&after=' + q.key : '/learn/progress'
+                }
+              >
+                {series ? 'Continue rehearsal' : 'See progress'}
               </Link>
             )}
           </div>
@@ -389,6 +409,19 @@ export default function Centre({
       </>
     );
   }
+  if (series)
+    return (
+      <section className="box">
+        <h2>{catalog[0].type}</h2>
+        <p>
+          {catalog[0].skill} · {catalog[0].minutes} min
+        </p>
+        <button disabled={busy} className="btn" onClick={() => begin(catalog)}>
+          Begin timed question
+        </button>
+        {message}
+      </section>
+    );
   return (
     <>
       <h1>Practice Centre</h1>

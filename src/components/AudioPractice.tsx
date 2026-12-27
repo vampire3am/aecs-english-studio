@@ -39,7 +39,52 @@ export function Playback({ source, limit }: { source: string; limit: number }) {
     <audio controls aria-label="Question recording" src={source} />
   );
 }
-export function Recorder() {
+export function Recorder({ task }: { task?: string }) {
+  const [report, show] = useState('');
+  async function assess() {
+    if (
+      !task ||
+      !confirm(
+        'Send this recording to Microsoft Azure Speech for pronunciation analysis? The studio saves the scores, not the audio.',
+      )
+    )
+      return;
+    wait(true);
+    warn('');
+    try {
+      const bytes = await (await fetch(url)).arrayBuffer();
+      const decoder = new OfflineAudioContext(1, 1, 16000);
+      const audio = await decoder.decodeAudioData(bytes);
+      if (audio.duration > 30) throw Error('Record a shorter clip of up to 30 seconds.');
+      const samples = audio.getChannelData(0);
+      const pcm = new DataView(new ArrayBuffer(samples.length * 2));
+      samples.forEach((s, i) => pcm.setInt16(i * 2, Math.max(-1, Math.min(1, s)) * 32767, true));
+      const data = new Uint8Array(pcm.buffer);
+      let binary = '';
+      for (let i = 0; i < data.length; i += 8192)
+        binary += String.fromCharCode(...data.subarray(i, i + 8192));
+      const res = await fetch('/api/pronunciation', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ key: task, consent: true, pcm: btoa(binary) }),
+      });
+      const value = await res.json();
+      if (!res.ok) throw Error(value.error);
+      show(
+        'Azure Speech estimate out of 100 · Accuracy ' +
+          value.accuracy +
+          ' · Fluency ' +
+          value.fluency +
+          ' · Completeness ' +
+          value.completeness +
+          (value.review.length ? ' · Practise ' + value.review.join(', ') : ''),
+      );
+    } catch (e) {
+      warn((e as Error).message);
+    } finally {
+      wait(false);
+    }
+  }
   const recorder = useRef<MediaRecorder | null>(null),
     clip = useRef(''),
     alive = useRef(true);
@@ -85,9 +130,12 @@ export function Recorder() {
       };
       r.start();
       set(true);
-      const timer = setTimeout(() => {
-        if (r.state === 'recording') r.stop();
-      }, 120000);
+      const timer = setTimeout(
+        () => {
+          if (r.state === 'recording') r.stop();
+        },
+        task ? 29500 : 120000,
+      );
     } catch {
       stream?.getTracks().forEach((t) => t.stop());
       warn('Microphone unavailable. You can type your transcript.');
@@ -98,14 +146,21 @@ export function Recorder() {
   return (
     <section className="line">
       <p>
-        Listen back privately. Up to two minutes stay on this device and are discarded when you
-        leave this question.
+        Playback stays local unless you choose to send audio.{' '}
+        {task
+          ? 'Record up to 30 seconds for one optional Azure Speech assessment.'
+          : 'Record up to two minutes.'}
       </p>
       <button disabled={busy} className="quiet" onClick={start}>
         {playing ? 'Stop recording' : 'Record for myself'}
       </button>
       {url && <audio className="mt-3" aria-label="Your recording" controls src={url} />}
-      <span role="status">{error}</span>
+      {task && url && !playing && !report && (
+        <button className="quiet" disabled={busy} onClick={assess}>
+          Send for pronunciation feedback
+        </button>
+      )}
+      <p role="status">{error || report}</p>
     </section>
   );
 }

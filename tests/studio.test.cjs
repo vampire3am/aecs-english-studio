@@ -23,6 +23,8 @@ test('student progress and grading on a disposable database', { timeout: 75000 }
         ...process.env,
         DATABASE_URL: 'postgresql://local:local@db.audit.invalid/test',
         AUTH_SECRET: secret,
+        AZURE_SPEECH_KEY: 'test-only',
+        AZURE_SPEECH_REGION: 'testregion',
         GEMINI_API_KEY: 'test-only',
         GOOGLE_GENERATIVE_AI_API_KEY: '',
         RESEND_API_KEY: 'test-only',
@@ -264,6 +266,19 @@ test('student progress and grading on a disposable database', { timeout: 75000 }
   await api('journey', plan);
   const begin = (id) => api('session', { action: 'begin', id, timed: false });
   const finish = (q, response) => api('session', { action: 'finish', key: q.key, response });
+  await api('journey', { ...plan, path: 'CEFR', minutes: 45 });
+  const series = (await api('rehearsal', { path: 'CEFR', level: 'A1' })).key;
+  const advance = (id, status = 200) =>
+    api('session', { action: 'begin', id, timed: false, series }, status);
+  await advance('cefrunit0s', 409);
+  const first = await advance('cefrunit0r');
+  assert.ok(first.limit);
+  await finish(first, 'My sister');
+  await finish(first, 'My sister');
+  assert.ok((await finish(await advance('cefrunit0l'), 'Sunday')).correct);
+  await finish(await advance('cefrunit0w'), 'My family lives in a small town.');
+  await finish(await advance('cefrunit0s'), 'Please join me in the park.');
+  await advance('cefrunit0s', 409);
   const missed = await begin('unit0r');
   assert.ok(!missed.answer && !missed.why);
   assert.equal((await finish(missed, 'My teacher')).correct, 0);
@@ -277,6 +292,7 @@ test('student progress and grading on a disposable database', { timeout: 75000 }
   assert.ok((await render('notebook')).includes('My teacher'));
   assert.equal((await finish(await begin('unit0r'), 'My sister')).correct, 1);
   assert.ok((await render('notebook')).includes('Reviewed'));
+  assert.ok((await render('rehearsal?key=' + series)).includes('Rehearsal complete'));
   for (const path of [
     'plan',
     'practice',
@@ -333,7 +349,8 @@ test('student progress and grading on a disposable database', { timeout: 75000 }
   assert.match((await api('journey', recallCard)).message, /Correct/);
   await api('journey', recallCard, 409);
   assert.ok((await render('words')).includes('a trip'));
-  const pupil = { ...account, email: 'pupil@example.com' };
+  await api('pronunciation', {}, 403);
+  const pupil = { ...account, age: 21, email: 'pupil@example.com' };
   cookie = '';
   await api('auth/register', pupil, 202);
   await api('auth/login', pupil);
@@ -342,6 +359,16 @@ test('student progress and grading on a disposable database', { timeout: 75000 }
   await api('auth/account', { action: 'verify', token: code });
   await api('auth/login', pupil);
   const learner = cookie;
+  await advance('cefrunit0r', 409);
+  const spoken = await begin('open4');
+  assert.equal(spoken.speech, true);
+  const voice = { key: spoken.key, pcm: Buffer.alloc(32000).toString('base64'), consent: true };
+  await api('pronunciation', { ...voice, consent: false }, 400);
+  assert.equal((await api('pronunciation', voice)).accuracy, 81);
+  assert.equal(
+    (await finish(spoken, 'Despite the cold the volunteers met at dawn.')).acoustic.fluency,
+    78,
+  );
   await api('session', { action: 'finish', key: missed.key, response: 'My sister' }, 404);
   assert.ok(!(await render('notebook')).includes('My teacher'));
   assert.ok(!(await render('words')).includes('a trip'));

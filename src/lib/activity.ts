@@ -2,6 +2,7 @@ import { getDb } from '@/db';
 import { sql } from 'drizzle-orm';
 import { exams, skills, today, shift, type DayTask, type Goal, type Panel } from '@/data/journey';
 import { listings } from './catalog';
+import { blueprint } from './rehearsal';
 export function schedule(g: Goal, weak: string, errors: number, due: number, done: string[] = []) {
   const plan: DayTask[] = [],
     pool = listings.filter(
@@ -15,11 +16,26 @@ export function schedule(g: Goal, weak: string, errors: number, due: number, don
       Number(b.skill === (weak || g.weak)) - Number(a.skill === (weak || g.weak)) ||
       Number(a.skill === g.strong) - Number(b.skill === g.strong),
   );
+  const timed = g.path === exams[0] ? [] : blueprint(g.path, g.level);
+  const duration = timed.reduce((s, q) => s + q.minutes, 0);
+  const span = g.date
+    ? Math.max(1, Math.min(7, Math.ceil((Date.parse(g.date) - Date.parse(today())) / 86400000)))
+    : 7;
+  const days = Math.min(span, g.days);
   let at = 0;
-  for (let i = 0; i < g.days; i++) {
-    const day = shift(today(), Math.floor((i * 7) / g.days)),
+  for (let i = 0; i < days; i++) {
+    const day = shift(today(), Math.floor((i * span) / days)),
       add = (ref: string, name: string, skill: string, minutes: number) =>
         plan.push({ uid: crypto.randomUUID(), day, name, skill, ref, minutes, state: 'Planned' });
+    if (i === days - 1 && duration && duration <= g.minutes) {
+      add(
+        'rehearsal:' + g.path + ':' + g.level,
+        'Timed rehearsal · ' + g.path,
+        'Four skills',
+        duration,
+      );
+      continue;
+    }
     let left = g.minutes;
     if ((errors || due) && left >= 10) {
       const review = errors && (!due || i % 2 === 0);
@@ -36,7 +52,7 @@ export function schedule(g: Goal, weak: string, errors: number, due: number, don
       if (left < q.minutes && left !== g.minutes) break;
       add(
         q.id,
-        (i === g.days - 1 && n === 0 ? 'Checkpoint · ' : '') + q.type + ' · ' + q.name,
+        (i === days - 1 && n === 0 ? 'Checkpoint · ' : '') + q.type + ' · ' + q.name,
         q.level + ' · ' + q.skill,
         q.minutes,
       );
@@ -59,7 +75,7 @@ export async function panel(id: number): Promise<Panel> {
       sql`select kind,round(100*(sum((result->>'correct')::int) filter(where submitted>now()-interval '7 days')::numeric/nullif(sum((result->>'total')::int) filter(where submitted>now()-interval '7 days'),0)-sum((result->>'correct')::int) filter(where submitted between now()-interval '14 days' and now()-interval '7 days')::numeric/nullif(sum((result->>'total')::int) filter(where submitted between now()-interval '14 days' and now()-interval '7 days'),0))) as trend,count(*) attempts,sum((result->>'correct')::int) points,sum((result->>'total')::int) total from assessments where student_id=${id} and submitted is not null group by kind`,
     ),
     db.execute(
-      sql`select distinct spec->>'id' ref from assessments where student_id=${id} and submitted is not null and spec ? 'id'`,
+      sql`select spec->>'id' ref, bool_or(case when (result->>'total')::int>0 then (result->>'total')::int=(result->>'correct')::int else least(coalesce((result->'review'->>'grammar')::int,0),coalesce((result->'review'->>'task')::int,0),coalesce((result->'review'->>'organisation')::int,0),coalesce((result->'review'->>'vocabulary')::int,0))>=2 end)::int passed from assessments where student_id=${id} and submitted is not null and spec ? 'id' group by spec->>'id'`,
     ),
   ]);
   const s = profile.rows[0],
@@ -113,5 +129,6 @@ export async function panel(id: number): Promise<Panel> {
       score: Number(r.total) ? r.points + ' / ' + r.total : 'Submitted',
     })),
     completed,
+    passed: finished.rows.filter((r) => Number(r.passed)).map((r) => String(r.ref)),
   };
 }

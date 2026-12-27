@@ -48,7 +48,12 @@ test('new catalogue keys, plan and student projections', () => {
   for (const q of listings) assert.ok(!q.answer && !q.script && !q.prompt && !q.why);
   for (const q of bank)
     if (q.options) for (const v of q.answer.split('|')) assert.ok(q.options.includes(v));
-  const { schedule } = load('lib/activity', { '@/data/journey': journey, './catalog': catalog });
+  const rehearsal = load('lib/rehearsal', { '@/data/journey': journey, './catalog': catalog });
+  const { schedule } = load('lib/activity', {
+    '@/data/journey': journey,
+    './catalog': catalog,
+    './rehearsal': rehearsal,
+  });
   for (const path of journey.exams)
     for (const level of journey.bands) {
       const plan = schedule(
@@ -58,7 +63,16 @@ test('new catalogue keys, plan and student projections', () => {
         0,
       );
       assert.ok(plan.length >= 5);
-      for (const t of plan) assert.equal(bank.find((q) => q.id === t.ref).path, path);
+      for (const t of plan)
+        if (t.ref.startsWith('rehearsal:')) assert.equal(t.ref, 'rehearsal:' + path + ':' + level);
+        else assert.equal(bank.find((q) => q.id === t.ref).path, path);
+    }
+  const { blueprint } = load('lib/rehearsal', { '@/data/journey': journey, './catalog': catalog });
+  for (const path of journey.exams.slice(1))
+    for (const level of journey.bands) {
+      const set = blueprint(path, level);
+      assert.equal(new Set(set.map((t) => t.skill)).size, 4);
+      assert.ok(set.every((q) => q.path === path));
     }
   console.log('Catalogue size', bank.length);
 });

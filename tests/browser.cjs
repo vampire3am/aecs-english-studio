@@ -25,6 +25,8 @@ async function main() {
         APP_URL: url,
         AUTH_SECRET: randomUUID(),
         GEMINI_API_KEY: 'test-only',
+        AZURE_SPEECH_KEY: 'test-only',
+        AZURE_SPEECH_REGION: 'testregion',
         RESEND_API_KEY: 'test-only',
         NODE_ENV: 'production',
       },
@@ -162,6 +164,37 @@ async function main() {
     await p.getByLabel('Recall the word').fill('ferry');
     await p.getByRole('button', { name: 'Check', exact: true }).click();
     await p.getByText(/Correct. Your review interval/).waitFor();
+    await openTask('open4');
+    await p.getByText('Record for myself').click();
+    await p.getByText('Stop recording').waitFor();
+    await pause(950);
+    await p.getByText('Stop recording').click();
+    p.once('dialog', (d) => d.accept());
+    await p.getByText('Send for pronunciation feedback').click();
+    await p.getByText(/Azure Speech estimate/).waitFor();
+    await p.locator('textarea').fill('Despite the cold the volunteers met at dawn.');
+    await p.getByText('Submit answer').click();
+    await p.getByText('Language feedback').waitFor();
+    await p.goto(url + '/learn/rehearsal?path=CEFR&level=A1');
+    await p.getByText('Start timed rehearsal').click();
+    for (const response of [
+      'My sister',
+      'Sunday',
+      'My family lives in the city.',
+      'Come to the park with me.',
+    ]) {
+      await p.getByText('Begin timed question').click();
+      if (response === 'My sister') await p.getByLabel('My sister').check();
+      else await p.locator('textarea').fill(response);
+      await p.getByText('Submit answer').click();
+      await p.getByText('Continue rehearsal').click();
+      if (response === 'Sunday') {
+        await p.getByText('Begin timed question').waitFor();
+        await p.reload();
+      }
+    }
+    await p.getByText('Rehearsal complete').waitFor();
+    console.log('Azure Speech mock and resumed CEFR rehearsal passed');
     await p.goto(url + '/learn/exams');
     await p
       .getByText(/Timed writing pair/)

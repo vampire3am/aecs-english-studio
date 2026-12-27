@@ -1,3 +1,4 @@
+import Rehearsal from '@/components/Rehearsal';
 import { Suspense } from 'react';
 import { getStudentSession } from '@/lib/auth';
 import { threshold } from '@/lib/consent';
@@ -9,7 +10,7 @@ import Centre from '@/components/Centre';
 import { panel } from '@/lib/activity';
 import { sql } from 'drizzle-orm';
 import { getDb } from '@/db';
-import { listings, lessons } from '@/lib/catalog';
+import { listings, lessons, modules } from '@/lib/catalog';
 import { exams } from '@/data/journey';
 import Link from 'next/link';
 type Props = {
@@ -102,10 +103,12 @@ async function Section({ params, searchParams }: Props) {
       />
     );
   }
+  if (section === 'rehearsal') return <Rehearsal id={id} mic={u.age >= threshold} query={q} />;
   if (section === 'exams')
     return (
       <>
         <h1>Exam preparation</h1>
+        <Link href="/learn/rehearsal">Resume or review timed rehearsals →</Link>
         <p>
           Original task practice. Timers and feedback help you rehearse individual skills. These are
           not full mock exams or official score predictions.
@@ -116,6 +119,11 @@ async function Section({ params, searchParams }: Props) {
               <small>{listings.filter((t) => t.path === e).length} exercises</small>
               <h2>{e}</h2>
               <p>{guides[i + 1]}</p>
+              <p>
+                <Link className="go" href={'/learn/rehearsal?path=' + encodeURIComponent(e)}>
+                  Timed rehearsal →
+                </Link>
+              </p>
               <div className="en-row">
                 <Link href={'/learn/practice?path=' + encodeURIComponent(e)}>Choose a task →</Link>
                 {(i === 2 || i === 3) && (
@@ -173,56 +181,84 @@ async function Section({ params, searchParams }: Props) {
         <Overview data={d} progress />
         <div className="bar">
           <Link href="/learn/notebook">{d.errors} outstanding corrections →</Link>
+          <Link href="/learn/rehearsal">Timed results →</Link>
           <Link href="/classes">Class assignments →</Link>
           <Link href="/study">Topic accuracy and XP →</Link>
         </div>
       </>
     );
   if (section === 'course') {
-    const sequence = listings.filter((q) => q.path === exams[0]),
-      next =
-        sequence.find((q) => q.level === d.goal.level && !d.completed.includes(q.id)) ||
-        sequence.find((q) => !d.completed.includes(q.id));
+    const units = lessons.flatMap((l) => [
+      { name: l.title, meaning: '', ...l },
+      ...modules.filter((m) => m.level === l.level),
+    ]);
+    const all = units.flatMap((m) => listings.filter((q) => q.id.startsWith(m.prefix)));
+    const first = all.findIndex((t) => t.level === d.goal.level);
+    const next = all.slice(first).find((t) => !d.passed.includes(t.id));
     return (
       <>
         <h1>Learn English</h1>
         <p>
-          Complete each lesson’s activities before moving on. Activity completion tracks practice,
-          not certified proficiency.
+          Each objective question needs a correct response. For speaking and writing, aim for at
+          least 2 out of 4 in each language criterion. Ungraded responses remain available for
+          review. These are internal practice milestones.
         </p>
-        {next && (
+        {next ? (
           <section className="spot">
-            <h2>Next lesson · {next.name}</h2>
+            <h2>
+              Next lesson · {next.level} · {next.name}
+            </h2>
             <Link className="go" href={destination(next.id)}>
               {next.type} →
             </Link>
           </section>
+        ) : (
+          <p>All practice milestones from your starting level are complete.</p>
         )}
         <Link href="/lab">Check your starting level →</Link>
         {lessons.map((l) => {
-          const tasks = sequence.filter((q) => q.level === l.level);
+          const group = all.filter((q) => q.level === l.level);
           return (
             <details key={l.level} className="box" open={next?.level === l.level}>
               <summary>
-                {l.level} · {l.title} · {tasks.filter((t) => d.completed.includes(t.id)).length}/
-                {tasks.length}
+                {l.level} · {group.filter((t) => d.passed.includes(t.id)).length}/{group.length}{' '}
+                milestones
               </summary>
-              <p>{l.objective}</p>
-              <h3>Language focus</h3>
-              <p>
-                {l.tip} Key word · {l.word}
-              </p>
-              {tasks.map((t) => (
-                <div className="line bar" key={t.id}>
-                  <span>
-                    {t.skill} · {t.type}
-                  </span>
-                  <Link href={destination(t.id)}>
-                    {d.completed.includes(t.id) ? 'Completed · retry' : 'Start'} →
-                  </Link>
-                </div>
-              ))}
-              <Link href={destination('cefr' + l.prefix + 'r')}>Reading checkpoint →</Link>
+              {units
+                .filter((m) => m.level === l.level)
+                .map((m, i) => (
+                  <article key={m.prefix}>
+                    <h2>
+                      Lesson {i + 1} · {m.name}
+                    </h2>
+                    <p>{m.objective}</p>
+                    <h3>Language focus</h3>
+                    <p>{m.tip}</p>
+                    <p>
+                      <b>{m.word}</b> {m.meaning}
+                    </p>
+                    {group
+                      .filter((q) => q.id.startsWith(m.prefix))
+                      .map((t) => (
+                        <div className="line bar" key={t.id}>
+                          <span>
+                            {t.skill} · {t.type}
+                          </span>
+                          <Link href={destination(t.id)}>
+                            {d.passed.includes(t.id)
+                              ? 'Met · retry'
+                              : d.completed.includes(t.id)
+                                ? 'Review and retry'
+                                : 'Start'}{' '}
+                            →
+                          </Link>
+                        </div>
+                      ))}
+                  </article>
+                ))}
+              <Link href={'/learn/rehearsal?path=CEFR&level=' + l.level}>
+                Four-skill checkpoint →
+              </Link>
             </details>
           );
         })}

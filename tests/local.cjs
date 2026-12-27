@@ -34,6 +34,25 @@ process.on('message', async (m) => {
 });
 const real = global.fetch;
 global.fetch = async (url, options) => {
+  if (String(url).includes('.stt.speech.microsoft.com/')) {
+    if (
+      process.env.AZURE_SPEECH_KEY !== 'test-only' ||
+      Buffer.from(options.body).toString('ascii', 0, 4) !== 'RIFF' ||
+      !options.headers['Pronunciation-Assessment']
+    )
+      throw Error('Bad test audio');
+    return Response.json({
+      RecognitionStatus: 'Success',
+      NBest: [
+        {
+          AccuracyScore: 81,
+          FluencyScore: 78,
+          CompletenessScore: 95,
+          Words: [{ Word: 'volunteers', AccuracyScore: 68 }],
+        },
+      ],
+    });
+  }
   if (
     String(url) === 'https://api.resend.com/emails' &&
     process.env.RESEND_API_KEY === 'test-only'
