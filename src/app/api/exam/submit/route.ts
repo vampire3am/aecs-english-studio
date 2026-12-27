@@ -1,10 +1,11 @@
+import { guarded } from '@/lib/guard';
 import { z } from 'zod';
 import { sql } from 'drizzle-orm';
 import { attempt, reward, fail } from '@/lib/practice';
 import { getStudentSession } from '@/lib/auth';
 import type { ExamQuestion } from '../generate/route';
 
-export async function POST(req: Request) {
+async function handle(req: Request) {
   const s = await getStudentSession();
   if (!s) return fail('Sign in again.', 401);
   const body = z
@@ -30,8 +31,8 @@ export async function POST(req: Request) {
     key,
     total * 5,
     sql`
- saved as (insert into exam_results(student_id,total_score,grammar_score,structure_score,vocab_score,reading_score,exam_prep_score)
- select student_id,${total},${sections.grammar},${sections.structure},${sections.vocab},${sections.reading},${sections.exam_prep} from claimed)`,
+ saved as (insert into exam_results(student_id,total_score,grammar_score,structure_score,vocab_score,reading_score,exam_prep_score,details)
+ select student_id,${total},${sections.grammar},${sections.structure},${sections.vocab},${sections.reading},${sections.exam_prep}  ,${JSON.stringify({ questions, answers, sections, duration: Date.now() - stored.started, version: 1 })}::jsonb from claimed)`,
     false,
     JSON.stringify({ questions, answers }),
   );
@@ -41,3 +42,5 @@ export async function POST(req: Request) {
   }
   return Response.json({ student, total, sections, questions });
 }
+
+export const POST = guarded('exam/submit', handle);

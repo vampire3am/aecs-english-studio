@@ -1,11 +1,14 @@
+import { guarded } from '@/lib/guard';
+import { invite, threshold } from '@/lib/consent';
 import { NextResponse } from 'next/server';
-import { eq } from 'drizzle-orm';
+
 import { z } from 'zod';
 import { getDb, isDatabaseConfigured } from '@/db';
 import { students } from '@/db/schema';
-import { hashPassword, setStudentSessionCookie } from '@/lib/auth';
+import { hashPassword } from '@/lib/auth';
 
 const registerSchema = z.object({
+  guardian: z.union([z.literal(''), z.string().trim().email()]).optional(),
   fullName: z.string().trim().min(2, 'Name must be at least 2 characters').max(80),
   email: z.string().email('Please enter a valid email'),
   password: z.string().max(256).min(10, 'Password must be at least 10 characters'),
@@ -13,7 +16,7 @@ const registerSchema = z.object({
   level: z.enum(['beginner', 'easy', 'intermediate', 'hard']).optional().default('beginner'),
 });
 
-export async function POST(req: Request) {
+async function handle(req: Request) {
   try {
     if (!isDatabaseConfigured()) {
       return NextResponse.json(
@@ -34,31 +37,33 @@ export async function POST(req: Request) {
     }
 
     const { fullName, password, age, level } = parsed.data;
-    if (age < 13 && body.guardian !== 'on')
-      return NextResponse.json({ error: 'Guardian approval required.' }, { status: 400 });
     const email = parsed.data.email.trim().toLowerCase();
-    const db = getDb();
-
-    const existing = await db
-      .select({ id: students.id })
-      .from(students)
-      .where(eq(students.email, email))
-      .limit(1);
-
-    if (existing.length > 0) {
+    const guardian = age < threshold ? parsed.data.guardian?.toLowerCase() : undefined;
+    if (age < threshold && (!guardian || guardian === email))
       return NextResponse.json(
-        { error: 'An account with this email already exists. Please sign in.' },
-        { status: 409 },
+        { error: 'A separate guardian email is required.' },
+        { status: 400 },
       );
-    }
-
+    if (
+      age < threshold &&
+      (process.env.GUARDIAN_FLOW_APPROVED !== 'true' ||
+        !process.env.RESEND_API_KEY ||
+        !process.env.MAIL_FROM ||
+        !process.env.APP_URL)
+    )
+      return NextResponse.json(
+        { error: 'Guardian enrolment is closed pending approval.' },
+        { status: 503 },
+      );
+    const db = getDb();
     const today = new Date().toISOString().slice(0, 10);
     const [created] = await db
       .insert(students)
       .values({
         fullName: fullName.trim(),
         email,
-        passwordHash: hashPassword(password),
+        guardian,
+        passwordHash: await hashPassword(password),
         age,
         level: age < 13 && level === 'hard' ? 'easy' : level,
         xp: 50, // Welcome bonus XP
@@ -68,37 +73,22 @@ export async function POST(req: Request) {
       })
       .onConflictDoNothing()
       .returning();
-    if (!created)
-      return NextResponse.json({ error: 'This email is already registered.' }, { status: 409 });
-
-    await setStudentSessionCookie({
-      studentId: created.id,
-      email: created.email,
-      fullName: created.fullName,
-      age: created.age,
-      level: created.level,
-    });
-
+    if (guardian && created) await invite(created.id, guardian, created.version);
     return NextResponse.json(
       {
-        student: {
-          id: created.id,
-          fullName: created.fullName,
-          email: created.email,
-          age: created.age,
-          level: created.level,
-          xp: created.xp,
-          streak: created.streak,
-          hearts: created.hearts,
-        },
+        pending: true,
+        message:
+          'Sign in with your email and password. If guardian approval is required, check the guardian inbox first. Use password recovery if needed.',
       },
-      { status: 201 },
+      { status: 202 },
     );
-  } catch (error) {
-    console.error('Register error:', error);
+  } catch {
+    console.error('Register error:');
     return NextResponse.json(
       { error: 'Unable to create student account right now.' },
       { status: 500 },
     );
   }
 }
+
+export const POST = guarded('auth/register', handle);

@@ -22,6 +22,12 @@ async function Reports() {
     .from(students)
     .where(eq(students.id, user.studentId));
   if (!row?.verified) notFound();
+  const security = await db.execute(
+    sql`select action,status,created_at::text as at from audit order by id desc limit 40`,
+  );
+  const usage = await db.execute(
+    sql`select feature,model,state,count(*) calls,sum(tokens) tokens,sum(cost) cost from ai_usage where created_at>now()-interval '7 days' group by feature,model,state`,
+  );
   const { rows } = await db.execute(sql`select s.id,s.full_name,s.level,s.xp,s.last_active_date,
  (select count(*) from question_history q where q.student_id=s.id) as attempts,
  (select round(avg(total_score),1) from exam_results e where e.student_id=s.id) as average,
@@ -33,6 +39,25 @@ async function Reports() {
         Up to 200 recently active students. Practice requests include offline responses. The test
         column shows mean scores out of 20.
       </Title>
+      <section className="sheet">
+        <h2>AI usage · seven days</h2>
+        {usage.rows.map((r, i) => (
+          <p key={i}>
+            {String(r.feature)} · {String(r.model)} · {String(r.state)} · {String(r.calls)} calls ·{' '}
+            {String(r.tokens)} tokens ·{' '}
+            {r.cost == null ? 'cost unavailable' : 'estimated USD ' + Number(r.cost).toFixed(4)}
+          </p>
+        ))}
+        <a href="/classes">Manage schools and classes</a>
+        <details>
+          <summary>Recent security events</summary>
+          {security.rows.map((r, i) => (
+            <p key={i}>
+              {String(r.at)} · {String(r.action)} · {String(r.status)}
+            </p>
+          ))}
+        </details>
+      </section>
       <div className="overflow-auto">
         <table className="w-full text-left whitespace-nowrap">
           <thead>

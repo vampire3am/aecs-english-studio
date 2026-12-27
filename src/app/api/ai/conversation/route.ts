@@ -1,10 +1,11 @@
+import { guarded } from '@/lib/guard';
 import { getDb } from '@/db';
 import { events } from '@/db/schema';
 import { sql } from 'drizzle-orm';
 import { practice, reward } from '@/lib/practice';
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
-import { GoogleGenAI } from '@google/genai';
+import { generate } from '@/lib/provider';
 import { getStudentSession } from '@/lib/auth';
 
 const convSchema = z.object({
@@ -22,7 +23,7 @@ const convSchema = z.object({
   userMessage: z.string().trim().min(1).max(1500),
 });
 
-export async function POST(req: Request) {
+async function handle(req: Request) {
   return practice(req, async (id) => {
     try {
       const session = await getStudentSession();
@@ -46,15 +47,14 @@ export async function POST(req: Request) {
 
       if (apiKey && age >= 13) {
         try {
-          const ai = new GoogleGenAI({ apiKey, httpOptions: { timeout: 20000 } });
           const transcript = history
             .slice(-8)
             .map((m) => `${m.role === 'user' ? 'Student' : 'Partner'}: ${m.text}`)
             .join('\n');
 
-          const prompt = `You are a friendly English conversation examiner at AECS (Abroad Education Consultancy Services).
+          const prompt = `You are a supportive English tutor evaluating only text. Give one follow-up question and one correction tied to the history. Fluency means textual flow only. Use 0 absent, 25 limited, 50 developing, 75 clear, 100 consistent for each dimension. Never infer pronunciation. Act as a conversation partner at AECS (Abroad Education Consultancy Services).
 Scenario: ${scenario}
-Student age: ${age} (${isKid ? 'Youth <13: simple, warm, playful' : '13+ / Adult: realistic international English'}).
+Student age: ${age < 18 ? 'teen' : 'adult'} (${isKid ? 'Youth <13: simple, warm, playful' : '13+ / Adult: realistic international English'}).
 Conversation so far:
 ${transcript || '(Start of conversation)'}
 Student just said: "${userMessage}"
@@ -73,13 +73,16 @@ Return ONLY valid JSON:
   }
 }`;
 
-          const res = await ai.models.generateContent({
-            model: process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite',
-            contents: prompt,
-            config: { responseMimeType: 'application/json', temperature: 0.7 },
-          });
+          const res = { text: await generate('conversation', prompt) };
 
-          const data = JSON.parse(res.text?.trim() ?? '{}');
+          const data = z
+            .object({
+              reply: z.string().min(1),
+              coachingTip: z.string(),
+              suggestedReply: z.string(),
+              metrics: z.unknown(),
+            })
+            .parse(JSON.parse(res.text));
           const clamp = (v: unknown, d: number) => Math.min(100, Math.max(0, Number(v ?? d)));
           const m = z
             .object({
@@ -102,8 +105,8 @@ Return ONLY valid JSON:
             },
             aiPowered: true,
           });
-        } catch (err) {
-          console.error('Conversation error:', err);
+        } catch {
+          console.error('Conversation error:');
         }
       }
 
@@ -121,3 +124,5 @@ Return ONLY valid JSON:
     }
   });
 }
+
+export const POST = guarded('ai/conversation', handle);

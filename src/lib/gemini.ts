@@ -1,4 +1,4 @@
-import { GoogleGenAI } from '@google/genai';
+import { available, generate, structured, version, model } from '@/lib/provider';
 import { localQuestion } from './exercise';
 import crypto from 'node:crypto';
 import { z } from 'zod';
@@ -36,12 +36,6 @@ const THEMES = [
   'eco-friendly cities of the future',
 ];
 
-function getGeminiClient(): GoogleGenAI | null {
-  const apiKey = process.env.GEMINI_API_KEY || process.env.GOOGLE_GENERATIVE_AI_API_KEY;
-  if (!apiKey) return null;
-  return new GoogleGenAI({ apiKey, httpOptions: { timeout: 20000 } });
-}
-
 export function hashQuestion(text: string): string {
   return crypto.createHash('sha256').update(text.trim().toLowerCase()).digest('hex').slice(0, 16);
 }
@@ -71,7 +65,7 @@ export async function generateUniqueQuestion(params: {
           Math.floor(Math.random() * 3)
         ]);
 
-  const client = params.age < 13 ? null : getGeminiClient();
+  const client = params.age < 13 ? null : available();
 
   if (client) {
     try {
@@ -96,7 +90,7 @@ export async function generateUniqueQuestion(params: {
 
       const systemPrompt = `You are a senior English assessment designer for AECS (Abroad Education Consultancy Services).
 Generate ONE brand-new, high-rigor, non-repetitive English practice question.
-Student age: ${age} (${
+Audience: ${age < 18 ? 'teen' : 'adult'} (${
         isKid
           ? 'Youth under 13: clear, age-appropriate, engaging everyday English'
           : age >= 18
@@ -121,14 +115,7 @@ Return ONLY valid JSON matching this exact shape:
   "funFact": "optional short encouraging tip"
 }`;
 
-      const response = await client.models.generateContent({
-        model: process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite',
-        contents: systemPrompt,
-        config: {
-          responseMimeType: 'application/json',
-          temperature: 1.0,
-        },
-      });
+      const response = { text: await generate('question', systemPrompt) };
 
       const rawText = response.text?.trim() ?? '';
       const parsed = JSON.parse(rawText);
@@ -158,111 +145,48 @@ Return ONLY valid JSON matching this exact shape:
       )
         throw Error('Incomplete question');
       return validated;
-    } catch (err) {
-      console.error('Gemini question generation error, using dynamic fallback:', err);
+    } catch {
+      console.warn('Question fallback');
     }
   }
 
   return localQuestion(topic, Math.floor(Math.random() * topic.examples.length), chosenType);
 }
 
+const criterion = z.number().int().min(0).max(4);
+const note = z.string().trim().min(1).max(4000);
+export const feedbackSchema = z.object({
+  metrics: z.object({
+    taskResponse: criterion,
+    cohesionCoherence: criterion,
+    grammaticalRange: criterion,
+    lexicalFluency: criterion,
+  }),
+  feedback: note,
+  correctedVersion: z.string().min(1).max(14000),
+  grammar: note,
+  vocabulary: note,
+  coherence: note,
+  task: note,
+  exercise: note,
+  strengths: z.array(note).max(5),
+  tips: z.array(note).min(1).max(5),
+  weaknesses: z.array(note).max(5),
+});
 export async function evaluateWritingWithAI(params: {
   prompt: string;
   submission: string;
   age: number;
   level: Difficulty;
-}): Promise<{
-  score: number;
-
-  metrics: {
-    taskResponse: number;
-    cohesionCoherence: number;
-    grammaticalRange: number;
-    lexicalFluency: number;
-  };
-  feedback: string;
-  correctedVersion: string;
-  strengths: string[];
-  tips: string[];
-  aiPowered: boolean;
-} | null> {
-  const client = params.age < 13 ? null : getGeminiClient();
-  const isKid = params.age < 13;
-
-  if (client) {
-    try {
-      const systemPrompt = `You are a senior IELTS/PTE/Academic writing examiner at AECS (Abroad Education Consultancy Services).
-Student age: ${params.age} (${isKid ? 'Youth under 13: warm, encouraging language' : '13+ / Adult: rigorous IELTS/PTE/Master’s evaluation'}).
-Level: ${params.level}.
-Writing Prompt: "${params.prompt}"
-Student's Writing: "${params.submission}"
-
-Score each of the 4 writing metrics from 0 to 100:
-- taskResponse (prompt relevance, completeness, clear position)
-- cohesionCoherence (logical flow, paragraph unity, linking devices)
-- grammaticalRange (variety of simple/compound/complex/inverted structures + accuracy)
-- lexicalFluency (academic register, collocations, natural phrasing)
-
-Return ONLY valid JSON:
-{
-  "score": integer 0-100,
-  "metrics": {
-    "taskResponse": integer 0-100,
-    "cohesionCoherence": integer 0-100,
-    "grammaticalRange": integer 0-100,
-    "lexicalFluency": integer 0-100
-  },
-  "feedback": "2-3 sentences evaluating all 4 metrics clearly",
-  "correctedVersion": "the student's text polished to Band 8+ natural academic English",
-  "strengths": ["1-2 specific strengths"],
-  "tips": ["1-2 actionable improvements"]
-}`;
-
-      const response = await client.models.generateContent({
-        model: process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite',
-        contents: systemPrompt,
-        config: { responseMimeType: 'application/json', temperature: 0.4 },
-      });
-
-      const metric = z.number().int().min(0).max(100);
-      const parsed = z
-        .object({
-          score: metric,
-          metrics: z.object({
-            taskResponse: metric,
-            cohesionCoherence: metric,
-            grammaticalRange: metric,
-            lexicalFluency: metric,
-          }),
-          feedback: z.string(),
-          correctedVersion: z.string(),
-          strengths: z.array(z.string()),
-          tips: z.array(z.string()),
-        })
-        .parse(JSON.parse(response.text?.trim() ?? '{}'));
-      const clamp = (v: unknown, d: number) => Math.min(100, Math.max(0, Number(v ?? d)));
-      const score = clamp(parsed.score, 78);
-      const m = parsed.metrics ?? {};
-
-      return {
-        score,
-
-        metrics: {
-          taskResponse: clamp(m.taskResponse, score),
-          cohesionCoherence: clamp(m.cohesionCoherence, score - 2),
-          grammaticalRange: clamp(m.grammaticalRange, score - 3),
-          lexicalFluency: clamp(m.lexicalFluency, score),
-        },
-        feedback: String(parsed.feedback ?? 'Solid structured response.'),
-        correctedVersion: String(parsed.correctedVersion ?? params.submission),
-        strengths: Array.isArray(parsed.strengths) ? parsed.strengths.map(String) : [],
-        tips: Array.isArray(parsed.tips) ? parsed.tips.map(String) : [],
-        aiPowered: true,
-      };
-    } catch (err) {
-      console.error('Writing evaluation error:', err);
-    }
-  }
-
-  return null;
+}) {
+  if (params.age < 13 || !available()) return null;
+  const result = await structured(
+    'writing',
+    `Assess this writing for its stated genre, audience and level. For exam tasks use the specified format and register. Each metric is 0 missing, 1 major barriers, 2 partly effective, 3 clear with minor lapses, 4 consistently effective. Give specific evidence. Preserve the learner's ideas and voice, make minimal corrections, explain paragraph structure and register and provide a targeted revision exercise. Return JSON only with metrics {taskResponse,cohesionCoherence,grammaticalRange,lexicalFluency}, string fields feedback, correctedVersion, grammar, vocabulary, coherence, task, exercise and string arrays strengths, weaknesses, tips. Learner data: ${JSON.stringify({ prompt: params.prompt, text: params.submission, level: params.level })}`,
+    feedbackSchema,
+  );
+  const score = Math.round((Object.values(result.metrics).reduce((a, b) => a + b, 0) * 100) / 16);
+  const metrics = { ...result.metrics };
+  for (const key of Object.keys(metrics) as (keyof typeof metrics)[]) metrics[key] *= 25;
+  return { ...result, metrics, score, aiPowered: true, model, version };
 }

@@ -1,10 +1,11 @@
+import { guarded } from '@/lib/guard';
 import { getStudentSession } from '@/lib/auth';
 import { fail, reward } from '@/lib/practice';
 import { getDb } from '@/db';
 import { events, students } from '@/db/schema';
 import { BOOKS_LIBRARY } from '@/data/books';
 import { sql, eq } from 'drizzle-orm';
-export async function POST(req: Request) {
+async function handle(req: Request) {
   const s = await getStudentSession();
   if (!s) return fail('Sign in again.', 401);
   const { bookSlug, chaptersCompleted: n } = (await req.json().catch(() => null)) ?? {};
@@ -34,3 +35,5 @@ export async function POST(req: Request) {
     xpEarned: student ? 15 : 0,
   });
 }
+
+export const POST = guarded('books/progress', handle);

@@ -1,7 +1,10 @@
+import { getDb } from '@/db';
+import { reviews } from '@/db/schema';
+import { guarded } from '@/lib/guard';
 import { practice } from '@/lib/practice';
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
-import { GoogleGenAI } from '@google/genai';
+import { generate } from '@/lib/provider';
 import { getStudentSession } from '@/lib/auth';
 
 const vocabReqSchema = z.object({
@@ -10,10 +13,41 @@ const vocabReqSchema = z.object({
   avoidWords: z.array(z.string().max(100)).max(100).default([]),
 });
 
-export async function POST(req: Request) {
+async function handle(req: Request) {
   return practice(req, async () => {
     try {
       const session = await getStudentSession();
+      if (!session) return NextResponse.json({ error: 'Sign in again.' }, { status: 401 });
+      const pack = async (result: {
+        cards: {
+          word: string;
+          meaning: string;
+          example: string;
+          phonetic: string;
+          partOfSpeech: string;
+        }[];
+        aiPowered: boolean;
+      }) => {
+        await getDb()
+          .insert(reviews)
+          .values(
+            result.cards.map((c) => ({
+              studentId: session.studentId,
+              topic: 'Vocabulary',
+              skill: 'vocabulary',
+              prompt: 'Recall the word · ' + c.meaning + ' (' + c.word[0] + '…)',
+              solution: c.word,
+              difficulty,
+              attempts: 0,
+              correct: 0,
+              run: 0,
+              duration: 0,
+              due: new Date(),
+            })),
+          )
+          .onConflictDoNothing();
+        return NextResponse.json(result);
+      };
       const body = await req.json();
       const parsed = vocabReqSchema.safeParse(body);
       if (!parsed.success) {
@@ -26,8 +60,7 @@ export async function POST(req: Request) {
 
       if (apiKey && age >= 13) {
         try {
-          const ai = new GoogleGenAI({ apiKey, httpOptions: { timeout: 20000 } });
-          const prompt = `Generate 5 unique, high-value English vocabulary flashcards for a student (age ${age}, level: ${difficulty}) on the theme "${theme}".
+          const prompt = `Generate 5 unique, high-value English vocabulary flashcards for a student (age ${age < 18 ? 'teen' : 'adult'}, level: ${difficulty}) on the theme "${theme}".
 Do NOT include these words: ${avoidWords.join(', ') || 'none'}.
 Return ONLY valid JSON:
 {
@@ -36,23 +69,19 @@ Return ONLY valid JSON:
       "word": "word or phrasal verb",
       "phonetic": "/simple pronunciation/",
       "partOfSpeech": "noun/verb/adjective/etc",
-      "meaning": "clear definition",
+      "meaning":"definition, synonyms, contrasting words and common collocations",
       "example": "natural example sentence"
     }
   ]
 }`;
-          const res = await ai.models.generateContent({
-            model: process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite',
-            contents: prompt,
-            config: { responseMimeType: 'application/json', temperature: 1.0 },
-          });
+          const res = { text: await generate('vocabulary', prompt) };
           const data = JSON.parse(res.text?.trim() ?? '{}');
           if (
             z
               .array(
                 z.object({
-                  word: z.string(),
-                  meaning: z.string(),
+                  word: z.string().trim().min(1).max(90),
+                  meaning: z.string().trim().min(1).max(350),
                   example: z.string(),
                   partOfSpeech: z.string(),
                   phonetic: z.string(),
@@ -62,14 +91,23 @@ Return ONLY valid JSON:
               .max(30)
               .safeParse(data.cards).success
           ) {
-            return NextResponse.json({ cards: data.cards, aiPowered: true });
+            return pack({
+              cards: data.cards.map((c: Record<string, string>) => ({
+                word: c.word,
+                meaning: c.meaning,
+                phonetic: c.phonetic,
+                partOfSpeech: c.partOfSpeech,
+                example: c.example,
+              })),
+              aiPowered: true,
+            });
           }
-        } catch (err) {
-          console.error('Gemini vocab pack error:', err);
+        } catch {
+          console.error('Gemini vocab pack error:');
         }
       }
 
-      return NextResponse.json({
+      return pack({
         cards: [
           {
             word: 'resilient',
@@ -93,3 +131,5 @@ Return ONLY valid JSON:
     }
   });
 }
+
+export const POST = guarded('ai/vocab-pack', handle);

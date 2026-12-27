@@ -25,10 +25,16 @@ export default function Privacy() {
           </p>
           <h2>Families and deletion</h2>
           <p>
-            A parent or guardian should set up and supervise accounts for learners under 13. Cloud
-            AI is disabled for these accounts. Open Account to edit your name, change your level or
-            delete saved data. Deleting the account does not control copies retained by third-party
-            services or backups.
+            Guardian enrolment requires a separate email and an approved regional policy. Following
+            a link verifies control of that mailbox only. It cannot establish legal guardianship. A
+            guardian may request a withdrawal link from /guardian to suspend access. Cloud AI and
+            microphone-based coaching are disabled for children under 13. A student can share work
+            with a class by explicitly submitting it. Staff can see submitted classwork. Graded
+            responses and revision history remain until account deletion. Temporary login and
+            generation events expire separately. Contact the school for deletion of suspended
+            accounts. Open Account to edit your name, change your level or delete saved data.
+            Deleting the account does not control copies retained by third-party services or
+            backups.
           </p>
         </div>
       </main>

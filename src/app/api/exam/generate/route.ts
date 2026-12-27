@@ -1,7 +1,8 @@
+import { guarded } from '@/lib/guard';
 import { shuffled } from '@/lib/exercise';
 import { practice, issue } from '@/lib/practice';
 import { NextResponse } from 'next/server';
-import { GoogleGenAI } from '@google/genai';
+import { generate } from '@/lib/provider';
 import { z } from 'zod';
 import { getStudentSession } from '@/lib/auth';
 
@@ -273,13 +274,13 @@ const FALLBACK_20: Omit<ExamQuestion, 'id' | 'domainLabel'>[] = [
   },
 ];
 
-export async function POST(req: Request) {
+async function handle(req: Request) {
   return practice(req, async (id) => {
     const session = await getStudentSession();
     const age = session?.age ?? 18;
     async function send(questions: ExamQuestion[]) {
       questions = questions.map((q) => ({ ...q, options: shuffled(q.options) }));
-      const key = await issue(id, 'exam', { questions });
+      const key = await issue(id, 'exam', { questions, started: Date.now() });
       return NextResponse.json({
         key,
         questions: questions.map(({ id, domain, domainLabel, prompt, options }) => ({
@@ -296,10 +297,9 @@ export async function POST(req: Request) {
 
     if (apiKey && age >= 13) {
       try {
-        const ai = new GoogleGenAI({ apiKey, httpOptions: { timeout: 20000 } });
         const seed = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
         const prompt = `Create a 20-question comprehensive English proficiency assessment for AECS (Abroad Education Consultancy Services) covering Easy to Master's Admission level (IELTS, PTE, Duolingo readiness).
-Student age: ${age}. Unique seed: ${seed}.
+Student age: ${age < 18 ? 'teen' : 'adult'}. Unique seed: ${seed}.
 Generate EXACTLY 20 questions: 4 for each of these 5 domains:
 1. "grammar" (Grammatical Range & Accuracy: tenses, complex clauses, conditionals, inversion)
 2. "structure" (Cohesion & Coherence: discourse markers, paragraph flow, punctuation, clear reference)
@@ -310,11 +310,7 @@ Generate EXACTLY 20 questions: 4 for each of these 5 domains:
 Each question must have 4 options, and "correctAnswer" MUST match one option verbatim.
 Return ONLY valid JSON: { "questions": [ { "domain": "...", "prompt": "...", "options": ["...","...","...","..."], "correctAnswer": "...", "explanation": "..." } ] }`;
 
-        const res = await ai.models.generateContent({
-          model: process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite',
-          contents: prompt,
-          config: { responseMimeType: 'application/json', temperature: 0.9 },
-        });
+        const res = { text: await generate('exam', prompt) };
 
         const parsed = ExamResponseSchema.safeParse(JSON.parse(res.text?.trim() ?? '{}'));
         if (
@@ -338,8 +334,8 @@ Return ONLY valid JSON: { "questions": [ { "domain": "...", "prompt": "...", "op
           }));
           return send(questions);
         }
-      } catch (err) {
-        console.error('Exam generation fallback used:', err);
+      } catch {
+        console.error('Exam generation fallback used:');
       }
     }
 
@@ -352,3 +348,5 @@ Return ONLY valid JSON: { "questions": [ { "domain": "...", "prompt": "...", "op
     return send(questions);
   });
 }
+
+export const POST = guarded('exam/generate', handle);

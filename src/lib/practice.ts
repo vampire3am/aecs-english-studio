@@ -24,12 +24,13 @@ export async function reward(
   wrong = false,
   submission?: string,
 ) {
+  if (!Number.isSafeInteger(xp) || xp < 0 || xp > 200) throw Error('Invalid reward');
   const { rows } = await getDb().execute(sql`
- with claimed as (update events set used=true, data=case when ${submission ?? ''}<>'' then ${submission ?? ''} else data end where key=${key} and student_id=${id} and not used returning student_id),
+ with claimed as (update events set used=true,points=${xp},claimed_at=now(),data=case when ${submission ?? ''}<>'' then ${submission ?? ''} else data end where key=${key} and student_id=${id} and not used returning student_id,created_at),
  ${changes}
- update students set xp=xp+${xp}, hearts=greatest(1,(case when last_active_date=current_date::text then hearts else 5 end)-${wrong ? 1 : 0}),
- streak=case when last_active_date=current_date::text then streak when last_active_date=(current_date-1)::text then streak+1 else 1 end,
- last_active_date=current_date::text where id in(select student_id from claimed) returning xp,hearts,streak`);
+ update students set xp=xp+${xp}, hearts=greatest(0,(case when last_active_date=(now() at time zone 'UTC')::date::text then hearts else 5 end)-${wrong ? 1 : 0}),
+ streak=case when last_active_date=(now() at time zone 'UTC')::date::text then streak when last_active_date=((now() at time zone 'UTC')::date-1)::text then streak+1 else 1 end,
+ last_active_date=(now() at time zone 'UTC')::date::text where id in(select student_id from claimed) returning xp,hearts,streak`);
   const row = rows[0];
   return row
     ? { xp: Number(row.xp), hearts: Number(row.hearts), streak: Number(row.streak) }
@@ -45,7 +46,7 @@ export async function practice(
   if (!session) return fail('Sign in again.', 401);
   if (Number(req.headers.get('content-length')) > 50000) return fail('Input too long.', 413);
   const { rows } = await getDb().execute(
-    sql`with expired as (delete from events where student_id=${session.studentId} and kind in ('request','quiz','exam','verify','reset') and created_at<now()-interval '1 day') insert into events(key,student_id,kind) select ${crypto.randomUUID()},${session.studentId},'request' where (select count(*) from events where student_id=${session.studentId} and kind='request' and created_at>now()-interval '1 hour')<120 returning key`,
+    sql`with expired as (delete from events where student_id=${session.studentId} and (kind in ('request','verify','reset','drill') or (not used and kind in ('quiz','exam'))) and created_at<now()-interval '1 day') insert into events(key,student_id,kind) select ${crypto.randomUUID()},${session.studentId},'request' where (select count(*) from events where student_id=${session.studentId} and kind='request' and created_at>now()-interval '1 hour')<120 returning key`,
   );
   if (!rows.length) return fail('Hourly practice limit reached. Try later.', 429);
   return handler(session.studentId, session.age);

@@ -1,6 +1,8 @@
 import {
   pgTable,
   serial,
+  jsonb,
+  real,
   text,
   integer,
   boolean,
@@ -13,6 +15,14 @@ export const students = pgTable('students', {
   id: serial('id').primaryKey(),
   fullName: text('full_name').notNull(),
   email: text('email').notNull().unique(),
+  blocked: boolean('blocked').default(false).notNull(),
+  guardian: text('guardian'),
+  consent: text('consent'),
+  consentedAt: timestamp('consented_at'),
+  withdrawnAt: timestamp('withdrawn_at'),
+  goal: integer('goal').default(5).notNull(),
+  track: text('track').default('General').notNull(),
+  band: text('band'),
   verified: boolean('verified').default(false).notNull(),
   version: integer('version').default(0).notNull(),
   passwordHash: text('password_hash').notNull(),
@@ -74,36 +84,46 @@ export const bookProgress = pgTable(
   (table) => [uniqueIndex('student_book_idx').on(table.studentId, table.bookSlug)],
 );
 
-export const writingSubmissions = pgTable('writing_submissions', {
-  id: serial('id').primaryKey(),
-  studentId: integer('student_id')
-    .notNull()
-    .references(() => students.id, { onDelete: 'cascade' }),
-  prompt: text('prompt').notNull(),
-  submission: text('submission').notNull(),
-  aiFeedback: text('ai_feedback').notNull(),
-  score: integer('score').notNull(),
-  createdAt: timestamp('created_at').defaultNow().notNull(),
-});
+export const writingSubmissions = pgTable(
+  'writing_submissions',
+  {
+    id: serial('id').primaryKey(),
+    studentId: integer('student_id')
+      .notNull()
+      .references(() => students.id, { onDelete: 'cascade' }),
+    prompt: text('prompt').notNull(),
+    submission: text('submission').notNull(),
+    analysis: jsonb('analysis'),
+    aiFeedback: text('ai_feedback').notNull(),
+    score: integer('score').notNull(),
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+  },
+  (t) => [index('writing_history').on(t.studentId, t.createdAt)],
+);
 
-export const examResults = pgTable('exam_results', {
-  id: serial('id').primaryKey(),
-  studentId: integer('student_id')
-    .notNull()
-    .references(() => students.id, { onDelete: 'cascade' }),
-  totalScore: integer('total_score').notNull(),
-  maxScore: integer('max_score').notNull().default(20),
-  grammarScore: integer('grammar_score').notNull(),
-  structureScore: integer('structure_score').notNull(),
-  vocabScore: integer('vocab_score').notNull(),
-  readingScore: integer('reading_score').notNull(),
-  examPrepScore: integer('exam_prep_score').notNull(),
-  ieltsEstimate: text('ielts_estimate'),
-  pteEstimate: integer('pte_estimate'),
-  detEstimate: integer('det_estimate'),
-  cefrLevel: text('cefr_level'),
-  createdAt: timestamp('created_at').defaultNow().notNull(),
-});
+export const examResults = pgTable(
+  'exam_results',
+  {
+    id: serial('id').primaryKey(),
+    studentId: integer('student_id')
+      .notNull()
+      .references(() => students.id, { onDelete: 'cascade' }),
+    details: jsonb('details'),
+    totalScore: integer('total_score').notNull(),
+    maxScore: integer('max_score').notNull().default(20),
+    grammarScore: integer('grammar_score').notNull(),
+    structureScore: integer('structure_score').notNull(),
+    vocabScore: integer('vocab_score').notNull(),
+    readingScore: integer('reading_score').notNull(),
+    examPrepScore: integer('exam_prep_score').notNull(),
+    ieltsEstimate: text('ielts_estimate'),
+    pteEstimate: integer('pte_estimate'),
+    detEstimate: integer('det_estimate'),
+    cefrLevel: text('cefr_level'),
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+  },
+  (t) => [index('exam_history').on(t.studentId, t.createdAt)],
+);
 
 export type Student = typeof students.$inferSelect;
 export type NewStudent = typeof students.$inferInsert;
@@ -115,8 +135,131 @@ export const events = pgTable(
     studentId: integer('student_id').references(() => students.id, { onDelete: 'cascade' }),
     kind: text('kind').notNull(),
     data: text('data').notNull().default(''),
+    points: integer('points').default(0).notNull(),
+    claimedAt: timestamp('claimed_at'),
     used: boolean('used').default(false).notNull(),
     createdAt: timestamp('created_at').defaultNow().notNull(),
   },
   (t) => [index('events_recent').on(t.studentId, t.createdAt)],
+);
+
+const owner = () =>
+  integer('student_id')
+    .notNull()
+    .references(() => students.id, { onDelete: 'cascade' });
+const created = () => timestamp('created_at').defaultNow().notNull();
+export const limits = pgTable(
+  'limits',
+  {
+    key: text('key').primaryKey(),
+    hits: integer('hits').default(1).notNull(),
+    expires: timestamp('expires').notNull(),
+  },
+  (t) => [index('limit_expiry').on(t.expires)],
+);
+export const audit = pgTable('audit', {
+  id: serial('id').primaryKey(),
+  subject: text('subject').notNull(),
+  action: text('action').notNull(),
+  status: integer('status').notNull(),
+  createdAt: created(),
+});
+export const usage = pgTable(
+  'ai_usage',
+  {
+    id: serial('id').primaryKey(),
+    studentId: owner(),
+    feature: text('feature').notNull(),
+    model: text('model').notNull(),
+    version: text('version').notNull(),
+    tokens: integer('tokens').default(0).notNull(),
+    cost: real('cost'),
+    state: text('state').notNull(),
+    createdAt: created(),
+  },
+  (t) => [index('usage_by_student').on(t.studentId, t.createdAt)],
+);
+export const reviews = pgTable(
+  'reviews',
+  {
+    id: serial('id').primaryKey(),
+    studentId: owner(),
+    topic: text('topic').notNull(),
+    skill: text('skill').notNull(),
+    prompt: text('prompt').notNull(),
+    solution: text('solution').notNull(),
+    difficulty: text('difficulty').notNull(),
+    attempts: integer('attempts').notNull(),
+    correct: integer('correct').notNull(),
+    run: integer('run').notNull(),
+    duration: integer('duration').notNull(),
+    due: timestamp('due').notNull(),
+    last: timestamp('last').defaultNow().notNull(),
+  },
+  (t) => [
+    uniqueIndex('review_item').on(t.studentId, t.topic, t.prompt),
+    index('due_queue').on(t.studentId, t.due),
+  ],
+);
+export const runs = pgTable(
+  'assessments',
+  {
+    key: text('key').primaryKey(),
+    studentId: owner(),
+    kind: text('kind').notNull(),
+    spec: jsonb('spec').notNull(),
+    result: jsonb('result'),
+    submitted: timestamp('submitted'),
+    createdAt: created(),
+  },
+  (t) => [index('recent_tasks').on(t.studentId, t.createdAt)],
+);
+export const orgs = pgTable('organisations', {
+  id: serial('id').primaryKey(),
+  name: text('name').notNull().unique(),
+});
+const org = () =>
+  integer('org_id')
+    .notNull()
+    .references(() => orgs.id);
+export const members = pgTable(
+  'members',
+  { id: serial('id').primaryKey(), studentId: owner(), orgId: org(), role: text('role').notNull() },
+  (t) => [uniqueIndex('member_per_org').on(t.orgId, t.studentId)],
+);
+export const classes = pgTable('classes', {
+  id: serial('id').primaryKey(),
+  orgId: org(),
+  teacher: integer('teacher').references(() => students.id, { onDelete: 'set null' }),
+  name: text('name').notNull(),
+});
+const group = () =>
+  integer('class_id')
+    .notNull()
+    .references(() => classes.id);
+export const enrolments = pgTable(
+  'enrolments',
+  { id: serial('id').primaryKey(), classId: group(), studentId: owner(), since: created() },
+  (t) => [uniqueIndex('roster').on(t.classId, t.studentId)],
+);
+export const tasks = pgTable('tasks', {
+  id: serial('id').primaryKey(),
+  classId: group(),
+  kind: text('kind').notNull(),
+  instructions: text('instructions').notNull(),
+  createdAt: created(),
+});
+export const work = pgTable(
+  'class_work',
+  {
+    id: serial('id').primaryKey(),
+    task: integer('task')
+      .notNull()
+      .references(() => tasks.id),
+    studentId: owner(),
+    submission: text('submission').notNull(),
+    feedback: text('feedback'),
+    createdAt: created(),
+  },
+  (t) => [uniqueIndex('one_response').on(t.task, t.studentId)],
 );

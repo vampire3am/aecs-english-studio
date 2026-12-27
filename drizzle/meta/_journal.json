@@ -15,6 +15,13 @@
       "when": 1798094834169,
       "tag": "0001_studio",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1798351400597,
+      "tag": "0002_learning_safety",
+      "breakpoints": true
     }
   ]
 }

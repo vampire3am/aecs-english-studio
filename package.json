@@ -6,7 +6,8 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "test": "node --test tests/studio.test.cjs",
+    "test": "node --test tests/bank.test.cjs tests/studio.test.cjs",
+    "test:browser": "node tests/browser.cjs",
     "lint": "eslint src --max-warnings=0"
   },
   "dependencies": {

@@ -55,9 +55,15 @@ export function VocabPhonicsTab({
   const [notice, notify] = useState('');
   async function credit(index: number, text: string) {
     try {
+      const start = await fetch('/api/drill', {
+        method: 'POST',
+        body: JSON.stringify({ action: 'start', kind: 'spell', index }),
+      });
+      if (!start.ok) throw Error();
+      const { ticket } = await start.json();
       const r = await fetch('/api/drill', {
         method: 'POST',
-        body: JSON.stringify({ kind: 'spell', index, text }),
+        body: JSON.stringify({ kind: 'spell', index, text, ticket }),
       });
       if (!r.ok) throw Error();
       const { student } = await r.json();

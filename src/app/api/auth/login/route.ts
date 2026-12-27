@@ -1,5 +1,7 @@
+import { guarded } from '@/lib/guard';
+import { admitted } from '@/lib/consent';
 import { NextResponse } from 'next/server';
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { getDb, isDatabaseConfigured } from '@/db';
 import { students } from '@/db/schema';
@@ -10,7 +12,7 @@ const loginSchema = z.object({
   password: z.string().max(256).min(1, 'Password required'),
 });
 
-export async function POST(req: Request) {
+async function handle(req: Request) {
   try {
     if (!isDatabaseConfigured()) {
       return NextResponse.json(
@@ -33,21 +35,25 @@ export async function POST(req: Request) {
 
     const [student] = await db.select().from(students).where(eq(students.email, email)).limit(1);
 
-    if (!student || !verifyPassword(parsed.data.password, student.passwordHash)) {
+    const valid = await verifyPassword(
+      parsed.data.password,
+      student?.passwordHash ?? 'dummy:' + '00'.repeat(64),
+    );
+    if (!student || !valid || !admitted(student)) {
       return NextResponse.json({ error: 'Invalid email or password.' }, { status: 401 });
     }
 
     const today = new Date().toISOString().slice(0, 10);
-    let newStreak = student.streak;
-    if (student.lastActiveDate !== today) {
-      const yesterday = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
-      newStreak = student.lastActiveDate === yesterday ? student.streak + 1 : 1;
-      await db
-        .update(students)
-        .set({ streak: newStreak, lastActiveDate: today, hearts: 5 })
-        .where(eq(students.id, student.id));
-    }
-
+    const [daily] = await db
+      .update(students)
+      .set({
+        streak: sql`case when last_active_date=${today} then streak when last_active_date=${new Date(Date.now() - 86400000).toISOString().slice(0, 10)} then streak+1 else 1 end`,
+        hearts: sql`case when last_active_date=${today} then hearts else 5 end`,
+        lastActiveDate: today,
+      })
+      .where(sql`id=${student.id} and version=${student.version} and not blocked`)
+      .returning({ streak: students.streak, hearts: students.hearts });
+    if (!daily) return NextResponse.json({ error: 'Sign in again.' }, { status: 401 });
     await setStudentSessionCookie({
       studentId: student.id,
       version: student.version,
@@ -65,12 +71,14 @@ export async function POST(req: Request) {
         age: student.age,
         level: student.level,
         xp: student.xp,
-        streak: newStreak,
-        hearts: student.lastActiveDate === today ? student.hearts : 5,
+        streak: daily.streak,
+        hearts: daily.hearts,
       },
     });
-  } catch (error) {
-    console.error('Login error:', error);
+  } catch {
+    console.error('Login error:');
     return NextResponse.json({ error: 'Unable to sign in right now.' }, { status: 500 });
   }
 }
+
+export const POST = guarded('auth/login', handle);

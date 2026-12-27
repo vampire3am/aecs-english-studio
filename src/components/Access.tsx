@@ -33,12 +33,21 @@ export default function Access({
         {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ ...data, action, token: location.hash.slice(1) }),
+          body: JSON.stringify({
+            ...data,
+            guardian: data.guardian || undefined,
+            action,
+            token: location.hash.slice(1),
+          }),
         },
       );
       const result = await response.json();
       if (!response.ok) {
         notice(result.error || 'Could not complete that request. Try again.');
+        return;
+      }
+      if (result.pending) {
+        notice(result.message);
         return;
       }
       if (action === 'register' || action === 'login') {
@@ -135,12 +144,13 @@ export default function Access({
             <p>
               Read how the studio uses your work in our <Link href="/privacy">privacy guide</Link>.
             </p>
-            {age < 13 && (
+            {age < 18 && (
               <label>
-                <input name="guardian" type="checkbox" required />I am the parent or guardian and
-                approve this account and its data use.
+                Guardian email (required below your regional consent age)
+                <input name="guardian" type="email" required={age < 13} />
               </label>
             )}
+            <Link href="/guardian">Manage guardian consent</Link>
           </>
         )}
         <button className="primary" disabled={busy} type="submit">

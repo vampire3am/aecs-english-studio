@@ -1,3 +1,4 @@
+import { guarded } from '@/lib/guard';
 import { z } from 'zod';
 import {
   getStudentSession,
@@ -11,7 +12,7 @@ import { eq, sql } from 'drizzle-orm';
 import { fail } from '@/lib/practice';
 import { createHash, randomBytes } from 'node:crypto';
 const digest = (v: string) => createHash('sha256').update(v).digest('hex');
-export async function POST(req: Request) {
+async function handle(req: Request) {
   const input = z
     .object({
       action: z.enum(['recover', 'send', 'reset', 'verify', 'account', 'delete']),
@@ -30,7 +31,7 @@ export async function POST(req: Request) {
       return fail('Invalid link or password.');
     const change =
       action === 'reset'
-        ? sql`password_hash=${hashPassword(password!)},version=version+1`
+        ? sql`password_hash=${await hashPassword(password!)},version=version+1`
         : sql`verified=true`;
     const { rows } = await db.execute(
       sql`with claim as(update events set used=true where key=${digest(token)} and kind=${action} and not used and created_at>now()-interval '30 minutes' returning student_id,data) update students set ${change} from claim where id=claim.student_id and version::text=claim.data returning id`,
@@ -86,7 +87,7 @@ export async function POST(req: Request) {
   if (!s) return fail();
   if (action === 'delete') {
     const [row] = await db.select().from(students).where(eq(students.id, s.studentId));
-    if (!password || !verifyPassword(password, row.passwordHash))
+    if (!password || !(await verifyPassword(password, row.passwordHash)))
       return fail('Check your current password.');
     await db.delete(students).where(eq(students.id, s.studentId));
     await clearStudentSessionCookie();
@@ -97,3 +98,5 @@ export async function POST(req: Request) {
   }
   return Response.json({ ok: true });
 }
+
+export const POST = guarded('auth/account', handle);

@@ -1,3 +1,4 @@
+import { guarded } from '@/lib/guard';
 import { GRAMMAR_TOPICS } from '@/data/curriculum';
 import { practice, issue, fail } from '@/lib/practice';
 import { NextResponse } from 'next/server';
@@ -19,7 +20,7 @@ const requestSchema = z.object({
   bookSlug: z.string().optional(),
 });
 
-export async function POST(req: Request) {
+async function handle(req: Request) {
   return practice(req, async (id, ageLimit) => {
     try {
       const session = await getStudentSession();
@@ -89,6 +90,7 @@ export async function POST(req: Request) {
       }
       const { correctAnswer, explanation, ...visible } = question;
       const key = await issue(id, 'quiz', {
+        difficulty,
         slug: bookSlug ? [parsed.data.mode, bookSlug, parsed.data.chapter].join(':') : topicSlug,
         category: bookSlug ? parsed.data.mode : topic.category,
         bookSlug,
@@ -97,9 +99,11 @@ export async function POST(req: Request) {
         prompt: question.prompt,
       });
       return NextResponse.json({ question: { ...visible, key } });
-    } catch (error) {
-      console.error('Generate question error:', error);
+    } catch {
+      console.error('Generate question error:');
       return NextResponse.json({ error: 'Failed to generate question' }, { status: 500 });
     }
   });
 }
+
+export const POST = guarded('ai/generate-question', handle);

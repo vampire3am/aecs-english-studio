@@ -3,6 +3,8 @@ import { students } from '@/db/schema';
 import { eq } from 'drizzle-orm';
 import { SignJWT, jwtVerify, errors } from 'jose';
 import { cookies } from 'next/headers';
+import { admitted } from './consent';
+import { promisify } from 'node:util';
 import crypto from 'node:crypto';
 
 const COOKIE_NAME = 'acs_student_session';
@@ -13,17 +15,18 @@ function getSecretKey(): Uint8Array {
   return new TextEncoder().encode(secret);
 }
 
-export function hashPassword(password: string): string {
+const derive = promisify(crypto.scrypt);
+export async function hashPassword(password: string) {
   const salt = crypto.randomBytes(16).toString('hex');
-  const derived = crypto.scryptSync(password, salt, 64).toString('hex');
+  const derived = ((await derive(password, salt, 64)) as Buffer).toString('hex');
   return `${salt}:${derived}`;
 }
 
-export function verifyPassword(password: string, storedHash: string): boolean {
+export async function verifyPassword(password: string, storedHash: string) {
   const [salt, key] = storedHash.split(':');
   if (!salt || !key) return false;
   const keyBuffer = Buffer.from(key, 'hex');
-  const derivedBuffer = crypto.scryptSync(password, salt, 64);
+  const derivedBuffer = (await derive(password, salt, 64)) as Buffer;
   if (keyBuffer.length !== derivedBuffer.length) return false;
   return crypto.timingSafeEqual(keyBuffer, derivedBuffer);
 }
@@ -87,6 +90,8 @@ async function lookup(id: number, version: unknown) {
   const [row] = await getDb()
     .select({
       studentId: students.id,
+      blocked: students.blocked,
+      consent: students.consent,
       email: students.email,
       fullName: students.fullName,
       age: students.age,
@@ -95,5 +100,13 @@ async function lookup(id: number, version: unknown) {
     })
     .from(students)
     .where(eq(students.id, id));
-  return row && row.version === version ? row : null;
+  if (!row || row.version !== version || !admitted(row)) return null;
+  return {
+    studentId: row.studentId,
+    version: row.version,
+    email: row.email,
+    age: row.age,
+    level: row.level,
+    fullName: row.fullName,
+  };
 }

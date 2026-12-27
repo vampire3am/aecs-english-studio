@@ -8,9 +8,30 @@ const ready = (async () => {
   for (const name of fs
     .readdirSync('drizzle')
     .filter((n) => n.endsWith('.sql'))
-    .sort())
+    .sort()) {
+    if (name.startsWith('0002'))
+      await db.exec(
+        "insert into students(full_name,email,password_hash,age,xp) values('Fixture','migration@example.com','unused',17,136)",
+      );
     await db.exec(fs.readFileSync('drizzle/' + name, 'utf8'));
+  }
+  const existing = await db.query("select xp from students where email='migration@example.com'");
+  if (existing.rows[0]?.xp !== 136) throw Error('Migration failed to preserve student');
 })();
+process.on('message', async (m) => {
+  if (m === 'fixtures') {
+    const r = await db.query(
+      "select id,solution from reviews where topic='Vocabulary' and student_id=(select id from students where email='demo@example.com') order by id limit 1",
+    );
+    process.send({ card: r.rows[0] });
+  }
+  if (m === 'yesterday') {
+    await db.exec(
+      "update students set last_active_date=(current_date-1)::text where email='demo@example.com'",
+    );
+    process.send({ changed: true });
+  }
+});
 const real = global.fetch;
 global.fetch = async (url, options) => {
   if (
@@ -19,6 +40,63 @@ global.fetch = async (url, options) => {
   ) {
     process.send?.({ token: JSON.parse(options.body).text.split('#')[1] });
     return Response.json({ ok: true });
+  }
+  if (String(url?.url ?? url).includes('generativelanguage.googleapis.com')) {
+    const data = options?.body ?? (await url.clone().text());
+    const input = String(data);
+    const writing = input.includes('mock-essay');
+    if (writing) process.send?.({ writing: true });
+    const answer = input.includes('mock-tutor')
+      ? { lesson: 'Agreement', steps: ['Compare subjects'], followUp: 'What changed?' }
+      : input.includes('Assess a learner response')
+        ? {
+            task: 3,
+            organisation: 2,
+            grammar: 3,
+            vocabulary: 4,
+            evidence: 'Clear subject',
+            revision: 'Give one example',
+          }
+        : writing
+          ? {
+              metrics: {
+                taskResponse: 3,
+                cohesionCoherence: 2,
+                grammaticalRange: 4,
+                lexicalFluency: 3,
+              },
+              feedback: 'Explain your example.',
+              correctedVersion: 'My friends travel.',
+              grammar: 'Agreement',
+              vocabulary: 'Travel',
+              coherence: 'Link ideas',
+              task: 'Relevant',
+              exercise: 'Add an example',
+              strengths: ['Clear'],
+              weaknesses: ['Examples'],
+              tips: ['Expand'],
+            }
+          : input.includes('dialogue-coach')
+            ? {
+                reply: 'What happened next?',
+                coachingTip: 'Add a detail',
+                suggestedReply: 'I left.',
+                metrics: { fluency: 60, grammaticalRange: 50, taskResponse: 75, cohesion: 50 },
+              }
+            : {};
+    const part =
+      input.includes('responseModalities') && input.includes('AUDIO')
+        ? {
+            inlineData: {
+              mimeType: 'audio/L16;rate=24000',
+              data: Buffer.alloc(4800).toString('base64'),
+            },
+          }
+        : { text: JSON.stringify(answer) };
+    return Response.json({
+      candidates: [{ content: { role: 'model', parts: [part] }, finishReason: 'STOP' }],
+      usageMetadata: { totalTokenCount: 81 },
+    });
   }
   if (new URL(String(url), 'http://localhost').hostname !== 'api.audit.invalid')
     return real(url, options);
@@ -37,7 +115,9 @@ global.fetch = async (url, options) => {
               ? v
                 ? 't'
                 : 'f'
-              : String(v),
+              : typeof v === 'object'
+                ? JSON.stringify(v)
+                : String(v),
       ),
     ),
   });

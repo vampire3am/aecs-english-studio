@@ -1,5 +1,6 @@
 'use client';
 
+import dynamic from 'next/dynamic';
 import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -27,12 +28,25 @@ import {
   type GrammarTopic,
 } from '@/data/curriculum';
 import { ChallengeModal } from './ChallengeModal';
-import { BookLibraryTab } from './BookLibraryTab';
-import { WritingCoachTab } from './WritingCoachTab';
-import { SpeakingStudioTab } from './SpeakingStudioTab';
-import { ListeningLabTab } from './ListeningLabTab';
-import { VocabPhonicsTab } from './VocabPhonicsTab';
-import { MockExamTab } from './MockExamTab';
+const BookLibraryTab = dynamic(() => import('./BookLibraryTab').then((m) => m.BookLibraryTab), {
+  loading: () => <p role="status">Opening activity…</p>,
+});
+const WritingCoachTab = dynamic(() => import('./WritingCoachTab').then((m) => m.WritingCoachTab), {
+  loading: () => <p role="status">Opening activity…</p>,
+});
+const SpeakingStudioTab = dynamic(
+  () => import('./SpeakingStudioTab').then((m) => m.SpeakingStudioTab),
+  { loading: () => <p role="status">Opening activity…</p> },
+);
+const ListeningLabTab = dynamic(() => import('./ListeningLabTab').then((m) => m.ListeningLabTab), {
+  loading: () => <p role="status">Opening activity…</p>,
+});
+const VocabPhonicsTab = dynamic(() => import('./VocabPhonicsTab').then((m) => m.VocabPhonicsTab), {
+  loading: () => <p role="status">Opening activity…</p>,
+});
+const MockExamTab = dynamic(() => import('./MockExamTab').then((m) => m.MockExamTab), {
+  loading: () => <p role="status">Opening activity…</p>,
+});
 
 interface StudentProfile {
   id: number;
@@ -266,6 +280,12 @@ export function LearnDashboard({
             <p className="kicker">Welcome, {student.fullName.split(' ')[0]}</p>
             <h1>{navItems.find((t) => t.id === activeTab)?.label}</h1>
           </section>
+          <nav className="flex flex-wrap gap-4 text-sm font-bold text-blue-800">
+            <Link href="/study">Study plan &amp; tutor</Link>
+            <Link href="/classes">Classes</Link>
+            <Link href="/lab">Skills assessment</Link>
+            <Link href="/history">Review work</Link>
+          </nav>
           {activeTab === 'reading' && (
             <BookLibraryTab
               age={student.age}

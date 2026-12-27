@@ -4,6 +4,7 @@ const { spawn } = require('node:child_process');
 const { randomUUID } = require('node:crypto');
 const { setTimeout: pause } = require('node:timers/promises');
 test('student progress and grading on a disposable database', { timeout: 75000 }, async (t) => {
+  const secret = randomUUID();
   const proc = spawn(
     process.execPath,
     [
@@ -21,20 +22,23 @@ test('student progress and grading on a disposable database', { timeout: 75000 }
       env: {
         ...process.env,
         DATABASE_URL: 'postgresql://local:local@db.audit.invalid/test',
-        AUTH_SECRET: randomUUID(),
-        GEMINI_API_KEY: '',
+        AUTH_SECRET: secret,
+        GEMINI_API_KEY: 'test-only',
         GOOGLE_GENERATIVE_AI_API_KEY: '',
         RESEND_API_KEY: 'test-only',
         APP_URL: 'http://localhost:3469',
         MAIL_FROM: 'test@example.com',
+        GUARDIAN_FLOW_APPROVED: 'true',
         STAFF_EMAILS: 'demo@example.com',
         NODE_ENV: 'production',
       },
     },
   );
   let code;
+  let writingCalls = 0;
   proc.on('message', (m) => {
-    code = m.token;
+    if (m.token) code = m.token;
+    if (m.writing) writingCalls++;
   });
   t.after(() => proc.kill());
   const url = 'http://127.0.0.1:3469/api/';
@@ -89,8 +93,46 @@ test('student progress and grading on a disposable database', { timeout: 75000 }
     fullName: 'Student Demo',
   };
   await api('auth/register', { ...account, age: 10 }, 400);
-  await api('auth/register', account, 201);
+  const child = { ...account, email: 'child@example.com', age: 10, guardian: 'parent@example.com' };
+  await api('auth/register', child, 202);
+  await pause(120);
+  const consentCode = code;
+  await api('auth/login', child, 401);
+  await api('auth/guardian', { action: 'approve', code: consentCode });
+  await api('auth/login', child);
+  await api('auth/guardian', { action: 'request', email: child.email });
+  await pause(120);
+  await api('auth/guardian', { action: 'withdraw', code });
+  await api('auth/me', undefined, 401);
+  await api('auth/login', child, 401);
+  assert.equal(
+    (
+      await fetch(url + 'auth/login', {
+        method: 'POST',
+        headers: { Origin: 'https://elsewhere.invalid' },
+        body: '{}',
+      })
+    ).status,
+    403,
+  );
+  const signup = await api('auth/register', account, 202);
+  assert.deepEqual(await api('auth/register', account, 202), signup);
+  await api('auth/login', account);
+  const signed = cookie;
+  const identity = (await import('jose')).decodeJwt(cookie.split('=')[1]);
+  cookie =
+    'acs_student_session=' +
+    (await new SignJWT({ studentId: identity.studentId, version: identity.version })
+      .setProtectedHeader({ alg: 'HS256' })
+      .setExpirationTime(Math.floor(Date.now() / 1000) - 120)
+      .sign(new TextEncoder().encode(secret)));
+  await api('auth/me', undefined, 401);
+  cookie = signed;
+  const original = cookie;
   await api('auth/logout', {});
+  cookie = original;
+  await api('auth/me', undefined, 401);
+  cookie = '';
   await api('auth/me', undefined, 401);
   await api('auth/login', account);
   assert.equal((await api('auth/me')).student.xp, 50);
@@ -126,6 +168,8 @@ test('student progress and grading on a disposable database', { timeout: 75000 }
   await api('exam/submit', submission);
   assert.equal((await api('auth/me')).student.xp, 70 + 5 * result.total);
   const drill = { kind: 'spell', text: 'adventure', index: 0 };
+  await api('drill', drill, 400);
+  drill.ticket = (await api('drill', { action: 'start', kind: 'spell', index: 0 })).ticket;
   await api('drill', drill);
   await api('drill', drill);
   assert.equal((await api('auth/me')).student.xp, 85 + 5 * result.total);
@@ -135,9 +179,61 @@ test('student progress and grading on a disposable database', { timeout: 75000 }
     503,
   );
   assert.ok(!feedback.score);
+  const essay = { prompt: 'mock-essay', submission: 'My friends travels.' };
+  const review = await api('ai/writing-feedback', essay);
+  assert.equal(review.score, 75);
+  assert.equal((await api('ai/writing-feedback', essay)).cached, true);
+  assert.equal(writingCalls, 1);
+  assert.equal(
+    (await api('ai/conversation', { scenario: 'dialogue-coach', userMessage: 'I arrived.' }))
+      .aiPowered,
+    true,
+  );
+
+  for (const skill of ['Reading', 'Listening', 'Placement', 'Speaking', 'Writing']) {
+    const task = await api('assessment', { action: 'start', track: 'IELTS', skill, variant: 0 });
+    assert.ok(!task.script && !task.transcript && !task.questions.some((q) => q.answer));
+    if (skill === 'Listening') assert.ok(task.audio.startsWith('data:audio/wav'));
+    const payload = {
+      action: 'submit',
+      key: task.key,
+      answers: task.questions.map((q) => q.options[0]),
+      response: 'My practice response.',
+    };
+    const scored = await api('assessment', payload);
+    assert.equal(scored.total, task.questions.length);
+    assert.deepEqual(await api('assessment', payload), scored);
+    if (skill === 'Listening') assert.match(scored.transcript, /Bristol/);
+    if (!task.questions.length) assert.equal(scored.rubric.grammar, 3);
+    if (skill === 'Placement') assert.ok(scored.band);
+  }
   const conversation = await api('ai/conversation', { scenario: 'School', userMessage: 'Hello' });
   assert.equal(conversation.metrics, null);
   await api('ai/vocab-pack', {});
+  const duePage = await (await fetch(new URL('/study', url), { headers: { cookie } })).text();
+  assert.ok(duePage.includes('Able to recover quickly'));
+  const fixture = async (command) => {
+    const message = require('node:events').once(proc, 'message', {
+      signal: AbortSignal.timeout(4000),
+    });
+    proc.send(command);
+    return (await message)[0];
+  };
+  const { card } = await fixture('fixtures');
+  const recall = { action: 'review', item: card.id, answer: card.solution };
+  assert.match((await api('study', recall)).message, /Correct/);
+  await api('study', recall, 409);
+  assert.equal(
+    (
+      await api('study', {
+        action: 'coach',
+        mode: 'Grammar practice',
+        minutes: 20,
+        question: 'mock-tutor',
+      })
+    ).lesson,
+    'Agreement',
+  );
   await api('auth/account', { action: 'account', fullName: 'New Name', level: 'easy' });
   assert.equal((await api('auth/me')).student.fullName, 'New Name');
   await api('auth/account', { action: 'send' });
@@ -147,12 +243,76 @@ test('student progress and grading on a disposable database', { timeout: 75000 }
   await api('auth/login', account);
   const staff = await fetch('http://127.0.0.1:3469/admin', { headers: { cookie } });
   assert.match(await staff.text(), /Learning activity/);
+  await api('study', { action: 'goal', track: 'IELTS', goal: 5 });
+  await api('classes', { action: 'organisation', name: 'Studio School' });
+  await api('classes', { action: 'member', org: 1, email: account.email, role: 'teacher' });
+  await api('classes', { action: 'class', org: 1, name: 'First class' });
+  await api('classes', { action: 'assign', group: 1, kind: 'Writing', body: 'Describe a journey' });
+  const teacher = cookie;
+  const pupil = { ...account, email: 'pupil@example.com' };
+  cookie = '';
+  await api('auth/register', pupil, 202);
+  await api('auth/login', pupil);
+  await api('auth/account', { action: 'send' });
+  await pause(150);
+  await api('auth/account', { action: 'verify', token: code });
+  await api('auth/login', pupil);
+  const learner = cookie;
+  cookie = teacher;
+  await api('classes', { action: 'organisation', name: 'Second School' });
+  await api('classes', { action: 'member', org: 2, email: pupil.email, role: 'manager' });
+  cookie = learner;
+  await api('classes', { action: 'class', org: 2, name: 'Separate class' });
+  await api('classes', { action: 'class', org: 1, name: 'Forbidden class' }, 403);
+  await api('classes', { action: 'assign', group: 1, kind: 'Lesson', body: 'Forbidden task' }, 403);
+  const isolated = await (await fetch(new URL('/classes', url), { headers: { cookie } })).text();
+  assert.ok(isolated.includes('Separate class') && !isolated.includes('Describe a journey'));
+  await api('progress/submit', a, 400);
+  const privateHistory = await (
+    await fetch(new URL('/history', url), { headers: { cookie } })
+  ).text();
+  assert.ok(!privateHistory.includes('Bristol'));
+  await api('classes', { action: 'organisation', name: 'No access' }, 403);
+  await api('classes', { action: 'submit', task: 1, body: 'Premature' }, 403);
+  cookie = teacher;
+  await api('classes', { action: 'member', org: 1, email: pupil.email, role: 'student' });
+  await api('classes', { action: 'enrol', group: 1, email: pupil.email });
+  cookie = learner;
+  await api('classes', { action: 'submit', task: 1, body: 'A walk through the fields' });
+  await api('classes', { action: 'feedback', work: 1, body: 'Forbidden' }, 403);
+  cookie = teacher;
+  await api('classes', { action: 'feedback', work: 1, body: 'Add sensory detail' });
+  for (const [path, pattern] of [
+    ['classes', /Add sensory detail/],
+    ['history', /Bristol/],
+    ['study', /IELTS/],
+    ['lab', /Reading/],
+    ['learn', /Study|study/],
+  ]) {
+    const page = await fetch(new URL('/' + path, url), { headers: { cookie } });
+    const content = await page.text();
+    assert.ok(page.ok && pattern.test(content) && !content.includes('$RX('), path);
+  }
   await api('auth/account', { action: 'recover', email: account.email });
   await pause(100);
   account.password = randomUUID();
   await api('auth/account', { action: 'reset', token: code, password: account.password });
   await api('auth/account', { action: 'reset', token: code, password: account.password }, 400);
   await api('auth/login', account);
+  for (let i = 0; i < 5; i++) {
+    const { question: q } = await api('ai/generate-question', {});
+    await api('progress/submit', { key: q.key, answer: 'wrong' });
+  }
+  const stats = (await api('auth/me')).student;
+  assert.equal(stats.hearts, 0);
+  assert.equal(stats.streak, 1);
+  await fixture('yesterday');
+  await Promise.all([api('auth/login', account), api('auth/login', account)]);
+  const tomorrow = (await api('auth/me')).student;
+  assert.equal(tomorrow.hearts, 5);
+  assert.equal(tomorrow.streak, 2);
   await api('auth/account', { action: 'delete', password: account.password });
   await api('auth/me', undefined, 401);
+  for (let i = 0; i < 11; i++)
+    await api('auth/login', { ...account, email: 'unknown@example.com' }, i < 10 ? 401 : 429);
 });

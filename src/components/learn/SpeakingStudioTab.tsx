@@ -25,9 +25,15 @@ export function SpeakingStudioTab({ age, onStatsUpdate }: SpeakingStudioTabProps
   const [notice, notify] = useState('');
   async function credit(index: number, text: string) {
     try {
+      const start = await fetch('/api/drill', {
+        method: 'POST',
+        body: JSON.stringify({ action: 'start', kind: 'speak', index }),
+      });
+      if (!start.ok) throw Error();
+      const { ticket } = await start.json();
       const r = await fetch('/api/drill', {
         method: 'POST',
-        body: JSON.stringify({ kind: 'speak', index, text }),
+        body: JSON.stringify({ kind: 'speak', index, text, ticket }),
       });
       if (!r.ok) throw Error();
       const { student } = await r.json();
@@ -67,7 +73,7 @@ export function SpeakingStudioTab({ age, onStatsUpdate }: SpeakingStudioTabProps
   } | null>(null);
   const [chatInput, setChatInput] = useState('');
   const [sending, setSending] = useState(false);
-  const [autoSpeak, setAutoSpeak] = useState(true);
+  const [autoSpeak, setAutoSpeak] = useState(false);
 
   const speakText = (text: string, rate = 1.0) => {
     if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
@@ -79,6 +85,16 @@ export function SpeakingStudioTab({ age, onStatsUpdate }: SpeakingStudioTabProps
   };
 
   const startVoiceCheck = () => {
+    if (age < 13) {
+      setSpeechError('Microphone use is unavailable for this age group. Practise aloud or type.');
+      return;
+    }
+    if (
+      !window.confirm(
+        'Your browser may send audio to its speech provider for transcription. Continue?',
+      )
+    )
+      return;
     setSpeechError('');
     setSpokenText('');
     setAccuracy(null);
@@ -207,7 +223,7 @@ export function SpeakingStudioTab({ age, onStatsUpdate }: SpeakingStudioTabProps
         <div className="flex items-center justify-between gap-2">
           <div>
             <span className="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-[#1754d8]">
-              <Volume2 className="h-4 w-4" /> Pronunciation Lab
+              <Volume2 className="h-4 w-4" /> Read aloud · word matching
             </span>
             <h2 className="mt-1 font-[family-name:var(--font-display)] text-xl font-bold text-[#141926]">
               Accent, Stress &amp; Voice Check
@@ -257,7 +273,7 @@ export function SpeakingStudioTab({ age, onStatsUpdate }: SpeakingStudioTabProps
             }`}
           >
             {listening ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
-            {listening ? 'Listening... Speak Now' : 'Check My Pronunciation'}
+            {listening ? 'Listening... Speak Now' : 'Compare transcript'}
           </button>
 
           <button
@@ -337,7 +353,7 @@ export function SpeakingStudioTab({ age, onStatsUpdate }: SpeakingStudioTabProps
           {latestMetrics && (
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1 tabular-nums">
               {[
-                { label: 'Fluency', val: latestMetrics.fluency },
+                { label: 'Text flow (AI estimate)', val: latestMetrics.fluency },
                 { label: 'Grammar', val: latestMetrics.grammaticalRange },
                 { label: 'Task', val: latestMetrics.taskResponse },
                 { label: 'Cohesion', val: latestMetrics.cohesion },
