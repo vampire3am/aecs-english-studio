@@ -28,6 +28,8 @@ export async function generate(
   const selected = speech ? process.env.GEMINI_SPEECH_MODEL || 'gemini-3.8-flash-tts' : model;
   const sdk = new GoogleGenAI({
     apiKey,
+    // Gemini speech configuration requires v1beta even with the v3 SDK.
+    ...(speech ? { apiVersion: 'v1beta' } : {}),
     httpOptions: { timeout: 18000, retryOptions: { attempts: 1 } },
   });
   const safetySettings = [

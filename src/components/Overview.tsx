@@ -124,7 +124,9 @@ export default function Overview({
               <small>
                 {a?.total
                   ? 'Accuracy · ' + a.count + (a.count === 1 ? ' activity' : ' activities')
-                  : (a?.graded ? a.graded + ' AI text reviews · ' : 'No grade yet · ') +
+                  : (a?.graded
+                      ? a.graded + (a.graded === 1 ? ' AI text review · ' : ' AI text reviews · ')
+                      : 'No grade yet · ') +
                     (a?.count || 0) +
                     ' completed'}
                 {a?.change != null && (

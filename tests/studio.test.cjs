@@ -294,7 +294,7 @@ test('student progress and grading on a disposable database', { timeout: 75000 }
   await api('journey', plan);
   const insight = await api('journey', { action: 'insight' });
   assert.ok(insight.item && insight.evidence);
-  assert.ok((await render('progress')).includes('AI text reviews'));
+  assert.ok((await render('progress')).includes('AI text review'));
   assert.equal((await finish(await begin('unit0r'), 'My sister')).correct, 1);
   assert.ok((await render('notebook')).includes('Reviewed'));
   assert.ok((await render('rehearsal?key=' + series)).includes('Rehearsal complete'));
@@ -328,6 +328,7 @@ test('student progress and grading on a disposable database', { timeout: 75000 }
       .correct,
     8,
   );
+  assert.ok((await begin('unit1l')).audio.startsWith('data:audio/wav'));
   const listening = await begin('unit0l');
   assert.ok(listening.audio && !listening.script);
   assert.match(listening.audio, /^\/listening\/[a-f0-9]+\.mp3$/);

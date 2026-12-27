@@ -63,6 +63,8 @@ global.fetch = async (url, options) => {
   if (String(url?.url ?? url).includes('generativelanguage.googleapis.com')) {
     const data = options?.body ?? (await url.clone().text());
     const input = String(data);
+    if (input.includes('AUDIO') && !String(url?.url ?? url).includes('/v1beta/'))
+      throw Error('Speech needs v1beta');
     const writing = input.includes('mock-essay');
     if (writing) process.send?.({ writing: true });
     const answer = input.includes('Choose one due task')
