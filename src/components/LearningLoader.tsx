@@ -3,7 +3,7 @@ import Workspace from './Workspace';
 export function LearningLoader() {
   return (
     <div className="learning-wait" role="status" aria-live="polite">
-      <div className="flight">
+      <div className="learning-flight">
         <svg viewBox="0 0 198 64" width="198" height="64" aria-hidden="true">
           <path
             d="M4 45 Q42 18 69 42 T142 32 T194 16"

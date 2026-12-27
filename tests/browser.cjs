@@ -71,6 +71,8 @@ async function main() {
     await p.emulateMedia({ reducedMotion: 'reduce' });
     await p.goto(url + '/learn/practice', { waitUntil: 'commit' });
     await p.locator('.learning-wait').waitFor();
+    await p.getByText('Opening your workspace').waitFor();
+    assert.ok(await p.locator('.paper-wing').isVisible());
     assert.equal(
       await p.locator('.paper-wing').evaluate((el) => getComputedStyle(el).animationName),
       'none',
