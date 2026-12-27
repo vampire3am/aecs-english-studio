@@ -297,6 +297,8 @@ test('student progress and grading on a disposable database', { timeout: 75000 }
   assert.ok((await render('progress')).includes('AI text review'));
   assert.equal((await finish(await begin('unit0r'), 'My sister')).correct, 1);
   assert.ok((await render('notebook')).includes('Reviewed'));
+  const progress = await render('progress');
+  assert.match(progress, /Plan progress · (?:<!-- -->)?2/);
   assert.ok((await render('rehearsal?key=' + series)).includes('Rehearsal complete'));
   for (const path of [
     'plan',
@@ -340,6 +342,8 @@ test('student progress and grading on a disposable database', { timeout: 75000 }
   const turn = await api('journey', ask);
   assert.ok(turn.exercise);
   assert.deepEqual(await api('journey', ask), turn);
+  assert.ok((await render('tutor')).includes('Apply your feedback'));
+  assert.match(await render('progress'), /Tutor replies · 7 days<\/small><b>1/);
   await api('journey', {
     action: 'word',
     word: 'journey',

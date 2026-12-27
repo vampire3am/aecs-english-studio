@@ -105,11 +105,19 @@ async function Section({ params, searchParams }: Props) {
     );
   }
   if (section === 'tutor') {
-    const { rows } = await db.execute(
-      sql`select question,answer::text from dialogue where student_id=${id} and answer is not null order by id desc limit 12`,
+    const [data, { rows }] = await Promise.all([
+      panel(id),
+      db.execute(
+        sql`select question,answer::text from dialogue where student_id=${id} and answer is not null order by id desc limit 12`,
+      ),
+    ]);
+    const due = data.plan.filter(
+      (t) => t.day <= new Date().toISOString().slice(0, 10) && t.state === 'Planned',
     );
+    const next = due.find((t) => data.weak && t.skill.endsWith(data.weak)) || due[0];
     return (
       <Tutor
+        next={data.errors ? { ref: 'notebook', name: 'Review mistakes' } : next}
         prompt={q.next ? 'What should I practise next and why?' : ''}
         turns={rows
           .reverse()

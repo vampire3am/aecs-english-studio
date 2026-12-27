@@ -81,10 +81,10 @@ export async function panel(id: number): Promise<Panel> {
   const [profile, results, stats, finished] = await Promise.all([
     db.execute(
       sql`with days as (select (submitted at time zone 'UTC')::date d from assessments where student_id=${id} and submitted is not null union select (r.created_at at time zone 'UTC')::date from recalls r join dictionary c on c.id=r.card where c.student_id=${id}), ranked as (select d,row_number() over(order by d desc)::int n,max(d) over() last_day from days)
-select full_name,band,(select count(*) from ranked where last_day>=current_date-1 and d=last_day-(n-1)) streak,level,g.preferences::text,g.plan::text,(select count(*) from notebook where student_id=${id} and not resolved) errors,(select count(*) from dictionary where student_id=${id} and due<=now()) due,(select count(*) from dictionary where student_id=${id} and run>0) learned,(select count(*) from assessments where student_id=${id} and submitted>now()-interval '7 days') studied,(select sum((result->>'seconds')::int) from assessments where student_id=${id} and submitted>=current_date) today_seconds,(select sum((result->>'seconds')::int) from assessments where student_id=${id} and submitted>now()-interval '7 days') seconds from students left join learning_goals g on g.student_id=students.id where students.id=${id}`,
+select full_name,band,(select count(*) from ranked where last_day>=current_date-1 and d=last_day-(n-1)) streak,level,g.preferences::text,g.plan::text,(select count(*) from notebook where student_id=${id} and not resolved) errors,(select count(*) from dictionary where student_id=${id} and due<=now()) due,(select count(*) from dictionary where student_id=${id} and run>0) learned,(select count(*) from assessments where student_id=${id} and submitted>now()-interval '7 days') studied,(select count(*) from dialogue where student_id=${id} and answer is not null and created_at>now()-interval '7 days') tutor_replies,(select sum((result->>'seconds')::int) from assessments where student_id=${id} and submitted>=current_date) today_seconds,(select sum((result->>'seconds')::int) from assessments where student_id=${id} and submitted>now()-interval '7 days') seconds from students left join learning_goals g on g.student_id=students.id where students.id=${id}`,
     ),
     db.execute(
-      sql`select kind,result->>'title' title,result->>'correct' points,result->>'total' total,submitted::date::text as day from assessments where student_id=${id} and submitted is not null order by submitted desc limit 8`,
+      sql`select kind,result->>'title' title,result->>'correct' points,result->>'total' total,round(((result->'review'->>'grammar')::numeric+(result->'review'->>'task')::numeric+(result->'review'->>'organisation')::numeric+(result->'review'->>'vocabulary')::numeric)/4,1) rubric,submitted::date::text as day from assessments where student_id=${id} and submitted is not null order by submitted desc limit 8`,
     ),
     db.execute(
       sql`with samples as (select kind,submitted,result,coalesce(result->'review',result->'rubric') feedback from assessments where student_id=${id} and submitted is not null),rated as (select *,((feedback->>'grammar')::numeric+(feedback->>'task')::numeric+(feedback->>'organisation')::numeric+(feedback->>'vocabulary')::numeric)/4 grade from samples)
@@ -143,6 +143,7 @@ select full_name,band,(select count(*) from ranked where last_day>=current_date-
     due,
     learned: Number(s.learned),
     studied: Number(s.studied),
+    tutorReplies: Number(s.tutor_replies),
     seconds: Number(s.seconds),
     todaySeconds: Number(s.today_seconds),
     stats: metrics,
@@ -150,7 +151,11 @@ select full_name,band,(select count(*) from ranked where last_day>=current_date-
     recent: results.rows.map((r) => ({
       title: String(r.title || r.kind),
       day: String(r.day),
-      score: Number(r.total) ? r.points + ' / ' + r.total : 'Submitted',
+      score: Number(r.total)
+        ? r.points + ' / ' + r.total
+        : r.rubric != null
+          ? r.rubric + ' / 4 · text review'
+          : 'Submitted',
     })),
     completed,
     passed: finished.rows.filter((r) => Number(r.passed)).map((r) => String(r.ref)),

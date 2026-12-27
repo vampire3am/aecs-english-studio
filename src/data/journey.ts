@@ -106,6 +106,7 @@ export type Panel = {
   due: number;
   learned: number;
   studied: number;
+  tutorReplies: number;
   todaySeconds: number;
   seconds: number;
   stats: Summary[];

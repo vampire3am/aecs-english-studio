@@ -27,9 +27,11 @@ function useSave() {
   return { busy, run, status: <p role="status">{busy ? 'Saving…' : message}</p> };
 }
 export function Tutor({
+  next,
   turns,
   prompt,
 }: {
+  next?: { ref: string; name: string };
   turns: { question: string; answer: { lesson: string; exercise: string; followUp: string } }[];
   prompt: string;
 }) {
@@ -42,6 +44,18 @@ export function Tutor({
         Ask for a correction or practise a weak skill. Your last four exchanges give the tutor
         context. Avoid personal details.
       </p>
+      {turns.length > 0 && (
+        <section className="box">
+          <small>Apply your feedback</small>
+          <p>
+            Chat is saved separately. Complete a practice task to update your scores and mistake
+            notebook.
+          </p>
+          <Link className="go" href={next ? destination(next.ref) : '/learn/plan'}>
+            {next ? 'Continue · ' + next.name : 'Open study plan'} →
+          </Link>
+        </section>
+      )}
       {turns.map((t, i) => (
         <section key={i} className="box">
           <small>You</small>
@@ -258,7 +272,8 @@ export function Notebook({
       {notes.map(({ id, entry: r, misses, day, resolved }) => (
         <details className="box" key={id}>
           <summary>
-            {r.skill} · {r.name} · {misses} entries · {day} · {resolved ? 'Reviewed' : 'Due'}
+            {r.skill} · {r.name} · {misses} {misses === 1 ? 'entry' : 'entries'} · {day} ·{' '}
+            {resolved ? 'Reviewed' : 'Due'}
           </summary>
           <p>{r.prompt}</p>
           <Feedback r={r} />

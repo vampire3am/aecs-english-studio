@@ -204,6 +204,7 @@ export default function Overview({
           {[
             ['Elapsed time · 7 days', Math.floor(d.seconds / 60) + 'm ' + (d.seconds % 60) + 's'],
             ['Activities · 7 days', d.studied],
+            ['Tutor replies · 7 days', d.tutorReplies],
             [
               'Objective accuracy',
               total ? Math.round((points * 100) / total) + '%' : 'No attempts',

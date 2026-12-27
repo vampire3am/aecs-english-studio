@@ -149,7 +149,7 @@ export function Recorder({ task }: { task?: string }) {
         Playback stays local unless you choose to send audio.{' '}
         {task
           ? 'Record up to 30 seconds for one optional Azure Speech assessment.'
-          : 'Record up to two minutes.'}
+          : 'Record up to two minutes for playback. Feedback uses your transcript only. Pronunciation is not scored.'}
       </p>
       <button disabled={busy} className="quiet" onClick={start}>
         {playing ? 'Stop recording' : 'Record for myself'}

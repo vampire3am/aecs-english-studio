@@ -64,7 +64,7 @@ export const POST = guarded('journey', async (req) => {
   if (d.action === 'plan') {
     if (d.date && d.date < today()) return fail('Choose a future exam date.');
     const p = await panel(id),
-      plan = schedule(d, p.weak, p.errors, p.due, p.completed);
+      plan = schedule(d, p.weak, p.errors, p.due, p.passed);
     await db
       .insert(goals)
       .values({ studentId: id, preferences: d, plan })
