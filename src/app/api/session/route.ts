@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { getDb } from '@/db';
@@ -65,7 +66,8 @@ export const POST = guarded('session', async (req) => {
           ),
         );
       } catch {
-        return fail('Listening audio unavailable. Choose another task.', 503);
+        audio =
+          '/listening/' + createHash('sha256').update(q.script).digest('hex').slice(0, 16) + '.mp3';
       }
     const key = crypto.randomUUID(),
       started = Date.now(),
@@ -198,12 +200,15 @@ export const POST = guarded('session', async (req) => {
     model: review ? model : undefined,
     version,
   };
+  const needsReview =
+    review && Math.min(review.grammar, review.task, review.organisation, review.vocabulary) < 3;
+  const resolved = total > 0 ? total === correct : !!review && !needsReview;
   const encoded = JSON.stringify(result);
   const saved =
     await db.execute(sql`with advance as(update rehearsals set position=position+1,active=null,finished=case when position+1=jsonb_array_length(sequence) then now() end where active=${d.key} and key=${q.series || ''} and student_id=${id} returning finished,path),done as(update assessments set result=${encoded}::jsonb,submitted=now() where key=${d.key} and student_id=${id} and result is null and (${!q.series} or exists(select 1 from advance)) returning student_id),
-mistake as(insert into notebook(student_id,ref,entry) select student_id,${q.id},${encoded}::jsonb from done where ${correct < total || !!review} on conflict(student_id,ref) do update set misses=notebook.misses+1,resolved=false,entry=excluded.entry,updated=now()),
-fixed as(update notebook set resolved=true,updated=now() where student_id in(select student_id from done) and ref=${q.id} and ${total > 0 && total === correct}),
-complete as(update learning_goals set plan=(select jsonb_agg(case when (t->>'state'='Planned' and t->>'ref'='rehearsal:'||(select path from advance where finished is not null)||':'||(preferences->>'level') and (preferences->>'path'<>'CEFR' or preferences->>'level'=${q.level})) or t->>'uid'=(select v->>'uid' from jsonb_array_elements(plan) v where (v->>'ref'=${q.id} or (v->>'ref'='notebook' and ${total > 0 && total === correct} and exists(select 1 from notebook where student_id=${id} and ref=${q.id} and not resolved))) and v->>'state'='Planned' and v->>'day'<=current_date::text order by v->>'day' limit 1) then t||'{"state":"Done"}'::jsonb else t end) from jsonb_array_elements(plan) t) where student_id in(select student_id from done))
+mistake as(insert into notebook(student_id,ref,entry) select student_id,${q.id},${encoded}::jsonb from done where ${correct < total || !!needsReview} on conflict(student_id,ref) do update set misses=notebook.misses+1,resolved=false,entry=excluded.entry,updated=now()),
+fixed as(update notebook set resolved=true,updated=now() where student_id in(select student_id from done) and ref=${q.id} and ${resolved}),
+complete as(update learning_goals set plan=(select jsonb_agg(case when (t->>'state'='Planned' and t->>'ref'='rehearsal:'||(select path from advance where finished is not null)||':'||(preferences->>'level') and (preferences->>'path'<>'CEFR' or preferences->>'level'=${q.level})) or t->>'uid'=(select v->>'uid' from jsonb_array_elements(plan) v where (v->>'ref'=${q.id} or (v->>'ref'='notebook' and ${resolved} and exists(select 1 from notebook where student_id=${id} and ref=${q.id} and not resolved))) and v->>'state'='Planned' and v->>'day'<=current_date::text order by v->>'day' limit 1) then t||'{"state":"Done"}'::jsonb else t end) from jsonb_array_elements(plan) t) where student_id in(select student_id from done))
 select student_id from done`);
   return saved.rows.length ? Response.json(result) : fail('Already submitted. Check history.', 409);
 });

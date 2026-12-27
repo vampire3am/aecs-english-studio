@@ -29,11 +29,21 @@ const guides = [
 ];
 async function Section({ params, searchParams }: Props) {
   const u = await getStudentSession();
-  if (!u) redirect('/login?next=' + encodeURIComponent('/learn/' + (await params).section));
+  if (!u)
+    redirect(
+      '/login?next=' +
+        encodeURIComponent(
+          '/learn/' + (await params).section + '?' + new URLSearchParams(await searchParams),
+        ),
+    );
   const id = u.studentId,
     db = getDb(),
     { section } = await params,
-    q = await searchParams,
+    q = Object.fromEntries(
+      Object.entries(await searchParams).filter(
+        ([, v]) => typeof v === 'string' && v.length <= 200,
+      ),
+    ),
     offset = (Math.min(10000, Math.max(1, Math.floor(Number(q.page) || 1))) - 1) * 20;
   const pager = (length: number) => (
     <div className="bar">
@@ -47,7 +57,10 @@ async function Section({ params, searchParams }: Props) {
     return (
       <>
         <h1>Resources</h1>
-        <p>Explore the original workshops and reference material.</p>
+        <p>
+          Use these workshops to review a topic, then{' '}
+          <Link href="/learn/plan">return to your plan →</Link>
+        </p>
         <div className="en-split">
           {[
             ['Reading workshop', '/learn?tab=reading'],
@@ -105,7 +118,10 @@ async function Section({ params, searchParams }: Props) {
     );
   }
   if (section === 'rehearsal') return <Rehearsal id={id} mic={u.age >= threshold} query={q} />;
-  if (section === 'exams')
+  if (section === 'exams') {
+    const history = await db.execute(
+      sql`select spec->>'path' path,count(*) n from assessments where student_id=${id} and submitted is not null group by spec->>'path'`,
+    );
     return (
       <>
         <h1>Exam preparation</h1>
@@ -119,6 +135,7 @@ async function Section({ params, searchParams }: Props) {
             <section className="box" key={e}>
               <small>{listings.filter((t) => t.path === e).length} exercises</small>
               <h2>{e}</h2>
+              <p>{String(history.rows.find((r) => r.path === e)?.n || 0)} submitted activities</p>
               <p>{guides[i + 1]}</p>
               <p>
                 <Link className="go" href={'/learn/rehearsal?path=' + encodeURIComponent(e)}>
@@ -162,6 +179,7 @@ async function Section({ params, searchParams }: Props) {
         </p>
       </>
     );
+  }
   if (section === 'words') {
     const [{ rows }, daily] = await Promise.all([
       db.execute(
@@ -210,7 +228,12 @@ async function Section({ params, searchParams }: Props) {
         initial={q.item}
         preset={q.preset === 'timed'}
         path={target}
-        skill={q.skill}
+        level={
+          listings.find(
+            (t) => t.path === target && t.level === q.level && (!q.skill || q.skill === t.skill),
+          )?.level
+        }
+        skill={listings.find((t) => t.path === target && t.skill === q.skill)?.skill}
       />
     );
   }

@@ -47,10 +47,18 @@ async function main() {
       channel: process.env.BROWSER_CHANNEL || 'msedge',
     });
     const p = await browser.newPage();
-    p.setDefaultTimeout(9000);
+    p.setDefaultTimeout(20000);
     const errors = [];
     p.on('pageerror', (e) => errors.push(e.message));
     const password = randomUUID();
+    const guest = await p.request.get(url + '/learn/practice?item=unit0r&preset=timed', {
+      maxRedirects: 0,
+    });
+    assert.equal(guest.status(), 307);
+    assert.equal(
+      new URL(guest.headers().location, url).searchParams.get('next'),
+      '/learn/practice?item=unit0r&preset=timed',
+    );
     for (const path of ['/register', '/login']) {
       await p.goto(url + path);
       await p.fill('input[name=email]', 'browser@example.com');
@@ -67,6 +75,10 @@ async function main() {
           .waitFor();
       else await p.waitForURL('**/learn');
     }
+    await p.getByText('No grade yet · 0 completed', { exact: false }).first().waitFor();
+    const links = await p
+      .locator('a[href^="/"]')
+      .evaluateAll((els) => Array.from(new Set(els.map((a) => a.href))));
     await p.setViewportSize({ width: 390, height: 820 });
     await p.emulateMedia({ reducedMotion: 'reduce' });
     await p.goto(url + '/learn/practice', { waitUntil: 'commit' });
@@ -84,6 +96,27 @@ async function main() {
     await p.getByRole('heading', { name: 'Practice Centre' }).waitFor();
     await p.locator('.learning-wait').waitFor({ state: 'hidden' });
     console.log('Delayed loading and reduced motion passed');
+    for (const href of links) {
+      const res = await p.request.get(href, { timeout: 60000 });
+      assert.ok(
+        res.ok() &&
+          new URL(res.url()).pathname === new URL(href).pathname &&
+          !(await res.text()).includes('$RX('),
+        href,
+      );
+    }
+    const recommended = links.filter((link) => new URL(link).searchParams.has('item'));
+    assert.ok(recommended.length);
+    for (const link of recommended) {
+      await p.goto(link);
+      const request = p.waitForRequest(
+        (r) => r.url().endsWith('/api/session') && r.method() === 'POST',
+      );
+      await p.getByText('Start set', { exact: false }).click();
+      assert.equal((await request).postDataJSON().id, new URL(link).searchParams.get('item'));
+      await p.getByText('Submit answer').waitFor();
+    }
+    console.log('Dashboard links', links.length, 'recommendations started', recommended.length);
     await p.emulateMedia({ reducedMotion: 'no-preference' });
     for (const width of [360, 768, 1024, 1440]) {
       await p.setViewportSize({ width, height: 850 });
@@ -158,6 +191,23 @@ async function main() {
       await p.getByText('Start set', { exact: false }).click();
       await p.getByText('Submit answer').waitFor();
     };
+    await p.goto(url + '/learn/practice?item=unit0r');
+    await p.route(
+      '**/api/session',
+      (route) => route.fulfill({ status: 503, json: { error: 'Retry this task.' } }),
+      { times: 1 },
+    );
+    await p.getByText('Start set', { exact: false }).click();
+    await p.getByText('Retry this task.').waitFor();
+    await p.getByText('Start set', { exact: false }).click();
+    await p.getByLabel('My sister').check();
+    await p.getByText('Submit answer').click();
+    await p.getByText('See progress').waitFor();
+    await p.goto(url + '/learn');
+    await p
+      .getByText(/Accuracy ·/)
+      .first()
+      .waitFor();
     await openTask('unit0s');
     await p.getByText('Record for myself').click();
     await p.getByText('Stop recording').waitFor();
@@ -223,7 +273,13 @@ async function main() {
     await p.getByText(/Question 1 of 2/).waitFor();
     await p.getByRole('timer').waitFor();
     console.log('Mock microphone, ordering, tutor, word recall and timed writing passed');
+    await p.goto(url + '/account');
+    await p.getByRole('button', { name: 'Sign out', exact: true }).click();
+    await p.waitForURL('**/login');
+    await p.goto(url + '/learn');
+    await p.waitForURL('**/login');
     assert.deepEqual(errors, []);
+    console.log('Logout, error recovery and empty states passed');
   } finally {
     await browser?.close();
     proc.kill();

@@ -9,7 +9,7 @@ import Link from 'next/link';
 import Access from '@/components/Access';
 async function Profile() {
   const s = await getStudentSession();
-  if (!s) redirect('/login');
+  if (!s) redirect('/login?next=%2Faccount');
   const [row] = await getDb()
     .select({ verified: students.verified })
     .from(students)

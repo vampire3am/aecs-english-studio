@@ -64,6 +64,7 @@ export function Feedback({ r }: { r: Mark }) {
 export default function Centre({
   catalog,
   initial,
+  level = '',
   skill = '',
   path,
   mic,
@@ -72,6 +73,7 @@ export default function Centre({
 }: {
   catalog: Listing[];
   initial?: string;
+  level?: string;
   skill?: string;
   path: string;
   mic: boolean;
@@ -82,6 +84,7 @@ export default function Centre({
   const [filters, change] = useState<Record<string, string>>({
       path: chosen?.path || path,
       skill: chosen?.skill || skill,
+      level,
     }),
     [term, find] = useState(''),
     [page, jump] = useState(0),
@@ -409,6 +412,31 @@ export default function Centre({
       </>
     );
   }
+  if (chosen && !series)
+    return (
+      <>
+        <h1>Practice Centre</h1>
+        <section className="box">
+          <small>
+            {chosen.path} · {chosen.level} · {chosen.skill}
+          </small>
+          <h2>
+            {chosen.type} · {chosen.name}
+          </h2>
+          <p>Allow {chosen.minutes} minutes. Submit your answer for feedback.</p>
+          <div className="en-row">
+            <label>
+              <input type="checkbox" checked={timed} onChange={() => time(!timed)} /> Timed
+            </label>
+            <button className="btn" disabled={busy} onClick={() => begin([chosen])}>
+              Start set · 1
+            </button>
+            <Link href="/learn/practice">Browse all tasks</Link>
+          </div>
+          {message}
+        </section>
+      </>
+    );
   if (series)
     return (
       <section className="box">
@@ -425,6 +453,7 @@ export default function Centre({
   return (
     <>
       <h1>Practice Centre</h1>
+      {initial && <p role="alert">This task is unavailable. Choose another below.</p>}
       <p>Choose a pathway and build a practice set. Results are for learning only.</p>
       <section className="box">
         <label>

@@ -5,6 +5,7 @@ import { getDb } from '@/db';
 import { dialogue, goals, dictionary } from '@/db/schema';
 import { guarded } from '@/lib/guard';
 import { fail } from '@/lib/practice';
+import { listings } from '@/lib/catalog';
 import { panel, schedule } from '@/lib/activity';
 import { structured, version, model } from '@/lib/provider';
 import { bands, skills, exams, today } from '@/data/journey';
@@ -12,6 +13,7 @@ const date = z.iso.date(),
   brief = z.string().trim().max(200),
   item = z.number().int().positive();
 const input = z.discriminatedUnion('action', [
+  z.object({ action: z.literal('insight') }).strict(),
   z.object({
     action: z.literal('plan'),
     path: z.enum(exams),
@@ -91,10 +93,10 @@ export const POST = guarded('journey', async (req) => {
   if (d.action === 'recall') {
     const r =
       await db.execute(sql`with checked as(update dictionary set run=case when word=lower(${d.answer}) then run+1 else 0 end,due=now()+case when word=lower(${d.answer}) then make_interval(days=>least(30,1<<least(run,5))) else interval '10 minutes' end where id=${d.item} and student_id=${id} and due<=now() returning id,word,run),
-log as(insert into recalls(card,correct) select id,run>0 from checked)
+log as(insert into recalls(card,correct) select id,run>0 from checked),completed as(${complete(id, 'words')})
 select word,run from checked`);
     if (!r.rows.length) return fail('This card is not due.', 409);
-    await complete(id, 'words');
+
     return Response.json({
       message: Number(r.rows[0].run)
         ? 'Correct. Your review interval has increased.'
@@ -103,11 +105,62 @@ select word,run from checked`);
   }
   if (d.action === 'archive') {
     const r = await db.execute(
-      sql`update notebook set resolved=true where id=${d.item} and student_id=${id} and entry ? 'review' returning id`,
+      sql`with checked as(update notebook set resolved=true where not resolved and id=${d.item} and student_id=${id} and entry ? 'review' returning id),completed as(${complete(id, 'notebook')}) select id from checked`,
     );
     if (!r.rows.length) return fail('Retry the original question to clear this note.', 409);
-    await complete(id, 'notebook');
+
     return Response.json({ message: 'Feedback reviewed.' });
+  }
+  if (d.action === 'insight') {
+    const p = await panel(id);
+    const candidates = p.plan.flatMap((t) => {
+      const q = listings.find((q) => q.id === t.ref);
+      const m = p.stats.find((m) => m.skill === q?.skill);
+      if (!q || !m || (!m.total && !m.graded) || t.day > today() || t.state !== 'Planned')
+        return [];
+      return [
+        {
+          item: q.id,
+          name: q.name,
+          skill: q.skill,
+          evidence: m.total
+            ? q.skill +
+              ' · ' +
+              m.points +
+              ' of ' +
+              m.total +
+              ' objective points across saved attempts.'
+            : q.skill + ' · ' + m.rubric + ' / 4 across ' + m.graded + ' text reviews.',
+        },
+      ];
+    });
+    if (!candidates.length)
+      return fail('Complete graded practice in a skill still due on your plan first.', 409);
+    try {
+      const { index } = await structured(
+        'insight',
+        'Choose one due task using only saved results and feedback. Prioritise missed questions and lower rubric marks. Return JSON with zero-based index. ' +
+          JSON.stringify({
+            candidates,
+            focus: p.weak,
+            target: p.goal.target,
+            minutes: p.goal.minutes,
+            path: p.goal.path,
+            level: p.goal.level,
+            recent: p.recent,
+          }),
+        z.object({
+          index: z
+            .number()
+            .int()
+            .min(0)
+            .max(candidates.length - 1),
+        }),
+      );
+      return Response.json(candidates[index]);
+    } catch {
+      return fail('Gemini unavailable. Your daily plan is still available.', 503);
+    }
   }
   const key = id + '-' + d.key;
   const old = await db.select().from(dialogue).where(eq(dialogue.key, key));
@@ -138,7 +191,8 @@ select word,run from checked`);
         JSON.stringify({
           goal: p.goal,
           stats: p.stats,
-          plan: p.plan.slice(0, 4),
+          recent: p.recent,
+          plan: p.plan.filter((t) => t.state === 'Planned' && t.day <= today()).slice(0, 4),
           notes: notes.rows,
           history: history.reverse(),
           question: d.question,
@@ -157,8 +211,6 @@ select word,run from checked`);
     return fail('Tutor unavailable. Your practice results are safe.', 503);
   }
 });
-async function complete(id: number, ref: string) {
-  await getDb().execute(
-    sql`update learning_goals set plan=(select jsonb_agg(case when t->>'ref'=${ref} and t->>'state'='Planned' and t->>'day'=current_date::text then t||'{"state":"Done"}'::jsonb else t end) from jsonb_array_elements(plan)t) where student_id=${id}`,
-  );
+function complete(id: number, ref: string) {
+  return sql`update learning_goals set plan=(select jsonb_agg(case when t->>'uid'=(select v->>'uid' from jsonb_array_elements(plan)v where v->>'ref'=${ref} and v->>'state'='Planned' and v->>'day'<=current_date::text order by v->>'day' limit 1) then t||'{\"state\":\"Done\"}'::jsonb else t end) from jsonb_array_elements(plan)t) where student_id=${id} and exists(select 1 from checked)`;
 }

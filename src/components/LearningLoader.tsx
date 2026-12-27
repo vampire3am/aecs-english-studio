@@ -1,3 +1,4 @@
+import SlowLoading from './SlowLoading';
 import Workspace from './Workspace';
 
 export function LearningLoader() {
@@ -25,6 +26,7 @@ export function LearningLoader() {
         <span>Opening your workspace</span>
         <div className="flight-track" aria-hidden="true" />
       </div>
+      <SlowLoading />
       <div className="wait-grid" aria-hidden="true">
         {[0, 1, 2, 3].map((i) => (
           <div key={i}>

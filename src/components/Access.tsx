@@ -1,5 +1,5 @@
 'use client';
-import { useRouter } from 'next/navigation';
+import { returnPath } from '@/lib/returnPath';
 import Link from 'next/link';
 import { useState } from 'react';
 const titles = {
@@ -17,7 +17,6 @@ export default function Access({
   mode: keyof typeof titles;
   profile?: { fullName: string; level: string; email: string; verified: boolean; age: number };
 }) {
-  const router = useRouter();
   const [message, notice] = useState(''),
     [busy, wait] = useState(false),
     [age, setAge] = useState(16);
@@ -29,7 +28,8 @@ export default function Access({
     notice('');
     try {
       const response = await fetch(
-        '/api/auth/' + (action === 'login' || action === 'register' ? action : 'account'),
+        '/api/auth/' +
+          (action === 'login' || action === 'register' || action === 'logout' ? action : 'account'),
         {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -53,12 +53,13 @@ export default function Access({
       if (action === 'register' || action === 'login') {
         const target = new URLSearchParams(location.search).get('tab');
         const next = new URLSearchParams(location.search).get('next');
-        router.replace(
-          next && /^\/learn\/[a-z]+$/.test(next)
-            ? next
-            : '/learn' + (target ? '?tab=' + encodeURIComponent(target) : ''),
+        location.replace(
+          returnPath(next) || '/learn' + (target ? '?tab=' + encodeURIComponent(target) : ''),
         );
-        router.refresh();
+        return;
+      }
+      if (action === 'logout') {
+        location.replace('/login');
         return;
       }
       if (action === 'delete' || action === 'reset' || action === 'verify') {
@@ -182,6 +183,9 @@ export default function Access({
             </p>
           )}
           <p>
+            <button type="button" className="quiet" disabled={busy} onClick={() => run('logout')}>
+              Sign out
+            </button>
             <Link href="/learn">Return to studio</Link>
           </p>
           <details className="mt-6">

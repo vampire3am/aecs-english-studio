@@ -14,7 +14,9 @@ export function schedule(g: Goal, weak: string, errors: number, due: number, don
     (a, b) =>
       Number(done.includes(a.id)) - Number(done.includes(b.id)) ||
       Number(b.skill === (weak || g.weak)) - Number(a.skill === (weak || g.weak)) ||
-      Number(a.skill === g.strong) - Number(b.skill === g.strong),
+      Number(a.skill === g.strong) - Number(b.skill === g.strong) ||
+      Number(b.level === g.target) - Number(a.level === g.target) ||
+      Number(b.level === g.level) - Number(a.level === g.level),
   );
   const timed = g.path === exams[0] ? [] : blueprint(g.path, g.level);
   const duration = timed.reduce((s, q) => s + q.minutes, 0);
@@ -22,7 +24,8 @@ export function schedule(g: Goal, weak: string, errors: number, due: number, don
     ? Math.max(1, Math.min(7, Math.ceil((Date.parse(g.date) - Date.parse(today())) / 86400000)))
     : 7;
   const days = Math.min(span, g.days);
-  let at = 0;
+  const used = new Set<string>();
+  const counts = new Map<string, number>();
   for (let i = 0; i < days; i++) {
     const day = shift(today(), Math.floor((i * span) / days)),
       add = (ref: string, name: string, skill: string, minutes: number) =>
@@ -37,8 +40,8 @@ export function schedule(g: Goal, weak: string, errors: number, due: number, don
       continue;
     }
     let left = g.minutes;
-    if ((errors || due) && left >= 10) {
-      const review = errors && (!due || i % 2 === 0);
+    if (i === 0 && (errors || due) && left >= 10) {
+      const review = errors > 0;
       add(
         review ? 'notebook' : 'words',
         review ? 'Retry a missed question' : 'Recall saved words',
@@ -47,9 +50,21 @@ export function schedule(g: Goal, weak: string, errors: number, due: number, don
       );
       left -= 5;
     }
+    const seen = new Set<string>();
     for (let n = 0; n < Math.min(3, ordered.length); n++) {
-      const q = ordered[at % ordered.length];
-      if (left < q.minutes && left !== g.minutes) break;
+      const fits = ordered.filter((q) => q.minutes <= left && !seen.has(q.skill));
+      const q =
+        fits.sort(
+          (a, b) =>
+            (counts.get(a.skill) || 0) - (counts.get(b.skill) || 0) ||
+            Number(!skills.some((s) => s === a.skill)) -
+              Number(!skills.some((s) => s === b.skill)) ||
+            Number(used.has(a.id)) - Number(used.has(b.id)),
+        )[0] || (left === g.minutes ? ordered[0] : undefined);
+      if (!q) break;
+      seen.add(q.skill);
+      used.add(q.id);
+      counts.set(q.skill, (counts.get(q.skill) || 0) + 1);
       add(
         q.id,
         (i === days - 1 && n === 0 ? 'Checkpoint · ' : '') + q.type + ' · ' + q.name,
@@ -57,7 +72,6 @@ export function schedule(g: Goal, weak: string, errors: number, due: number, don
         q.minutes,
       );
       left -= q.minutes;
-      at++;
     }
   }
   return plan;
@@ -66,13 +80,15 @@ export async function panel(id: number): Promise<Panel> {
   const db = getDb();
   const [profile, results, stats, finished] = await Promise.all([
     db.execute(
-      sql`select full_name,band,streak,level,g.preferences::text,g.plan::text,(select count(*) from notebook where student_id=${id} and not resolved) errors,(select count(*) from dictionary where student_id=${id} and due<=now()) due,(select count(*) from dictionary where student_id=${id} and run>0) learned,(select count(*) from assessments where student_id=${id} and submitted>now()-interval '7 days') studied,(select sum((result->>'seconds')::int) from assessments where student_id=${id} and submitted>now()-interval '7 days') seconds from students left join learning_goals g on g.student_id=students.id where students.id=${id}`,
+      sql`with days as (select (submitted at time zone 'UTC')::date d from assessments where student_id=${id} and submitted is not null union select (r.created_at at time zone 'UTC')::date from recalls r join dictionary c on c.id=r.card where c.student_id=${id}), ranked as (select d,row_number() over(order by d desc)::int n,max(d) over() last_day from days)
+select full_name,band,(select count(*) from ranked where last_day>=current_date-1 and d=last_day-(n-1)) streak,level,g.preferences::text,g.plan::text,(select count(*) from notebook where student_id=${id} and not resolved) errors,(select count(*) from dictionary where student_id=${id} and due<=now()) due,(select count(*) from dictionary where student_id=${id} and run>0) learned,(select count(*) from assessments where student_id=${id} and submitted>now()-interval '7 days') studied,(select sum((result->>'seconds')::int) from assessments where student_id=${id} and submitted>=current_date) today_seconds,(select sum((result->>'seconds')::int) from assessments where student_id=${id} and submitted>now()-interval '7 days') seconds from students left join learning_goals g on g.student_id=students.id where students.id=${id}`,
     ),
     db.execute(
       sql`select kind,result->>'title' title,result->>'correct' points,result->>'total' total,submitted::date::text as day from assessments where student_id=${id} and submitted is not null order by submitted desc limit 8`,
     ),
     db.execute(
-      sql`select kind,round(100*(sum((result->>'correct')::int) filter(where submitted>now()-interval '7 days')::numeric/nullif(sum((result->>'total')::int) filter(where submitted>now()-interval '7 days'),0)-sum((result->>'correct')::int) filter(where submitted between now()-interval '14 days' and now()-interval '7 days')::numeric/nullif(sum((result->>'total')::int) filter(where submitted between now()-interval '14 days' and now()-interval '7 days'),0))) as trend,count(*) attempts,sum((result->>'correct')::int) points,sum((result->>'total')::int) total from assessments where student_id=${id} and submitted is not null group by kind`,
+      sql`with samples as (select kind,submitted,result,coalesce(result->'review',result->'rubric') feedback from assessments where student_id=${id} and submitted is not null),rated as (select *,((feedback->>'grammar')::numeric+(feedback->>'task')::numeric+(feedback->>'organisation')::numeric+(feedback->>'vocabulary')::numeric)/4 grade from samples)
+ select kind,count(grade) graded,round(avg(grade),1) rubric,round(avg(grade) filter(where submitted>now()-interval '7 days')-avg(grade) filter(where submitted between now()-interval '14 days' and now()-interval '7 days'),1) delta,round(100*(sum((result->>'correct')::int) filter(where submitted>now()-interval '7 days')::numeric/nullif(sum((result->>'total')::int) filter(where submitted>now()-interval '7 days'),0)-sum((result->>'correct')::int) filter(where submitted between now()-interval '14 days' and now()-interval '7 days')::numeric/nullif(sum((result->>'total')::int) filter(where submitted between now()-interval '14 days' and now()-interval '7 days'),0))) as trend,count(*) attempts,sum((result->>'correct')::int) points,sum((result->>'total')::int) total from rated group by kind`,
     ),
     db.execute(
       sql`select spec->>'id' ref, bool_or(case when (result->>'total')::int>0 then (result->>'total')::int=(result->>'correct')::int else least(coalesce((result->'review'->>'grammar')::int,0),coalesce((result->'review'->>'task')::int,0),coalesce((result->'review'->>'organisation')::int,0),coalesce((result->'review'->>'vocabulary')::int,0))>=2 end)::int passed from assessments where student_id=${id} and submitted is not null and spec ? 'id' group by spec->>'id'`,
@@ -98,14 +114,21 @@ export async function panel(id: number): Promise<Panel> {
   const metrics = stats.rows.map((r) => ({
     skill: String(r.kind),
     count: Number(r.attempts),
+    graded: Number(r.graded),
+    rubric: r.rubric == null ? null : Number(r.rubric),
+    change: r.delta == null ? null : Number(r.delta),
     points: Number(r.points),
     trend: r.trend == null ? null : Number(r.trend),
     total: Number(r.total),
   }));
   const weak =
     metrics
+      .filter((m) => m.rubric != null && m.rubric < 3 && skills.some((s) => s === m.skill))
+      .sort((a, b) => Number(a.rubric) - Number(b.rubric))[0]?.skill ||
+    metrics
       .filter((m) => m.total && m.points < m.total && skills.some((v) => v === m.skill))
-      .sort((a, b) => a.points / a.total - b.points / b.total)[0]?.skill || '';
+      .sort((a, b) => a.points / a.total - b.points / b.total)[0]?.skill ||
+    '';
   const errors = Number(s.errors),
     due = Number(s.due),
     completed = finished.rows.map((r) => String(r.ref));
@@ -121,6 +144,7 @@ export async function panel(id: number): Promise<Panel> {
     learned: Number(s.learned),
     studied: Number(s.studied),
     seconds: Number(s.seconds),
+    todaySeconds: Number(s.today_seconds),
     stats: metrics,
     plan: s.plan ? JSON.parse(String(s.plan)) : schedule(goal, weak, errors, due, completed),
     recent: results.rows.map((r) => ({

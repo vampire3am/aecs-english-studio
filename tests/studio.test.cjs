@@ -290,6 +290,11 @@ test('student progress and grading on a disposable database', { timeout: 75000 }
     return body;
   };
   assert.ok((await render('notebook')).includes('My teacher'));
+  assert.ok((await render('plan')).includes('Done'));
+  await api('journey', plan);
+  const insight = await api('journey', { action: 'insight' });
+  assert.ok(insight.item && insight.evidence);
+  assert.ok((await render('progress')).includes('AI text reviews'));
   assert.equal((await finish(await begin('unit0r'), 'My sister')).correct, 1);
   assert.ok((await render('notebook')).includes('Reviewed'));
   assert.ok((await render('rehearsal?key=' + series)).includes('Rehearsal complete'));
@@ -325,6 +330,8 @@ test('student progress and grading on a disposable database', { timeout: 75000 }
   );
   const listening = await begin('unit0l');
   assert.ok(listening.audio && !listening.script);
+  assert.match(listening.audio, /^\/listening\/[a-f0-9]+\.mp3$/);
+  assert.ok((await fetch(new URL(listening.audio, url))).ok);
   assert.equal((await finish(listening, 'Sunday')).correct, 1);
   for (const task of ['unit0w', 'unit0s', 'ielts3a', 'ielts4a', 'toefl2'])
     assert.equal((await finish(await begin(task), 'I walk every day.')).review.task, 4);

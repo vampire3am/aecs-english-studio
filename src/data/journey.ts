@@ -32,6 +32,9 @@ export type DayTask = {
 export type Summary = {
   skill: string;
   count: number;
+  rubric: number | null;
+  graded: number;
+  change: number | null;
   trend: number | null;
   points: number;
   total: number;
@@ -103,6 +106,7 @@ export type Panel = {
   due: number;
   learned: number;
   studied: number;
+  todaySeconds: number;
   seconds: number;
   stats: Summary[];
   recent: { title: string; day: string; score: string }[];

@@ -44,6 +44,14 @@ test('new catalogue keys, plan and student projections', () => {
     './extended': load('lib/extended', { '@/data/journey': journey }),
   });
   const { bank, listings } = catalog;
+  for (const q of bank.filter((t) => t.script)) {
+    const hash = require('node:crypto')
+      .createHash('sha256')
+      .update(q.script)
+      .digest('hex')
+      .slice(0, 16);
+    assert.ok(require('node:fs').statSync('public/listening/' + hash + '.mp3').size > 1000, q.id);
+  }
   assert.equal(new Set(bank.map((q) => q.id)).size, bank.length);
   for (const q of listings) assert.ok(!q.answer && !q.script && !q.prompt && !q.why);
   for (const q of bank)
@@ -63,6 +71,12 @@ test('new catalogue keys, plan and student projections', () => {
         0,
       );
       assert.ok(plan.length >= 5);
+      if (path === 'General English')
+        for (const skill of journey.skills)
+          assert.ok(
+            plan.some((t) => t.skill.endsWith(skill)),
+            skill,
+          );
       for (const t of plan)
         if (t.ref.startsWith('rehearsal:')) assert.equal(t.ref, 'rehearsal:' + path + ':' + level);
         else assert.equal(bank.find((q) => q.id === t.ref).path, path);
@@ -75,4 +89,17 @@ test('new catalogue keys, plan and student projections', () => {
       assert.ok(set.every((q) => q.path === path));
     }
   console.log('Catalogue size', bank.length);
+});
+
+test('constrain login destinations', () => {
+  const { returnPath } = load('lib/returnPath');
+  for (const bad of [
+    '//other.site',
+    'https://other.site',
+    '/learn/../admin',
+    '/accounting',
+    '/learn/practice/../../',
+  ])
+    assert.equal(returnPath(bad), '');
+  assert.equal(returnPath('/learn/practice?item=unit0r&other=1'), '/learn/practice?item=unit0r');
 });
