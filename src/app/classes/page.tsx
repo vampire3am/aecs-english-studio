@@ -96,7 +96,19 @@ async function Groups() {
                         <summary>
                           {String(t.kind)} · {String(t.instructions)} {String(t.full_name || '')}
                         </summary>
-                        <Link href={t.kind === 'Lesson' ? '/learn' : '/lab'}>Open practice</Link>
+                        <Link
+                          href={
+                            t.kind === 'Lesson'
+                              ? '/learn/course'
+                              : t.kind === 'Writing'
+                                ? '/learn/practice?skill=Writing'
+                                : t.kind === 'Speaking transcript'
+                                  ? '/learn/practice?skill=Speaking'
+                                  : '/learn/practice'
+                          }
+                        >
+                          Open practice
+                        </Link>
                         {t.work ? (
                           <>
                             <p>{String(t.submission)}</p>

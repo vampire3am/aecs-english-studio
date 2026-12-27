@@ -1,0 +1,498 @@
+'use client';
+import { Playback, Recorder } from './AudioPractice';
+import Image from 'next/image';
+import { useState, useEffect, useRef } from 'react';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { exams, type Listing, type Mark, type Question } from '@/data/journey';
+import { post } from './request';
+type Recognition = {
+  start(): void;
+  stop(): void;
+  onresult: (e: { results: { transcript: string }[][] }) => void;
+  onerror: () => void;
+  onend: () => void;
+  lang: string;
+};
+type Open = Question & { key: string; limit: number; order: boolean; end: number };
+type Step = { q: Open; text: string; result?: Mark };
+export function Feedback({ r }: { r: Mark }) {
+  return (
+    <section className="box">
+      <h2>
+        {r.total
+          ? r.correct === r.total
+            ? 'Correct'
+            : 'Review this answer'
+          : r.review
+            ? 'Language feedback'
+            : 'Response saved'}
+      </h2>
+      {r.total > 0 && (
+        <b>
+          {r.correct} / {r.total} practice points
+        </b>
+      )}
+      <p>Original · {r.response.replaceAll('|', ' → ')}</p>
+      {r.solution && (
+        <b>
+          {r.total ? 'Answer' : 'Revision'} · {r.solution.replaceAll('|', ' → ')}
+        </b>
+      )}
+      <p>{r.reason}</p>
+      {r.review && (
+        <>
+          <small>
+            AI estimate · 0–4 per criterion · Text only. No acoustic analysis or official score.
+          </small>
+          {Object.entries(r.review).map(([k, v]) => (
+            <p key={k}>
+              <b className="capitalize">{k}</b> · {v}
+            </p>
+          ))}
+        </>
+      )}
+    </section>
+  );
+}
+export default function Centre({
+  catalog,
+  initial,
+  skill = '',
+  path,
+  mic,
+  preset = false,
+}: {
+  catalog: Listing[];
+  initial?: string;
+  skill?: string;
+  path: string;
+  mic: boolean;
+  preset?: boolean;
+}) {
+  const chosen = catalog.find((q) => q.id === initial);
+  const [filters, change] = useState<Record<string, string>>({
+      path: chosen?.path || path,
+      skill: chosen?.skill || skill,
+    }),
+    [term, find] = useState(''),
+    [page, jump] = useState(0),
+    [timed, time] = useState(preset),
+    [count, size] = useState(preset ? 2 : 1),
+    [guided, guide] = useState(!preset);
+  const [queue, setQueue] = useState<Listing[]>([]),
+    [steps, save] = useState<Step[]>([]),
+    [index, move] = useState(0),
+    [busy, wait] = useState(false),
+    [error, warn] = useState(''),
+    [left, tick] = useState(0);
+  const router = useRouter();
+  const step = steps[index],
+    q = step?.q,
+    activeKey = q?.key;
+  const update = (s: Step) => save((old) => old.map((v, i) => (i === index ? s : v)));
+  const write = (v: string | ((v: string) => string)) =>
+    save((old) =>
+      old.map((s, i) =>
+        i === index && s.q.key === activeKey
+          ? { ...s, text: typeof v === 'string' ? v : v(s.text) }
+          : s,
+      ),
+    );
+  const recording = useRef<Recognition | null>(null),
+    [active, listening] = useState(false);
+  useEffect(() => {
+    if (!q || step.result) return;
+    const id = setInterval(() => tick(Math.max(0, Math.ceil((q.end - Date.now()) / 1000))), 250);
+    const leave = (e: BeforeUnloadEvent) => e.preventDefault();
+    const navigate = (event: MouseEvent) => {
+      const target = event.target;
+      if (
+        target instanceof Element &&
+        target.closest('a[href]') &&
+        !event.ctrlKey &&
+        !event.metaKey &&
+        !confirm('Leave this question and discard your unsaved response?')
+      ) {
+        event.preventDefault();
+        event.stopPropagation();
+      }
+    };
+    document.addEventListener('click', navigate, true);
+    window.addEventListener('beforeunload', leave);
+    return () => {
+      clearInterval(id);
+      window.removeEventListener('beforeunload', leave);
+      document.removeEventListener('click', navigate, true);
+      recording.current?.stop();
+    };
+  }, [q, step?.result]);
+  function speak() {
+    const w = window as Window & {
+      SpeechRecognition?: new () => Recognition;
+      webkitSpeechRecognition?: new () => Recognition;
+    };
+    const Engine = w.SpeechRecognition || w.webkitSpeechRecognition;
+    if (!Engine) {
+      warn('Speech recognition is unavailable. Type your transcript.');
+      return;
+    }
+    if (
+      !confirm(
+        'The browser may send your voice to its speech service. Only the transcript is submitted. Continue?',
+      )
+    )
+      return;
+    const r = new Engine();
+    recording.current = r;
+    r.lang = 'en-US';
+    r.onresult = (e) => write((v) => (v + ' ' + e.results[0][0].transcript).trim());
+    r.onerror = () => warn('No audio captured. Try typing instead.');
+    r.onend = () => listening(false);
+    r.start();
+    listening(true);
+  }
+
+  const list = catalog
+    .filter(
+      (v) =>
+        Object.entries(filters).every(([k, value]) => !value || v[k as keyof Listing] === value) &&
+        [v.name, v.skill, v.type, v.path, v.level]
+          .join(' ')
+          .toLowerCase()
+          .includes(term.trim().toLowerCase()),
+    )
+    .sort((a, b) => Number(b.id === initial) - Number(a.id === initial));
+  async function begin(items: Listing[], i = 0) {
+    wait(true);
+    warn('');
+    try {
+      const item = items[i],
+        opened = await post<Open>({ action: 'begin', id: item.id, timed }, 'session');
+      const s = { q: { ...item, ...opened, end: Date.now() + opened.limit * 1000 }, text: '' };
+      save(i ? [...steps, s] : [s]);
+      setQueue(items);
+      move(i);
+      tick(opened.limit);
+    } catch (e) {
+      warn((e as Error).message);
+    } finally {
+      wait(false);
+    }
+  }
+  async function finish() {
+    wait(true);
+    warn('');
+    try {
+      const result = await post<Mark>(
+        { action: 'finish', key: q.key, response: step.text },
+        'session',
+      );
+      update({ ...step, result });
+      router.refresh();
+    } catch (e) {
+      warn((e as Error).message);
+    } finally {
+      wait(false);
+    }
+  }
+  const message = <p role="status">{busy ? 'Working…' : error}</p>;
+  if (q) {
+    const parts = step.text ? step.text.split('|') : [];
+    return (
+      <>
+        <div className="bar">
+          <b>
+            Question {index + 1} of {queue.length} · {q.skill}
+          </b>
+          <button
+            className="quiet"
+            disabled={busy}
+            onClick={() => {
+              if (
+                steps.every((s) => s.result) ||
+                confirm('Leave practice? Unsubmitted answers will be lost.')
+              ) {
+                save([]);
+                warn('');
+              }
+            }}
+          >
+            Exit practice
+          </button>
+        </div>
+        <progress value={steps.filter((s) => s.result).length} max={queue.length} />
+        <section className="box">
+          <div className="bar">
+            <h2>{q.type}</h2>
+            {!!q.limit && !step.result && <b role="timer">{left}s remaining</b>}
+          </div>
+          {guided && <p>{q.tip}</p>}
+          <h3 className="whitespace-pre-line">{q.prompt}</h3>
+          {q.type === 'Picture description' && (
+            <Image
+              src="/range.svg"
+              alt="A sunset above layered mountain ranges"
+              width={760}
+              height={360}
+            />
+          )}
+          {q.audio && (
+            <Playback
+              key={q.key}
+              source={q.audio}
+              limit={
+                step.result
+                  ? 0
+                  : q.type === 'Listen and Type'
+                    ? 3
+                    : q.type === 'Write from Dictation' || q.type === 'Listen and Repeat'
+                      ? 1
+                      : 0
+              }
+            />
+          )}
+          {q.table && (
+            <table className="w-full text-left my-4">
+              <tbody>
+                {q.table.map((row, i) => (
+                  <tr key={i}>
+                    {row.map((v) => (i ? <td key={v}>{v}</td> : <th key={v}>{v}</th>))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+          {!step.result &&
+            (q.type === 'Multiple selection' ? (
+              <fieldset>
+                {q.options?.map((v) => (
+                  <label key={v}>
+                    <input
+                      type="checkbox"
+                      checked={parts.includes(v)}
+                      onChange={(e) =>
+                        write(
+                          (e.target.checked ? [...parts, v] : parts.filter((p) => p !== v)).join(
+                            '|',
+                          ),
+                        )
+                      }
+                    />{' '}
+                    {v}
+                  </label>
+                ))}
+              </fieldset>
+            ) : q.order ? (
+              <>
+                <p>Tap each part in order. Tap a selected part to remove it.</p>
+                <div className="en-row">
+                  {parts.map((v) => (
+                    <button
+                      key={v}
+                      className="btn"
+                      onClick={() => write(parts.filter((p) => p !== v).join('|'))}
+                    >
+                      {v}
+                    </button>
+                  ))}
+                </div>
+                <div className="line en-row mt-4">
+                  {q.options
+                    ?.filter((v) => !parts.includes(v))
+                    .map((v) => (
+                      <button
+                        key={v}
+                        className="quiet"
+                        onClick={() => write([...parts, v].join('|'))}
+                      >
+                        {v}
+                      </button>
+                    ))}
+                </div>
+              </>
+            ) : q.options ? (
+              <fieldset>
+                {q.options.map((v) => (
+                  <label className="line" key={v}>
+                    <input
+                      type="radio"
+                      name="response"
+                      checked={step.text === v}
+                      onChange={() => write(v)}
+                    />{' '}
+                    {v}
+                  </label>
+                ))}
+              </fieldset>
+            ) : (
+              <>
+                <label>
+                  {q.skill === 'Speaking' ? 'Speech transcript' : 'Your answer'}
+                  <textarea
+                    maxLength={8000}
+                    value={step.text}
+                    onChange={(e) => write(e.target.value)}
+                  />
+                </label>
+                <small>{step.text.trim().split(/\s+/).filter(Boolean).length} words</small>
+                {q.skill === 'Speaking' && mic && <Recorder key={q.key} />}
+                {q.skill === 'Speaking' && (
+                  <>
+                    <p>
+                      Feedback covers your transcript only. Pronunciation and vocal fluency are not
+                      measured.
+                    </p>
+                    {mic && (
+                      <button
+                        className="quiet"
+                        onClick={() => (active ? recording.current?.stop() : speak())}
+                      >
+                        {active ? 'Stop' : 'Dictate sentence'}
+                      </button>
+                    )}
+                  </>
+                )}
+              </>
+            ))}
+          {step.result && <Feedback r={step.result} />}
+          {message}
+          <div className="bar">
+            {index > 0 && (
+              <button className="quiet" disabled={busy || active} onClick={() => move(index - 1)}>
+                Previous
+              </button>
+            )}
+            {!step.result ? (
+              <button
+                className="btn"
+                disabled={busy || active || !step.text.trim() || (!!q.limit && !left)}
+                onClick={finish}
+              >
+                {q.limit && !left ? 'Time expired' : 'Submit answer'}
+              </button>
+            ) : index + 1 < queue.length ? (
+              <button
+                className="btn"
+                disabled={busy}
+                onClick={() => (steps[index + 1] ? move(index + 1) : begin(queue, index + 1))}
+              >
+                Next question
+              </button>
+            ) : (
+              <Link className="go" href="/learn/progress">
+                See progress
+              </Link>
+            )}
+          </div>
+        </section>
+      </>
+    );
+  }
+  return (
+    <>
+      <h1>Practice Centre</h1>
+      <p>Choose a pathway and build a practice set. Results are for learning only.</p>
+      <section className="box">
+        <label>
+          Search questions
+          <input
+            type="search"
+            value={term}
+            onChange={(e) => {
+              find(e.target.value);
+              jump(0);
+            }}
+          />
+        </label>
+        <div className="stats criteria">
+          {['path', 'skill', 'type', 'level'].map((k, i) => (
+            <label key={k}>
+              {['Pathway', 'Skill', 'Task type', 'Difficulty'][i]}
+              <select
+                value={filters[k] || ''}
+                onChange={(e) => {
+                  change(
+                    k === 'path' ? { path: e.target.value } : { ...filters, [k]: e.target.value },
+                  );
+                  jump(0);
+                }}
+              >
+                {i !== 0 && <option value="">All</option>}
+                {(i === 0
+                  ? exams
+                  : [
+                      ...new Set(
+                        catalog
+                          .filter((q) => q.path === filters.path)
+                          .map((q) => q[k as keyof Listing]),
+                      ),
+                    ]
+                ).map((v) => (
+                  <option key={v}>{v}</option>
+                ))}
+              </select>
+            </label>
+          ))}
+        </div>
+        <div className="en-row">
+          <label>
+            Questions
+            <select value={count} onChange={(e) => size(Number(e.target.value))}>
+              {[1, 2, 3, 4, 5, 10, 20].map((n) => (
+                <option key={n}>{n}</option>
+              ))}
+            </select>
+          </label>
+          <label>
+            <input type="checkbox" checked={guided} onChange={() => guide(!guided)} /> Guided tips
+          </label>
+          <label>
+            <input type="checkbox" checked={timed} onChange={() => time(!timed)} /> Timed
+          </label>
+        </div>
+        {message}
+        <div className="bar">
+          <b>{list.length} tasks</b>
+          <button
+            className="btn"
+            disabled={busy || !list.length}
+            onClick={() => begin(list.slice(0, count))}
+          >
+            Start set · {Math.min(count, list.length)}
+          </button>
+        </div>
+      </section>
+      <section className="box">
+        {!list.length && <p>No match. Clear your search or change the pathway.</p>}
+        {list.slice(page * 8, page * 8 + 8).map((v) => (
+          <div className="line bar" key={v.id}>
+            <div>
+              <h3>
+                {v.type} · {v.name}
+              </h3>
+              <small>
+                {v.level} · {v.skill} · {v.minutes} min
+              </small>
+            </div>
+            <button disabled={busy} className="quiet" onClick={() => begin([v])}>
+              Practise
+            </button>
+          </div>
+        ))}
+        <div className="bar">
+          {page > 0 && (
+            <button className="quiet" onClick={() => jump(page - 1)}>
+              Back
+            </button>
+          )}
+          {(page + 1) * 8 < list.length && (
+            <button className="quiet" onClick={() => jump(page + 1)}>
+              More tasks
+            </button>
+          )}
+        </div>
+      </section>
+    </>
+  );
+}

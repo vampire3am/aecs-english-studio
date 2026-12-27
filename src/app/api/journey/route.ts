@@ -1,0 +1,164 @@
+import { z } from 'zod';
+import { getStudentSession } from '@/lib/auth';
+import { sql, desc, eq } from 'drizzle-orm';
+import { getDb } from '@/db';
+import { dialogue, goals, dictionary } from '@/db/schema';
+import { guarded } from '@/lib/guard';
+import { fail } from '@/lib/practice';
+import { panel, schedule } from '@/lib/activity';
+import { structured, version, model } from '@/lib/provider';
+import { bands, skills, exams, today } from '@/data/journey';
+const date = z.iso.date(),
+  brief = z.string().trim().max(200),
+  item = z.number().int().positive();
+const input = z.discriminatedUnion('action', [
+  z.object({
+    action: z.literal('plan'),
+    path: z.enum(exams),
+    level: z.enum(bands),
+    target: brief,
+    date: z.union([date, z.literal('')]),
+    minutes: z.coerce.number().int().min(5).max(180),
+    days: z.coerce.number().int().min(1).max(7),
+    words: z.coerce.number().int().min(1).max(50),
+    strong: z.enum(skills),
+    weak: z.enum(skills),
+  }),
+  z.object({
+    action: z.literal('change'),
+    uid: z.string().uuid(),
+    state: z.enum(['Skipped', 'Planned']),
+    day: date,
+  }),
+  z.object({
+    action: z.literal('word'),
+    word: brief.min(1).max(70),
+    meaning: brief.min(1),
+    pos: brief,
+    level: z.enum(bands),
+    synonyms: brief,
+    opposites: brief,
+    phrase: brief,
+    example: brief,
+    notes: brief,
+    collection: brief,
+  }),
+  z.object({ action: z.literal('recall'), item, answer: brief.min(1) }),
+  z.object({ action: z.literal('archive'), item }),
+  z.object({
+    action: z.literal('ask'),
+    key: z.string().uuid(),
+    question: z.string().trim().min(2).max(1200),
+  }),
+]);
+export const POST = guarded('journey', async (req) => {
+  const u = await getStudentSession();
+  if (!u) return fail('Sign in again.', 401);
+  const inputData = input.safeParse(await req.json());
+  if (!inputData.success) return fail('Check the requested values.');
+  const d = inputData.data,
+    id = u.studentId,
+    db = getDb();
+  if (d.action === 'plan') {
+    if (d.date && d.date < today()) return fail('Choose a future exam date.');
+    const p = await panel(id),
+      plan = schedule(d, p.weak, p.errors, p.due, p.completed);
+    await db
+      .insert(goals)
+      .values({ studentId: id, preferences: d, plan })
+      .onConflictDoUpdate({
+        target: goals.studentId,
+        set: { preferences: d, plan, updated: new Date() },
+      });
+    return Response.json({ message: 'Weekly plan saved.' });
+  }
+  if (d.action === 'change') {
+    if (d.state === 'Planned' && d.day < today()) return fail('Choose today or a future day.');
+    const saved = await db.execute(
+      sql`update learning_goals set plan=(select jsonb_agg(case when t->>'uid'=${d.uid} then t||${JSON.stringify({ day: d.day, state: d.state })}::jsonb else t end) from jsonb_array_elements(plan)t),updated=now() where student_id=${id} and exists(select 1 from jsonb_array_elements(plan)t where t->>'uid'=${d.uid} and t->>'state'<>'Done') returning student_id`,
+    );
+    return saved.rows.length
+      ? Response.json({ message: 'Calendar updated.' })
+      : fail('Refresh the plan.', 409);
+  }
+  if (d.action === 'word') {
+    await db
+      .insert(dictionary)
+      .values({ studentId: id, word: d.word.toLowerCase(), card: d })
+      .onConflictDoUpdate({ target: [dictionary.studentId, dictionary.word], set: { card: d } });
+    return Response.json({ message: 'Word saved.' });
+  }
+  if (d.action === 'recall') {
+    const r =
+      await db.execute(sql`with checked as(update dictionary set run=case when word=lower(${d.answer}) then run+1 else 0 end,due=now()+case when word=lower(${d.answer}) then make_interval(days=>least(30,1<<least(run,5))) else interval '10 minutes' end where id=${d.item} and student_id=${id} and due<=now() returning id,word,run),
+log as(insert into recalls(card,correct) select id,run>0 from checked)
+select word,run from checked`);
+    if (!r.rows.length) return fail('This card is not due.', 409);
+    await complete(id, 'words');
+    return Response.json({
+      message: Number(r.rows[0].run)
+        ? 'Correct. Your review interval has increased.'
+        : 'Answer · ' + r.rows[0].word + '. Review in ten minutes.',
+    });
+  }
+  if (d.action === 'archive') {
+    const r = await db.execute(
+      sql`update notebook set resolved=true where id=${d.item} and student_id=${id} and entry ? 'review' returning id`,
+    );
+    if (!r.rows.length) return fail('Retry the original question to clear this note.', 409);
+    await complete(id, 'notebook');
+    return Response.json({ message: 'Feedback reviewed.' });
+  }
+  const key = id + '-' + d.key;
+  const old = await db.select().from(dialogue).where(eq(dialogue.key, key));
+  if (old.length)
+    return old[0].answer ? Response.json(old[0].answer) : fail('Still processing.', 409);
+  const [p, history, notes] = await Promise.all([
+    panel(id),
+    db
+      .select()
+      .from(dialogue)
+      .where(eq(dialogue.studentId, id))
+      .orderBy(desc(dialogue.id))
+      .limit(4),
+    db.execute(
+      sql`select entry->>'skill' skill,entry->>'name' topic,misses from notebook where student_id=${id} and not resolved order by misses desc limit 4`,
+    ),
+  ]);
+  const created = await db
+    .insert(dialogue)
+    .values({ studentId: id, key, question: d.question })
+    .onConflictDoNothing()
+    .returning();
+  if (!created.length) return fail('Already processing.', 409);
+  try {
+    const answer = await structured(
+      'tutor',
+      'Act as a supportive English teacher. Use the chosen level, latest question, previous turns, available tasks and mistakes. Give one worked example, explain a correction, propose targeted practice and ask one follow-up. For next activity explain the strongest evidence or say there is none. Return JSON with strings lesson, exercise, followUp. ' +
+        JSON.stringify({
+          goal: p.goal,
+          stats: p.stats,
+          plan: p.plan.slice(0, 4),
+          notes: notes.rows,
+          history: history.reverse(),
+          question: d.question,
+        }),
+      z.object({
+        lesson: z.string().min(1).max(4000),
+        exercise: z.string().min(1).max(1500),
+        followUp: z.string().min(1).max(800),
+      }),
+    );
+    const result = { ...answer, model, version };
+    await db.update(dialogue).set({ answer: result }).where(eq(dialogue.key, key));
+    return Response.json(result);
+  } catch {
+    await db.delete(dialogue).where(eq(dialogue.key, key));
+    return fail('Tutor unavailable. Your practice results are safe.', 503);
+  }
+});
+async function complete(id: number, ref: string) {
+  await getDb().execute(
+    sql`update learning_goals set plan=(select jsonb_agg(case when t->>'ref'=${ref} and t->>'state'='Planned' and t->>'day'=current_date::text then t||'{"state":"Done"}'::jsonb else t end) from jsonb_array_elements(plan)t) where student_id=${id}`,
+  );
+}

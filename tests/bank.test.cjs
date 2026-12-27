@@ -36,3 +36,29 @@ test('all track variants have sound answer keys and time limits', () => {
         }
       }
 });
+
+test('new catalogue keys, plan and student projections', () => {
+  const journey = load('data/journey');
+  const catalog = load('lib/catalog', {
+    '@/data/journey': journey,
+    './extended': load('lib/extended', { '@/data/journey': journey }),
+  });
+  const { bank, listings } = catalog;
+  assert.equal(new Set(bank.map((q) => q.id)).size, bank.length);
+  for (const q of listings) assert.ok(!q.answer && !q.script && !q.prompt && !q.why);
+  for (const q of bank)
+    if (q.options) for (const v of q.answer.split('|')) assert.ok(q.options.includes(v));
+  const { schedule } = load('lib/activity', { '@/data/journey': journey, './catalog': catalog });
+  for (const path of journey.exams)
+    for (const level of journey.bands) {
+      const plan = schedule(
+        { path, level, minutes: 45, days: 5, weak: 'Listening', strong: 'Reading' },
+        '',
+        0,
+        0,
+      );
+      assert.ok(plan.length >= 5);
+      for (const t of plan) assert.equal(bank.find((q) => q.id === t.ref).path, path);
+    }
+  console.log('Catalogue size', bank.length);
+});

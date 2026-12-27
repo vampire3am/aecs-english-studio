@@ -1,3 +1,6 @@
+import Workspace from '@/components/Workspace';
+import Overview from '@/components/Overview';
+import { panel } from '@/lib/activity';
 import { Suspense } from 'react';
 import { redirect } from 'next/navigation';
 import { eq, sql } from 'drizzle-orm';
@@ -11,6 +14,12 @@ async function Studio({ searchParams }: Props) {
   const { tab } = await searchParams;
   const s = await getStudentSession();
   if (!s) redirect('/login' + (tab ? '?tab=' + encodeURIComponent(tab) : ''));
+  if (!tab)
+    return (
+      <Workspace>
+        <Overview data={await panel(s.studentId)} />
+      </Workspace>
+    );
   const db = getDb();
   const [row] = await db
     .select({

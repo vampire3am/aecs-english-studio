@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { Space_Grotesk, Plus_Jakarta_Sans, JetBrains_Mono } from 'next/font/google';
 import './globals.css';
 import './studio.css';
+import './english.css';
 
 const spaceGrotesk = Space_Grotesk({
   variable: '--font-display',
@@ -21,7 +22,7 @@ const jetbrainsMono = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  title: 'AECS English Studio | Abroad Education Consultancy Services',
+  title: 'AECS English | Abroad Education Consultancy Services',
   description:
     'Guiding Your Career — Global English practice and assessment platform by AECS (Abroad Education Consultancy Services). Train across Reading, Writing, Speaking, Listening, and Grammar for IELTS, PTE, Duolingo, and Master’s admissions.',
 };

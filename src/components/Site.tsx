@@ -5,17 +5,16 @@ import { Suspense } from 'react';
 import { getStudentSession } from '@/lib/auth';
 const links = (
   <>
-    <Link href="/courses">Explore skills</Link>
-    <Link href="/grammar">Grammar</Link>
-    <Link href="/library">Library</Link>
-    <Link href="/practice">Practice test</Link>
+    <Link href="/#paths">Learn English</Link>
+    <Link href="/#exams">Exam preparation</Link>
+    <Link href="/#tutor">AI tutor</Link>
   </>
 );
 async function Actions() {
   const session = await getStudentSession();
   return session ? (
     <Link className="primary" href="/learn">
-      My studio <ArrowRight />
+      Dashboard <ArrowRight />
     </Link>
   ) : (
     <Guest />

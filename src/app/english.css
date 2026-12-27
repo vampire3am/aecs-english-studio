@@ -1,0 +1,359 @@
+.welcome,
+.desk {
+  --accent: #244fd2;
+  --soft: #eef2fe;
+  --edge: #dce3ed;
+  --grey: #536681;
+  color: #11233e;
+  line-height: 1.62;
+}
+.welcome h1,
+.welcome h2,
+.welcome h3,
+.work h1,
+.work h2,
+.work h3,
+.work strong {
+  font-family: var(--font-display);
+  font-weight: 600;
+  letter-spacing: -0.035em;
+  line-height: 1.14;
+}
+.welcome section {
+  padding-block: clamp(36px, 6vw, 94px);
+  scroll-margin: 72px;
+}
+.intro,
+.duo,
+.en-split,
+.stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 22px;
+}
+.intro {
+  align-items: center;
+  gap: 6%;
+}
+.intro h1 {
+  font-size: clamp(48px, 6.25vw, 100px);
+  margin: 24px 0;
+  letter-spacing: -0.06em;
+}
+.eyeline,
+.intro h1 span,
+.welcome a:not(.go),
+.work a:not(.go) {
+  color: var(--accent);
+  font-weight: 700;
+}
+.eyeline {
+  font-size: 13px;
+  letter-spacing: 0.045em;
+}
+.welcome p {
+  font-size: 18px;
+  color: var(--grey);
+  max-width: 58ch;
+  margin: 18px 0 26px;
+}
+.en-row,
+.work .bar,
+.desk nav a,
+.work .btn,
+.go {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.go,
+.work .btn {
+  display: inline-flex;
+  background: var(--accent);
+  color: white;
+  padding: 12px 19px;
+  border-radius: 10px;
+  font-weight: 700;
+  font-size: 15px;
+  justify-content: center;
+}
+.demo {
+  background: #173991;
+  color: white;
+  border-radius: 26px;
+  padding: clamp(26px, 4vw, 64px);
+  box-shadow: 0 12px 0 #d5e9ff;
+  transform: rotate(-2deg);
+}
+.demo blockquote {
+  font: 500 clamp(29px, 3vw, 52px)/1.28 var(--font-display);
+  margin: 36px 0;
+}
+.demo del {
+  color: #ffd492;
+}
+.demo p {
+  color: white;
+}
+.demo summary {
+  border-top: 1px solid #ffffff60;
+  padding-top: 22px;
+}
+.welcome h2 {
+  font-size: clamp(32px, 4vw, 58px);
+  margin: 14px 0 30px;
+}
+.welcome article {
+  padding: 36px;
+  background: #eff5fc;
+  border-radius: 22px;
+}
+.welcome article + article {
+  background: #e6f6ef;
+}
+.welcome h3 {
+  font-size: 30px;
+  margin: 24px 0;
+}
+.desk {
+  display: grid;
+  grid-template-columns: 248px minmax(0, 1fr);
+  min-height: 100dvh;
+  background: #f5f7fb;
+}
+.desk aside {
+  position: sticky;
+  top: 0;
+  align-self: start;
+  background: white;
+  height: 100dvh;
+  overflow: auto;
+  border-right: 1px solid var(--edge);
+  padding: 30px 16px;
+  z-index: 20;
+}
+.desk .brand {
+  margin: 0 10px 34px;
+}
+.desk nav a {
+  padding: 12px 14px;
+  border-radius: 10px;
+  font-size: 15px;
+  font-weight: 600;
+  color: #40516a;
+  margin-bottom: 4px;
+}
+.desk nav a:last-child {
+  border-top: 1px solid var(--edge);
+  margin-top: 24px;
+}
+.desk nav a:hover,
+.desk nav a[aria-current] {
+  background: var(--soft);
+  color: var(--accent);
+}
+.desk nav svg,
+.work svg {
+  width: 20px;
+  height: 20px;
+  flex: none;
+}
+.toggle {
+  display: none;
+}
+.work {
+  width: min(100%, 1250px);
+  margin-inline: auto;
+  padding: clamp(18px, 3.5vw, 60px);
+  overflow-wrap: anywhere;
+}
+.work h1 {
+  font-size: clamp(30px, 3vw, 46px);
+}
+.work h2 {
+  font-size: 24px;
+  margin-bottom: 12px;
+}
+.work h3 {
+  font-size: 19px;
+  margin: 8px 0;
+}
+.work p,
+.work small {
+  color: var(--grey);
+}
+.work small {
+  font-size: 14px;
+}
+.work p {
+  margin: 8px 0 16px;
+}
+.work .bar {
+  justify-content: space-between;
+}
+.work .box,
+.work .spot {
+  padding: clamp(16px, 2vw, 28px);
+  background: white;
+  border: 1px solid var(--edge);
+  border-radius: 18px;
+  margin-block: 18px;
+  min-width: 0;
+}
+.work .spot {
+  background: #112f72;
+  color: white;
+}
+.spot p,
+.spot small {
+  color: #dae7ff;
+}
+.work .spot .go {
+  background: #d5f9db;
+  color: #133a32;
+}
+.stats {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+.work :is(.stats, .en-split) > .box {
+  margin: 0;
+}
+.work strong {
+  display: block;
+  font-size: 26px;
+  margin: 10px 0;
+}
+.work .line {
+  padding: 16px 0;
+  border-top: 1px solid var(--edge);
+}
+.work :is(input:not([type='radio'], [type='checkbox']), select, textarea) {
+  background: white;
+  border: 1px solid #b7c5d8;
+  padding: 11px;
+  border-radius: 9px;
+  width: 100%;
+  min-width: 0;
+  font-size: 16px;
+  color: #142944;
+}
+.work label {
+  display: block;
+  font-weight: 600;
+  margin: 9px 0;
+}
+.work textarea {
+  min-height: 144px;
+}
+.work :is(.quiet, summary) {
+  font-weight: 650;
+  color: var(--accent);
+  padding: 9px 0;
+}
+.work .quiet {
+  border: 1px solid #c1cee5;
+  padding: 9px 13px;
+  border-radius: 10px;
+  background: white;
+}
+.work progress {
+  width: 100%;
+  accent-color: var(--accent);
+}
+.work button:hover,
+.go:hover {
+  filter: brightness(0.93);
+}
+@media (max-width: 1060px) {
+  .stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 900px) {
+  .desk {
+    display: block;
+  }
+  .desk aside {
+    height: auto;
+    max-height: 95dvh;
+    padding: 15px 22px;
+    border-bottom: 1px solid var(--edge);
+  }
+  .desk .brand {
+    margin: 0;
+  }
+  .toggle {
+    display: block;
+    float: right;
+    padding: 5px;
+  }
+  .desk nav {
+    display: none;
+  }
+  .desk nav.expanded {
+    display: block;
+    margin-top: 18px;
+  }
+}
+@media (max-width: 720px) {
+  .intro,
+  .duo,
+  .en-split {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+  .demo {
+    transform: none;
+    margin-top: 16px;
+  }
+  .work .stats > .box {
+    padding: 13px;
+  }
+  .work .bar {
+    gap: 10px;
+  }
+  .work strong {
+    font-size: 22px;
+  }
+  .work audio {
+    width: 100%;
+  }
+}
+
+@media (max-width: 900px) {
+  .desk aside {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+  }
+  .desk aside nav {
+    flex-basis: 100%;
+  }
+}
+@media (max-width: 540px) {
+  .work .criteria {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+  .work .criteria label {
+    margin-block: 4px;
+  }
+  .work .spot .go {
+    font-size: 14px;
+    padding: 11px;
+  }
+}
+.work .spot.bar > div {
+  flex: 1 1 360px;
+}
+.work .spot .go:last-child {
+  background: none;
+  color: white;
+  text-decoration: underline;
+}
+.work h1 {
+  margin-top: 8px;
+}

@@ -281,7 +281,8 @@ export function LearnDashboard({
             <h1>{navItems.find((t) => t.id === activeTab)?.label}</h1>
           </section>
           <nav className="flex flex-wrap gap-4 text-sm font-bold text-blue-800">
-            <Link href="/study">Study plan &amp; tutor</Link>
+            <Link href="/learn">Dashboard</Link>
+            <Link href="/learn/plan">Study plan</Link>
             <Link href="/classes">Classes</Link>
             <Link href="/lab">Skills assessment</Link>
             <Link href="/history">Review work</Link>

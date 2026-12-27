@@ -29,6 +29,7 @@ async function Reports() {
     sql`select feature,model,state,count(*) calls,sum(tokens) tokens,sum(cost) cost from ai_usage where created_at>now()-interval '7 days' group by feature,model,state`,
   );
   const { rows } = await db.execute(sql`select s.id,s.full_name,s.level,s.xp,s.last_active_date,
+ (select count(*) from assessments a where a.student_id=s.id and submitted is not null) as sessions,
  (select count(*) from question_history q where q.student_id=s.id) as attempts,
  (select round(avg(total_score),1) from exam_results e where e.student_id=s.id) as average,
  (select count(*) from events a where a.student_id=s.id and kind='request' and created_at>now()-interval '24 hours') as requests
@@ -68,6 +69,7 @@ async function Reports() {
                 'XP',
                 'Last active',
                 'Questions',
+                'Skill activities',
                 'Tests',
                 'Requests · 24h',
               ].map((t) => (
@@ -86,6 +88,7 @@ async function Reports() {
                   'xp',
                   'last_active_date',
                   'attempts',
+                  'sessions',
                   'average',
                   'requests',
                 ].map((k) => (

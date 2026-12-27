@@ -1,4 +1,27 @@
-# Release gates
+# Product transformation
+1. Marketing, visual system and student navigation
+2. Preferences, dashboard and evidence
+3. Versioned searchable practice catalogue
+4. Session interactions and durable assessment
+5. Contextual Gemini coaching
+6. Calendar, mistakes and vocabulary recall
+7. Level sequence and isolated exam paths
+8. Progress and school tools
+9. Production build, server and browser checks
+
+## Product verification
+
+| Phase | Result |
+|---|---|
+| 1 | Marketing and shell compiled. TypeScript, lint, unit tests and build passed. |
+| 2 | Dashboard component and migration passed static checks. Authentication wiring verified in the integrated build. |
+| 3 | Task definitions checked. Final unit coverage verifies unique IDs, public projections and schedule isolation. |
+| 4 | Session handling compiled. Objective replay, multiple selection, transcription, typed answers and partial scoring paths covered in integrated checks. |
+| 5–6 | Shared journey API and controls checked together. Tutor, calendar, notes, review scheduling and cross-student protection exercised. |
+| 7–8 | Courses, exam paths and classroom links checked together. Fixed Suspense and reserved SQL alias regressions before integrated acceptance. |
+| 9 | Four viewport runs, browser workflows, no-emit TypeScript, lint and final build passed. See PRODUCT_TRANSFORMATION_REPORT.md for unverified requirements. |
+
+# Earlier release gates
 1. Security and data integrity · AE-01–07, 25, 29–30. Deny unapproved accounts, bound requests and prove revocation.
 2. Backend and database · AE-08–11, 17, 23–24, 26–27. Apply forward-only migrations to isolated data, check duplicates, retention and UTC.
 3. AI architecture · AE-10, 12–15. Validate model responses, quotas and failure behaviour with a fake provider.

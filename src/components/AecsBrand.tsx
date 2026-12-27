@@ -8,7 +8,7 @@ export function AecsBrand({ href = '/' }: { href?: string; size?: 'sm' | 'md' | 
         <path fill="#538cff" d="M34 0L13 19 26 26Z" />
       </svg>
       <span>
-        AECS <b>English Studio</b>
+        AECS <b>English</b>
       </span>
     </Link>
   );

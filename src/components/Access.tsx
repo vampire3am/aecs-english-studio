@@ -52,7 +52,12 @@ export default function Access({
       }
       if (action === 'register' || action === 'login') {
         const target = new URLSearchParams(location.search).get('tab');
-        router.replace('/learn' + (target ? '?tab=' + encodeURIComponent(target) : ''));
+        const next = new URLSearchParams(location.search).get('next');
+        router.replace(
+          next && /^\/learn\/[a-z]+$/.test(next)
+            ? next
+            : '/learn' + (target ? '?tab=' + encodeURIComponent(target) : ''),
+        );
         router.refresh();
         return;
       }

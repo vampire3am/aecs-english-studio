@@ -39,7 +39,10 @@ async function main() {
       } catch {}
       await pause(300);
     }
-    browser = await chromium.launch({ channel: process.env.BROWSER_CHANNEL || 'msedge' });
+    browser = await chromium.launch({
+      args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'],
+      channel: process.env.BROWSER_CHANNEL || 'msedge',
+    });
     const p = await browser.newPage();
     p.setDefaultTimeout(9000);
     const errors = [];
@@ -61,11 +64,62 @@ async function main() {
           .waitFor();
       else await p.waitForURL('**/learn');
     }
-    for (const width of [360, 1280]) {
+    for (const width of [360, 768, 1024, 1440]) {
       await p.setViewportSize({ width, height: 850 });
-      for (const path of ['/learn', '/study', '/classes', '/history', '/lab']) {
-        await p.goto(url + path, { waitUntil: 'networkidle' });
+      for (const path of [
+        '/',
+        '/learn',
+        '/learn/plan',
+        '/learn/practice',
+        '/learn/course',
+        '/learn/exams',
+        '/learn/tutor',
+        '/learn/progress',
+        '/learn/notebook',
+        '/learn/words',
+        '/learn/resources',
+        '/study',
+        '/classes',
+        '/history',
+        '/lab',
+      ]) {
+        await p.goto(url + path, { waitUntil: 'load' });
         assert.equal(new URL(p.url()).pathname, path);
+        if (path.startsWith('/learn')) await p.locator('main h1').first().waitFor();
+        if (
+          process.env.AECS_SHOTS &&
+          ['/', '/learn', '/learn/practice'].includes(path) &&
+          [360, 1440].includes(width)
+        ) {
+          await p.evaluate(() => document.fonts.ready);
+          await p.screenshot({
+            path:
+              process.env.AECS_SHOTS +
+              '/' +
+              (path.slice(1).replace('/', '-') || 'home') +
+              '-' +
+              width +
+              '.png',
+          });
+        }
+        if (path === '/learn/plan' && width === 360) {
+          await p.getByText('Continue →').click();
+          await p.getByText('Generate week').click();
+          await p.getByText('Weekly plan saved.').waitFor();
+          await p.getByText('Skip', { exact: true }).first().click();
+          await p.getByText('Calendar updated.').waitFor();
+        }
+        if (path === '/learn' && width < 900) {
+          await p.getByRole('button', { name: 'Navigation' }).click();
+          await p.getByRole('link', { name: 'Practice Centre' }).waitFor();
+        }
+        if (path === '/learn/practice') {
+          await p.locator('select').nth(1).selectOption('Reading');
+          await p.getByText('Start set', { exact: false }).click();
+          await p.locator('input[type=radio]').first().check();
+          await p.getByText('Submit answer').click();
+          await p.getByText('See progress').waitFor();
+        }
         assert.ok(
           await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1),
           path + ' overflow ' + width,
@@ -78,6 +132,45 @@ async function main() {
       await p.getByText('Another task').waitFor();
       console.log('Browser passed', width);
     }
+    const openTask = async (item) => {
+      await p.goto(url + '/learn/practice?item=' + item);
+      await p.getByText('Start set', { exact: false }).click();
+      await p.getByText('Submit answer').waitFor();
+    };
+    await openTask('unit0s');
+    await p.getByText('Record for myself').click();
+    await p.getByText('Stop recording').waitFor();
+    await pause(500);
+    await p.getByText('Stop recording').click();
+    await p.getByLabel('Your recording').waitFor();
+    await p.locator('textarea').fill('I walk every day.');
+    await p.getByText('Submit answer').click();
+    await p.getByText('Language feedback').waitFor();
+    await openTask('toefl1');
+    for (const part of ['Could', 'you tell me', 'when', 'the museum', 'opens'])
+      await p.getByRole('button', { name: part, exact: true }).click();
+    await p.getByText('Submit answer').click();
+    await p.getByRole('heading', { name: 'Correct', exact: true }).waitFor();
+    await p.goto(url + '/learn/tutor');
+    await p.getByLabel('Ask your tutor').fill('Explain my previous mistakes.');
+    await p.getByText('Send question').click();
+    await p.getByText('Choose the subject').waitFor();
+    await p.goto(url + '/learn/words');
+    await p.fill('[name=word]', 'ferry');
+    await p.fill('[name=meaning]', 'A boat carrying passengers');
+    await p.getByText('Save word', { exact: true }).click();
+    await p.getByLabel('Recall the word').fill('ferry');
+    await p.getByRole('button', { name: 'Check', exact: true }).click();
+    await p.getByText(/Correct. Your review interval/).waitFor();
+    await p.goto(url + '/learn/exams');
+    await p
+      .getByText(/Timed writing pair/)
+      .first()
+      .click();
+    await p.getByText('Start set', { exact: false }).click();
+    await p.getByText(/Question 1 of 2/).waitFor();
+    await p.getByRole('timer').waitFor();
+    console.log('Mock microphone, ordering, tutor, word recall and timed writing passed');
     assert.deepEqual(errors, []);
   } finally {
     await browser?.close();

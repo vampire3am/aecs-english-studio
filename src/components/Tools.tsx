@@ -1,0 +1,430 @@
+'use client';
+import { useRouter } from 'next/navigation';
+import Link from 'next/link';
+import { useState, useRef } from 'react';
+import { bands, exams, skills, today, type Mark, type Panel, type Word } from '@/data/journey';
+import { post } from './request';
+import { Tasks, destination } from './Overview';
+import { Feedback } from './Centre';
+function useSave() {
+  const router = useRouter(),
+    [busy, wait] = useState(false),
+    [message, set] = useState('');
+  async function run(data: object, callback?: () => void) {
+    wait(true);
+    set('');
+    try {
+      const result = await post<{ message?: string }>(data);
+      set(result.message || '');
+      callback?.();
+      router.refresh();
+    } catch (e) {
+      set((e as Error).message);
+    } finally {
+      wait(false);
+    }
+  }
+  return { busy, run, status: <p role="status">{busy ? 'Saving…' : message}</p> };
+}
+export function Tutor({
+  turns,
+  prompt,
+}: {
+  turns: { question: string; answer: { lesson: string; exercise: string; followUp: string } }[];
+  prompt: string;
+}) {
+  const { run, status, busy } = useSave(),
+    key = useRef('');
+  return (
+    <>
+      <h1>AI English Tutor</h1>
+      <p>
+        Ask for a correction or practise a weak skill. Your last four exchanges give the tutor
+        context. Avoid personal details.
+      </p>
+      {turns.map((t, i) => (
+        <section key={i} className="box">
+          <small>You</small>
+          <h3>{t.question}</h3>
+          <p className="whitespace-pre-line">{t.answer.lesson}</p>
+          <b>Try this</b>
+          <p>{t.answer.exercise}</p>
+          <h3>{t.answer.followUp}</h3>
+        </section>
+      ))}
+      <form
+        className="box"
+        onSubmit={(e) => {
+          e.preventDefault();
+          const form = e.currentTarget;
+          key.current ||= crypto.randomUUID();
+          run(
+            { question: new FormData(form).get('question'), action: 'ask', key: key.current },
+            () => {
+              key.current = '';
+              form.reset();
+              const field = form.querySelector('textarea');
+              if (field) field.value = '';
+            },
+          );
+        }}
+      >
+        <label>
+          Ask your tutor
+          <textarea
+            name="question"
+            required
+            minLength={2}
+            maxLength={1200}
+            defaultValue={prompt}
+            onChange={() => (key.current = '')}
+            placeholder="How do I know when to use the present perfect?"
+          />
+        </label>
+        <button className="btn" disabled={busy}>
+          Send question
+        </button>
+        {status}
+      </form>
+    </>
+  );
+}
+export function Plan({ data: d }: { data: Panel }) {
+  const { goal: g } = d,
+    { run, status, busy } = useSave(),
+    [stage, set] = useState(0);
+  const select = (name: keyof typeof g, label: string, options: readonly string[]) => (
+    <label>
+      {label}
+      <select name={name} defaultValue={g[name]}>
+        {options.map((v) => (
+          <option key={v}>{v}</option>
+        ))}
+      </select>
+    </label>
+  );
+  return (
+    <>
+      <h1>My Study Plan</h1>
+      <p>
+        Set a weekly rhythm. Completing an activity saves your progress automatically. Calendar days
+        use UTC.
+      </p>
+      <details className="box" open={!d.configured}>
+        <summary>{d.configured ? 'Change goals or regenerate' : 'Build your first week'}</summary>
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (!stage) {
+              set(1);
+              return;
+            }
+            run({ action: 'plan', ...Object.fromEntries(new FormData(e.currentTarget)) });
+          }}
+        >
+          <div hidden={!!stage}>
+            {select('path', 'Learning pathway', exams)}
+            {select('level', 'Current estimated level', bands)}
+            <label>
+              Target level or exam score
+              <input name="target" maxLength={80} defaultValue={g.target} />
+            </label>
+            <label>
+              Exam date, if known
+              <input type="date" name="date" defaultValue={g.date} />
+            </label>
+            <button type="button" className="btn" onClick={() => set(1)}>
+              Continue →
+            </button>
+          </div>
+          <div hidden={!stage}>
+            <div className="en-split">
+              {select('strong', 'Strongest skill', skills)}
+              {select('weak', 'Focus skill', skills)}
+            </div>
+            {(
+              [
+                ['minutes', 'Minutes per day', 180],
+                ['days', 'Days per week', 7],
+                ['words', 'Daily word goal', 50],
+              ] as const
+            ).map(([name, label, max]) => (
+              <label key={name}>
+                {label}
+                <input
+                  required
+                  name={name}
+                  type="number"
+                  min={name === 'minutes' ? 5 : 1}
+                  max={max}
+                  defaultValue={g[name]}
+                />
+              </label>
+            ))}
+            <p>Generating replaces the calendar from today. Attempt history is preserved.</p>
+            <div className="en-row">
+              <button type="button" className="quiet" onClick={() => set(0)}>
+                Back
+              </button>
+              <button disabled={busy} className="btn">
+                Generate week
+              </button>
+            </div>
+          </div>
+        </form>
+      </details>
+      {status}
+      {d.configured && (
+        <>
+          <h2>
+            {d.plan.filter((t) => t.state === 'Done').length} of {d.plan.length} activities
+            completed
+          </h2>
+          {[...new Set(d.plan.map((t) => t.day))].sort().map((day) => (
+            <section className="box" key={day}>
+              <h2>
+                {day === today() ? 'Today · ' : ''}
+                {day}
+              </h2>
+              {d.plan
+                .filter((t) => t.day === day)
+                .map((t) => (
+                  <div key={t.uid}>
+                    <Tasks tasks={[t]} />
+                    {t.state !== 'Done' && (
+                      <form
+                        className="en-row"
+                        onSubmit={(e) => {
+                          e.preventDefault();
+                          run({
+                            action: 'change',
+                            uid: t.uid,
+                            state: 'Planned',
+                            day: new FormData(e.currentTarget).get('day'),
+                          });
+                        }}
+                      >
+                        <label>
+                          Move to
+                          <input
+                            name="day"
+                            type="date"
+                            min={today()}
+                            defaultValue={day < today() ? today() : day}
+                            required
+                          />
+                        </label>
+                        <button disabled={busy} className="quiet">
+                          Reschedule
+                        </button>
+                        {t.state === 'Planned' && (
+                          <button
+                            disabled={busy}
+                            type="button"
+                            className="quiet"
+                            onClick={() =>
+                              run({ action: 'change', uid: t.uid, day, state: 'Skipped' })
+                            }
+                          >
+                            Skip
+                          </button>
+                        )}
+                      </form>
+                    )}
+                  </div>
+                ))}
+            </section>
+          ))}
+        </>
+      )}
+    </>
+  );
+}
+export function Notebook({
+  notes,
+}: {
+  notes: { id: number; entry: Mark; misses: number; day: string; resolved: boolean }[];
+}) {
+  const { run, busy, status } = useSave();
+  return (
+    <>
+      <h1>Mistake Notebook</h1>
+      <p>
+        Retry missed questions to clear them. Review language feedback after submitting a draft.
+        Your most repeated open items come first.
+      </p>
+      {status}
+      {!notes.length && <Link href="/learn/practice">Start a practice set →</Link>}
+      {notes.map(({ id, entry: r, misses, day, resolved }) => (
+        <details className="box" key={id}>
+          <summary>
+            {r.skill} · {r.name} · {misses} entries · {day} · {resolved ? 'Reviewed' : 'Due'}
+          </summary>
+          <p>{r.prompt}</p>
+          <Feedback r={r} />
+          <div className="en-row">
+            <Link className="go" href={destination(r.id)}>
+              Retry
+            </Link>
+            {!resolved && r.review && (
+              <button
+                className="quiet"
+                disabled={busy}
+                onClick={() => run({ action: 'archive', item: id })}
+              >
+                Mark feedback reviewed
+              </button>
+            )}
+          </div>
+        </details>
+      ))}
+    </>
+  );
+}
+export function Words({
+  cards,
+  target,
+  seen,
+}: {
+  cards: { id: number; card: Word; due: boolean; run: number; next: string }[];
+  target: number;
+  seen: number;
+}) {
+  const { run, busy, status } = useSave(),
+    [filter, set] = useState(''),
+    [edit, choose] = useState<Word>();
+  return (
+    <>
+      <h1>Vocabulary</h1>
+      <p>
+        {seen} of {target} words practised today · {cards.filter((t) => t.due).length} due on this
+        page
+      </p>
+      <details className="box" open={!!edit || !cards.length}>
+        <summary>Save a word or edit notes</summary>
+        <form
+          key={edit?.word}
+          onSubmit={(e) => {
+            e.preventDefault();
+            const form = e.currentTarget;
+            run({ action: 'word', ...Object.fromEntries(new FormData(form)) }, () => {
+              form.reset();
+              choose(undefined);
+            });
+          }}
+        >
+          <div className="en-split">
+            {(
+              [
+                ['word', 'Word'],
+                ['meaning', 'Definition'],
+                ['pos', 'Part of speech'],
+                ['synonyms', 'Synonyms'],
+                ['opposites', 'Antonyms'],
+                ['phrase', 'Collocation'],
+                ['example', 'Example in context'],
+                ['collection', 'Collection'],
+                ['notes', 'My notes'],
+              ] as const
+            ).map(([name, label]) => (
+              <label key={name}>
+                {label}
+                <input
+                  name={name}
+                  required={name === 'word' || name === 'meaning'}
+                  maxLength={name === 'word' ? 70 : 200}
+                  defaultValue={edit?.[name]}
+                />
+              </label>
+            ))}
+            <label>
+              Level
+              <select name="level" defaultValue={edit?.level}>
+                {bands.map((v) => (
+                  <option key={v}>{v}</option>
+                ))}
+              </select>
+            </label>
+          </div>
+          <button disabled={busy} className="btn">
+            Save word
+          </button>
+        </form>
+      </details>
+      <label>
+        Filter by word or collection
+        <input type="search" value={filter} onChange={(e) => set(e.target.value)} />
+      </label>
+      {status}
+      {cards
+        .filter((t) =>
+          (t.card.word + ' ' + t.card.collection).toLowerCase().includes(filter.toLowerCase()),
+        )
+        .map(({ card: c, id, due, run: series, next }) => (
+          <section key={id} className="box">
+            <small>
+              {c.level} · {c.collection} · {series} consecutive recalls ·{' '}
+              {due ? 'Due now' : 'Next ' + next}
+            </small>
+            <h2>{c.meaning}</h2>
+            {due && (
+              <form
+                className="en-row"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  run({
+                    action: 'recall',
+                    item: id,
+                    answer: new FormData(e.currentTarget).get('answer'),
+                  });
+                }}
+              >
+                <label>
+                  Recall the word
+                  <input required name="answer" autoComplete="off" />
+                </label>
+                <button disabled={busy} className="btn">
+                  Check
+                </button>
+              </form>
+            )}
+            <details>
+              <summary>Flip card</summary>
+              <h3>
+                {c.word} · {c.pos}
+              </h3>
+              <p>{c.example}</p>
+              <p>{[c.phrase, c.synonyms, c.opposites, c.notes].filter(Boolean).join(' · ')}</p>
+              <div className="en-row">
+                <button
+                  className="quiet"
+                  onClick={() => {
+                    choose(c);
+                    window.scrollTo(0, 0);
+                  }}
+                >
+                  Edit
+                </button>
+                {
+                  <button
+                    className="quiet"
+                    onClick={() => {
+                      if (!('speechSynthesis' in window)) {
+                        alert('Speech playback unavailable.');
+                        return;
+                      }
+                      const u = new SpeechSynthesisUtterance(c.word);
+                      u.lang = 'en-US';
+                      speechSynthesis.speak(u);
+                    }}
+                  >
+                    Listen
+                  </button>
+                }
+              </div>
+            </details>
+          </section>
+        ))}
+    </>
+  );
+}

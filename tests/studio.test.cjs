@@ -249,6 +249,90 @@ test('student progress and grading on a disposable database', { timeout: 75000 }
   await api('classes', { action: 'class', org: 1, name: 'First class' });
   await api('classes', { action: 'assign', group: 1, kind: 'Writing', body: 'Describe a journey' });
   const teacher = cookie;
+  const plan = {
+    action: 'plan',
+    path: 'General English',
+    level: 'A1',
+    target: 'B1',
+    date: '',
+    minutes: 20,
+    days: 5,
+    strong: 'Speaking',
+    weak: 'Reading',
+    words: 4,
+  };
+  await api('journey', plan);
+  const begin = (id) => api('session', { action: 'begin', id, timed: false });
+  const finish = (q, response) => api('session', { action: 'finish', key: q.key, response });
+  const missed = await begin('unit0r');
+  assert.ok(!missed.answer && !missed.why);
+  assert.equal((await finish(missed, 'My teacher')).correct, 0);
+  assert.equal((await finish(missed, 'My sister')).correct, 0);
+  const render = async (path) => {
+    const res = await fetch(new URL('/learn/' + path, url), { headers: { cookie } });
+    const body = await res.text();
+    assert.ok(res.ok && !body.includes('$RX(') && !body.includes('NEXT_HTTP_ERROR_FALLBACK'), path);
+    return body;
+  };
+  assert.ok((await render('notebook')).includes('My teacher'));
+  assert.equal((await finish(await begin('unit0r'), 'My sister')).correct, 1);
+  assert.ok((await render('notebook')).includes('Reviewed'));
+  for (const path of [
+    'plan',
+    'practice',
+    'exams',
+    'course',
+    'resources',
+    'words',
+    'progress',
+    'tutor',
+  ])
+    await render(path);
+  assert.equal((await finish(await begin('det0'), 'Yes')).correct, 1);
+  assert.equal(
+    (
+      await finish(
+        await begin('pte0'),
+        'A new bakery opened in May.|Its owners offered free samples.|Those samples attracted local cafés.|Within weeks the cafés placed regular orders.',
+      )
+    ).correct,
+    3,
+  );
+  assert.equal(
+    (await finish(await begin('multi1'), 'More nesting species|Smaller peak flows')).correct,
+    1,
+  );
+  assert.equal(
+    (await finish(await begin('dictation2-0'), 'The museum will open an hour later tomorrow'))
+      .correct,
+    8,
+  );
+  const listening = await begin('unit0l');
+  assert.ok(listening.audio && !listening.script);
+  assert.equal((await finish(listening, 'Sunday')).correct, 1);
+  for (const task of ['unit0w', 'unit0s', 'ielts3a', 'ielts4a', 'toefl2'])
+    assert.equal((await finish(await begin(task), 'I walk every day.')).review.task, 4);
+  const ask = { action: 'ask', key: randomUUID(), question: 'Explain my mistakes.' };
+  const turn = await api('journey', ask);
+  assert.ok(turn.exercise);
+  assert.deepEqual(await api('journey', ask), turn);
+  await api('journey', {
+    action: 'word',
+    word: 'journey',
+    meaning: 'a trip',
+    pos: 'noun',
+    level: 'A2',
+    synonyms: 'trip',
+    opposites: '',
+    example: 'A long journey',
+    notes: '',
+    collection: 'Travel',
+    phrase: 'long journey',
+  });
+  const recallCard = { action: 'recall', item: 1, answer: 'journey' };
+  assert.match((await api('journey', recallCard)).message, /Correct/);
+  await api('journey', recallCard, 409);
+  assert.ok((await render('words')).includes('a trip'));
   const pupil = { ...account, email: 'pupil@example.com' };
   cookie = '';
   await api('auth/register', pupil, 202);
@@ -258,6 +342,9 @@ test('student progress and grading on a disposable database', { timeout: 75000 }
   await api('auth/account', { action: 'verify', token: code });
   await api('auth/login', pupil);
   const learner = cookie;
+  await api('session', { action: 'finish', key: missed.key, response: 'My sister' }, 404);
+  assert.ok(!(await render('notebook')).includes('My teacher'));
+  assert.ok(!(await render('words')).includes('a trip'));
   cookie = teacher;
   await api('classes', { action: 'organisation', name: 'Second School' });
   await api('classes', { action: 'member', org: 2, email: pupil.email, role: 'manager' });

@@ -123,7 +123,7 @@ export default function Lab({ mic }: { mic: boolean }) {
               value={track}
               onChange={(e) => pick(e.target.value as Track)}
             >
-              {Object.keys(paths).map((p) => (
+              {['General', 'CEFR', 'Institution'].map((p) => (
                 <option key={p}>{p}</option>
               ))}
             </select>

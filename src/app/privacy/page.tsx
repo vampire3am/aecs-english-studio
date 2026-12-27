@@ -12,14 +12,16 @@ export default function Privacy() {
           <h2>Account and progress</h2>
           <p>
             We keep your name, email, age, level, protected password, exercises, progress, writing
-            and test results in the studio database until you delete your account. Temporary
-            practice and verification records are also stored. Staff with reporting access can see
-            activity summaries.
+            test results, plans, saved words, mistakes, tutor conversations and submitted
+            transcripts in the studio database until you delete your account. Temporary practice and
+            verification records are also stored. Staff with reporting access can see activity
+            summaries.
           </p>
           <h2>Practice tools</h2>
           <p>
             When enabled, Gemini processes lesson prompts, age, practice history, conversation text
-            and writing to produce exercises and feedback. The browser or its speech provider may
+            and writing to produce exercises and feedback. Private playback recordings stay in this
+            page until the question closes. During dictation the browser or its speech provider may
             process audio when you enable the microphone. You can use typed practice instead. Email
             verification and password reset messages use Resend when configured.
           </p>

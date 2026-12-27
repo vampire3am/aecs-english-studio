@@ -263,3 +263,65 @@ export const work = pgTable(
   },
   (t) => [uniqueIndex('one_response').on(t.task, t.studentId)],
 );
+
+export const goals = pgTable('learning_goals', {
+  studentId: owner().primaryKey(),
+  preferences: jsonb('preferences').notNull(),
+  plan: jsonb('plan').notNull(),
+  updated: timestamp('updated').defaultNow().notNull(),
+});
+export const notebook = pgTable(
+  'notebook',
+  {
+    id: serial('id').primaryKey(),
+    studentId: owner(),
+    ref: text('ref').notNull(),
+    entry: jsonb('entry').notNull(),
+    misses: integer('misses').default(1).notNull(),
+    resolved: boolean('resolved').default(false).notNull(),
+    updated: timestamp('updated').defaultNow().notNull(),
+  },
+  (t) => [
+    uniqueIndex('one_note').on(t.studentId, t.ref),
+    index('open_notes').on(t.studentId, t.resolved, t.updated),
+  ],
+);
+export const dictionary = pgTable(
+  'dictionary',
+  {
+    id: serial('id').primaryKey(),
+    studentId: owner(),
+    word: text('word').notNull(),
+    card: jsonb('card').notNull(),
+    due: timestamp('due').defaultNow().notNull(),
+    run: integer('run').default(0).notNull(),
+  },
+  (t) => [
+    uniqueIndex('one_word').on(t.studentId, t.word),
+    index('word_due').on(t.studentId, t.due),
+  ],
+);
+export const recalls = pgTable(
+  'recalls',
+  {
+    id: serial('id').primaryKey(),
+    card: integer('card')
+      .notNull()
+      .references(() => dictionary.id, { onDelete: 'cascade' }),
+    correct: boolean('correct').notNull(),
+    createdAt: created(),
+  },
+  (t) => [index('card_history').on(t.card, t.createdAt)],
+);
+export const dialogue = pgTable(
+  'dialogue',
+  {
+    id: serial('id').primaryKey(),
+    studentId: owner(),
+    key: text('key').notNull().unique(),
+    question: text('question').notNull(),
+    answer: jsonb('answer'),
+    createdAt: created(),
+  },
+  (t) => [index('by_learner').on(t.studentId, t.createdAt)],
+);

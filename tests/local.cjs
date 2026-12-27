@@ -46,44 +46,59 @@ global.fetch = async (url, options) => {
     const input = String(data);
     const writing = input.includes('mock-essay');
     if (writing) process.send?.({ writing: true });
-    const answer = input.includes('mock-tutor')
-      ? { lesson: 'Agreement', steps: ['Compare subjects'], followUp: 'What changed?' }
-      : input.includes('Assess a learner response')
+    const answer = input.includes('Act as a supportive English teacher')
+      ? { lesson: 'Choose the subject', exercise: 'Try another example', followUp: 'Who walks?' }
+      : input.includes('Evaluate only the supplied language')
         ? {
-            task: 3,
-            organisation: 2,
             grammar: 3,
-            vocabulary: 4,
-            evidence: 'Clear subject',
-            revision: 'Give one example',
+            task: 4,
+            vocabulary: 2,
+            organisation: 3,
+            correction: 'I walk every day.',
+            explanation: 'Use the simple present',
+            strength: 'Clear',
+            weakness: 'Agreement',
+            example: 'We walk.',
+            practice: 'Try a new subject',
           }
-        : writing
-          ? {
-              metrics: {
-                taskResponse: 3,
-                cohesionCoherence: 2,
-                grammaticalRange: 4,
-                lexicalFluency: 3,
-              },
-              feedback: 'Explain your example.',
-              correctedVersion: 'My friends travel.',
-              grammar: 'Agreement',
-              vocabulary: 'Travel',
-              coherence: 'Link ideas',
-              task: 'Relevant',
-              exercise: 'Add an example',
-              strengths: ['Clear'],
-              weaknesses: ['Examples'],
-              tips: ['Expand'],
-            }
-          : input.includes('dialogue-coach')
+        : input.includes('mock-tutor')
+          ? { lesson: 'Agreement', steps: ['Compare subjects'], followUp: 'What changed?' }
+          : input.includes('Assess a learner response')
             ? {
-                reply: 'What happened next?',
-                coachingTip: 'Add a detail',
-                suggestedReply: 'I left.',
-                metrics: { fluency: 60, grammaticalRange: 50, taskResponse: 75, cohesion: 50 },
+                task: 3,
+                organisation: 2,
+                grammar: 3,
+                vocabulary: 4,
+                evidence: 'Clear subject',
+                revision: 'Give one example',
               }
-            : {};
+            : writing
+              ? {
+                  metrics: {
+                    taskResponse: 3,
+                    cohesionCoherence: 2,
+                    grammaticalRange: 4,
+                    lexicalFluency: 3,
+                  },
+                  feedback: 'Explain your example.',
+                  correctedVersion: 'My friends travel.',
+                  grammar: 'Agreement',
+                  vocabulary: 'Travel',
+                  coherence: 'Link ideas',
+                  task: 'Relevant',
+                  exercise: 'Add an example',
+                  strengths: ['Clear'],
+                  weaknesses: ['Examples'],
+                  tips: ['Expand'],
+                }
+              : input.includes('dialogue-coach')
+                ? {
+                    reply: 'What happened next?',
+                    coachingTip: 'Add a detail',
+                    suggestedReply: 'I left.',
+                    metrics: { fluency: 60, grammaticalRange: 50, taskResponse: 75, cohesion: 50 },
+                  }
+                : {};
     const part =
       input.includes('responseModalities') && input.includes('AUDIO')
         ? {
@@ -102,7 +117,10 @@ global.fetch = async (url, options) => {
     return real(url, options);
   await ready;
   const { query, params } = JSON.parse(options.body);
-  const result = await db.query(query, params, { rowMode: 'array' });
+  const result = await db.query(query, params, { rowMode: 'array' }).catch((e) => {
+    console.error('Isolated database error', e.code, e.message.slice(0, 110));
+    throw e;
+  });
   return Response.json({
     ...result,
     rows: result.rows.map((row) =>
