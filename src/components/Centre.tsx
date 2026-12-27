@@ -46,11 +46,19 @@ export function Feedback({ r }: { r: Mark }) {
         </b>
       )}
       <p>{r.reason}</p>
+      {r.acoustic && (
+        <div>
+          <h3>{r.acoustic.provider} pronunciation practice · audio estimate</h3>
+          <p>
+            Accuracy {r.acoustic.accuracy}/100 · Fluency {r.acoustic.fluency}/100 · Completeness{' '}
+            {r.acoustic.completeness}/100
+          </p>
+          {r.acoustic.review.length > 0 && <p>Practise {r.acoustic.review.join(', ')}</p>}
+        </div>
+      )}
       {r.review && (
         <>
-          <small>
-            AI estimate · 0–4 per criterion · Text only. No acoustic analysis or official score.
-          </small>
+          <small>Transcript or writing · AI estimate out of 4 per criterion. Text only.</small>
           {Object.entries(r.review).map(([k, v]) => (
             <p key={k}>
               <b className="capitalize">{k}</b> · {v}
@@ -62,6 +70,7 @@ export function Feedback({ r }: { r: Mark }) {
   );
 }
 export default function Centre({
+  pronunciation = false,
   catalog,
   initial,
   level = '',
@@ -71,6 +80,7 @@ export default function Centre({
   series,
   preset = false,
 }: {
+  pronunciation?: boolean;
   catalog: Listing[];
   initial?: string;
   level?: string;
@@ -455,6 +465,11 @@ export default function Centre({
       <h1>Practice Centre</h1>
       {initial && <p role="alert">This task is unavailable. Choose another below.</p>}
       <p>Choose a pathway and build a practice set. Results are for learning only.</p>
+      {pronunciation && (
+        <Link className="quiet" href="/learn/practice?item=open4">
+          Read aloud · Get Gemini pronunciation feedback →
+        </Link>
+      )}
       <section className="box">
         <label>
           Search questions

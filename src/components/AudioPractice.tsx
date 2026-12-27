@@ -45,7 +45,7 @@ export function Recorder({ task }: { task?: string }) {
     if (
       !task ||
       !confirm(
-        'Send this recording to Microsoft Azure Speech for pronunciation analysis? The studio saves the scores, not the audio.',
+        'Send this recording to Google Gemini for pronunciation analysis? The studio saves the scores, not the audio.',
       )
     )
       return;
@@ -71,7 +71,7 @@ export function Recorder({ task }: { task?: string }) {
       const value = await res.json();
       if (!res.ok) throw Error(value.error);
       show(
-        'Azure Speech estimate out of 100 · Accuracy ' +
+        'Gemini practice estimate out of 100 · Accuracy ' +
           value.accuracy +
           ' · Fluency ' +
           value.fluency +
@@ -148,10 +148,10 @@ export function Recorder({ task }: { task?: string }) {
       <p>
         Playback stays local unless you choose to send audio.{' '}
         {task
-          ? 'Record up to 30 seconds for one optional Azure Speech assessment.'
+          ? 'Record up to 30 seconds for one optional Gemini assessment. Scores are approximate. Start a new attempt to assess another recording.'
           : 'Record up to two minutes for playback. Feedback uses your transcript only. Pronunciation is not scored.'}
       </p>
-      <button disabled={busy} className="quiet" onClick={start}>
+      <button disabled={busy || !!report} className="quiet" onClick={start}>
         {playing ? 'Stop recording' : 'Record for myself'}
       </button>
       {url && <audio className="mt-3" aria-label="Your recording" controls src={url} />}

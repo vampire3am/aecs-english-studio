@@ -23,8 +23,6 @@ test('every catalogue item opens, grades and saves', { timeout: 180000 }, async 
         ...process.env,
         DATABASE_URL: 'postgresql://local:local@db.audit.invalid/test',
         AUTH_SECRET: secret,
-        AZURE_SPEECH_KEY: 'test-only',
-        AZURE_SPEECH_REGION: 'testregion',
         GEMINI_API_KEY: 'test-only',
         AI_DAILY_CALLS: '100',
         GOOGLE_GENERATIVE_AI_API_KEY: '',

@@ -23,8 +23,6 @@ test('student progress and grading on a disposable database', { timeout: 75000 }
         ...process.env,
         DATABASE_URL: 'postgresql://local:local@db.audit.invalid/test',
         AUTH_SECRET: secret,
-        AZURE_SPEECH_KEY: 'test-only',
-        AZURE_SPEECH_REGION: 'testregion',
         GEMINI_API_KEY: 'test-only',
         GOOGLE_GENERATIVE_AI_API_KEY: '',
         RESEND_API_KEY: 'test-only',
@@ -374,9 +372,14 @@ test('student progress and grading on a disposable database', { timeout: 75000 }
   await advance('cefrunit0r', 409);
   const spoken = await begin('open4');
   assert.equal(spoken.speech, true);
-  const voice = { key: spoken.key, pcm: Buffer.alloc(32000).toString('base64'), consent: true };
+  const voice = { key: spoken.key, pcm: Buffer.alloc(32000, 12).toString('base64'), consent: true };
   await api('pronunciation', { ...voice, consent: false }, 400);
-  assert.equal((await api('pronunciation', voice)).accuracy, 81);
+  await api('pronunciation', { ...voice, pcm: Buffer.alloc(32000).toString('base64') }, 422);
+  const report = await api('pronunciation', voice);
+  assert.equal(report.provider, 'Gemini');
+  assert.deepEqual(report.review, ['volunteers']);
+  assert.equal(report.accuracy, 81);
+  assert.deepEqual(await api('pronunciation', voice), report);
   assert.equal(
     (await finish(spoken, 'Despite the cold the volunteers met at dawn.')).acoustic.fluency,
     78,

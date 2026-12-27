@@ -18,6 +18,7 @@ export async function generate(
   prompt: string,
   speech = false,
   responseJsonSchema?: Record<string, unknown>,
+  audio?: string,
 ) {
   const user = await getStudentSession();
   const apiKey = process.env.GEMINI_API_KEY || process.env.GOOGLE_GENERATIVE_AI_API_KEY;
@@ -54,7 +55,14 @@ export async function generate(
     try {
       const response = await sdk.models.generateContent({
         model: selected,
-        contents,
+        contents: audio
+          ? [
+              {
+                role: 'user',
+                parts: [{ text: contents }, { inlineData: { mimeType: 'audio/wav', data: audio } }],
+              },
+            ]
+          : contents,
         config: speech
           ? {
               responseModalities: ['AUDIO'],
@@ -65,7 +73,9 @@ export async function generate(
               responseJsonSchema,
               safetySettings,
               responseMimeType: 'application/json',
-              temperature: ['assessment', 'writing'].includes(feature) ? 0.2 : 0.65,
+              temperature: ['assessment', 'pronunciation', 'writing'].includes(feature)
+                ? 0.2
+                : 0.65,
               maxOutputTokens: feature === 'exam' ? 8192 : 4096,
             },
       });
@@ -101,6 +111,7 @@ export async function structured<T>(
   feature: string,
   prompt: string,
   schema: z.ZodType<T>,
+  audio?: string,
 ): Promise<T> {
   return schema.parse(
     JSON.parse(
@@ -108,13 +119,14 @@ export async function structured<T>(
         feature,
         prompt,
         false,
-        ['assessment', 'insight'].includes(feature)
+        ['assessment', 'pronunciation', 'insight'].includes(feature)
           ? Object.fromEntries(
               Object.entries(z.toJSONSchema(schema, { target: 'draft-7' })).filter(
                 ([key]) => key !== '$schema',
               ),
             )
           : undefined,
+        audio,
       ),
     ),
   );

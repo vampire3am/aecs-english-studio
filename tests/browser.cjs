@@ -26,8 +26,6 @@ async function main() {
         APP_URL: url,
         AUTH_SECRET: randomUUID(),
         GEMINI_API_KEY: 'test-only',
-        AZURE_SPEECH_KEY: 'test-only',
-        AZURE_SPEECH_REGION: 'testregion',
         RESEND_API_KEY: 'test-only',
         NODE_ENV: 'production',
       },
@@ -240,7 +238,7 @@ async function main() {
     await p.getByText('Stop recording').click();
     p.once('dialog', (d) => d.accept());
     await p.getByText('Send for pronunciation feedback').click();
-    await p.getByText(/Azure Speech estimate/).waitFor();
+    await p.getByText(/Gemini practice estimate/).waitFor();
     await p.locator('textarea').fill('Despite the cold the volunteers met at dawn.');
     await p.getByText('Submit answer').click();
     await p.getByText('Language feedback').waitFor();
@@ -263,7 +261,7 @@ async function main() {
       }
     }
     await p.getByText('Rehearsal complete').waitFor();
-    console.log('Azure Speech mock and resumed CEFR rehearsal passed');
+    console.log('Gemini audio mock and resumed CEFR rehearsal passed');
     await p.goto(url + '/learn/exams');
     await p
       .getByText(/Timed writing pair/)

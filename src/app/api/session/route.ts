@@ -7,7 +7,7 @@ import { guarded, consume } from '@/lib/guard';
 import { getStudentSession } from '@/lib/auth';
 import { fail } from '@/lib/practice';
 import { bank, type Item } from '@/lib/catalog';
-import { generate, structured, model, version } from '@/lib/provider';
+import { available, generate, structured, model, version } from '@/lib/provider';
 import { wav } from '@/lib/wav';
 import { shuffled } from '@/lib/exercise';
 import type { Mark } from '@/data/journey';
@@ -82,11 +82,7 @@ export const POST = guarded('session', async (req) => {
     return Response.json({
       key,
       limit,
-      speech:
-        q.type === 'Read aloud' &&
-        user.age >= 18 &&
-        !!process.env.AZURE_SPEECH_KEY &&
-        !!process.env.AZURE_SPEECH_REGION,
+      speech: q.type === 'Read aloud' && user.age >= 18 && available(),
       prompt: q.prompt,
       table: q.table,
       audio,

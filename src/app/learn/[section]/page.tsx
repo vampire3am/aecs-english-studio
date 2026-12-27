@@ -230,6 +230,9 @@ async function Section({ params, searchParams }: Props) {
       );
     return (
       <Centre
+        pronunciation={
+          u.age >= 18 && !!(process.env.GEMINI_API_KEY || process.env.GOOGLE_GENERATIVE_AI_API_KEY)
+        }
         key={JSON.stringify(q)}
         catalog={listings}
         mic={u.age >= threshold}

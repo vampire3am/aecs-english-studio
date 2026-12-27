@@ -60,6 +60,13 @@ export type Question = Listing & {
   seconds?: number;
 };
 export type Mark = {
+  acoustic?: {
+    provider: string;
+    accuracy: number;
+    fluency: number;
+    completeness: number;
+    review: string[];
+  };
   id: string;
   skill: string;
   name: string;
