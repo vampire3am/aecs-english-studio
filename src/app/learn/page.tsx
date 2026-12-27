@@ -1,3 +1,4 @@
+import LoadingWorkspace from '@/components/LearningLoader';
 import Workspace from '@/components/Workspace';
 import Overview from '@/components/Overview';
 import { panel } from '@/lib/activity';
@@ -55,7 +56,7 @@ async function Studio({ searchParams }: Props) {
 }
 export default function Learn(props: Props) {
   return (
-    <Suspense fallback="Opening your studio…">
+    <Suspense fallback={<LoadingWorkspace />}>
       <Studio {...props} />
     </Suspense>
   );

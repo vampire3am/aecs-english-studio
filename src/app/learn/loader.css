@@ -1,0 +1,111 @@
+.learning-wait {
+  max-width: 100%;
+  padding-top: 12px;
+}
+.flight {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 16px;
+  background: radial-gradient(ellipse at center, #f9fbff, #e7efff);
+  border-radius: 22px;
+  min-height: clamp(220px, 31vh, 330px);
+  border: 1px solid #dbe6fa;
+  color: #173775;
+  font: 600 21px/1.3 var(--font-display);
+  letter-spacing: -0.035em;
+}
+.flight svg {
+  overflow: visible;
+}
+.paper-wing {
+  filter: drop-shadow(0 6px 7px #1838911f);
+}
+.flight-track {
+  height: 4px;
+  width: 146px;
+  overflow: hidden;
+  background: #d9e4ff;
+  border-radius: 6px;
+}
+.flight-track:before {
+  display: block;
+  content: '';
+  width: 43%;
+  height: 100%;
+  border-radius: inherit;
+  background: #2457dc;
+  transform: translateX(65%);
+}
+.wait-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+  margin: 20px 0;
+}
+.wait-grid > div,
+.wait-list {
+  background: white;
+  border: 1px solid #e3e9f3;
+  border-radius: 18px;
+  padding: clamp(15px, 2vw, 26px);
+}
+.learning-wait i {
+  display: block;
+  border-radius: 6px;
+  background: #edf2f9;
+  height: 12px;
+  width: 72%;
+}
+.wait-grid i:first-child,
+.wait-list i:first-child {
+  background: #e5edff;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+}
+.wait-grid i:nth-child(2) {
+  width: 45%;
+  height: 18px;
+  margin: 18px 0 12px;
+}
+.wait-list > div {
+  display: grid;
+  grid-template-columns: 40px 1fr 18%;
+  align-items: center;
+  gap: 10px;
+  padding: 18px 0;
+}
+.wait-list > div + div {
+  border-top: 1px solid #edf2f8;
+}
+.wait-list i:last-child {
+  justify-self: end;
+  height: 28px;
+}
+@media (max-width: 900px) {
+  .wait-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .paper-wing {
+    animation: flight-float 1.8s ease-in-out infinite;
+  }
+  .flight-track:before {
+    animation: flight-travel 1.3s ease-in-out infinite;
+  }
+  @keyframes flight-float {
+    50% {
+      transform: translate(3px, -5px);
+    }
+  }
+  @keyframes flight-travel {
+    from {
+      transform: translateX(-105%);
+    }
+    to {
+      transform: translateX(240%);
+    }
+  }
+}

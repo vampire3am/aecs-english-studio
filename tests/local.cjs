@@ -136,6 +136,10 @@ global.fetch = async (url, options) => {
     return real(url, options);
   await ready;
   const { query, params } = JSON.parse(options.body);
+  if (process.env.TEST_SLOW_PRACTICE === '1' && query.includes("preferences->>'path' as path")) {
+    process.env.TEST_SLOW_PRACTICE = '0';
+    await new Promise((resolve) => setTimeout(resolve, 3500));
+  }
   const result = await db.query(query, params, { rowMode: 'array' }).catch((e) => {
     console.error('Isolated database error', e.code, e.message.slice(0, 110));
     throw e;

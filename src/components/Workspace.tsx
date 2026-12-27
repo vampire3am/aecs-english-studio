@@ -1,7 +1,7 @@
 'use client';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useState } from 'react';
+import { Suspense, useState } from 'react';
 import { AecsBrand } from './AecsBrand';
 import {
   LayoutDashboard,
@@ -30,9 +30,27 @@ const links = [
   ['/words', 'Vocabulary', Layers],
   ['/resources', 'Resources', Folder],
 ] as const;
+function Navigation({ path }: { path?: string }) {
+  return (
+    <>
+      {links.map(([to, label, Icon]) => (
+        <Link
+          key={to}
+          href={'/learn' + to}
+          aria-current={path === '/learn' + to ? 'page' : undefined}
+        >
+          <Icon />
+          {label}
+        </Link>
+      ))}
+    </>
+  );
+}
+function ActiveNavigation() {
+  return <Navigation path={usePathname()} />;
+}
 export default function Workspace({ children }: { children: React.ReactNode }) {
-  const path = usePathname(),
-    [show, set] = useState(false);
+  const [show, set] = useState(false);
   return (
     <div
       className="desk"
@@ -51,16 +69,9 @@ export default function Workspace({ children }: { children: React.ReactNode }) {
           {show ? <X /> : <Menu />}
         </button>
         <nav className={show ? 'expanded' : ''} onClick={() => set(false)}>
-          {links.map(([to, label, Icon]) => (
-            <Link
-              key={to}
-              href={'/learn' + to}
-              aria-current={path === '/learn' + to ? 'page' : undefined}
-            >
-              <Icon />
-              {label}
-            </Link>
-          ))}
+          <Suspense fallback={<Navigation />}>
+            <ActiveNavigation />
+          </Suspense>
           <Link href="/account">
             <Settings />
             Account settings

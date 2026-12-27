@@ -1,3 +1,4 @@
+import { LearningLoader } from '@/components/LearningLoader';
 import Rehearsal from '@/components/Rehearsal';
 import { Suspense } from 'react';
 import { getStudentSession } from '@/lib/auth';
@@ -161,8 +162,46 @@ async function Section({ params, searchParams }: Props) {
         </p>
       </>
     );
-  const d = await panel(id);
-  if (section === 'practice')
+  if (section === 'words') {
+    const [{ rows }, daily] = await Promise.all([
+      db.execute(
+        sql`select id,card::text,run,(due<=now())::int as ready,due::date::text as next from dictionary where student_id=${id} order by due,id limit 21 offset ${offset}`,
+      ),
+      db.execute(
+        sql`select (select preferences->>'words' from learning_goals where student_id=${id}) target,count(distinct r.card) n from recalls r join dictionary d on d.id=r.card where d.student_id=${id} and r.created_at>=current_date`,
+      ),
+    ]);
+    return (
+      <>
+        <Words
+          seen={Number(daily.rows[0].n)}
+          target={Number(daily.rows[0].target || 5)}
+          cards={rows.slice(0, 20).map((t) => ({
+            id: Number(t.id),
+            card: JSON.parse(String(t.card)),
+            run: Number(t.run),
+            due: !!Number(t.ready),
+            next: String(t.next),
+          }))}
+        />
+        {pager(rows.length)}
+      </>
+    );
+  }
+  if (section === 'practice') {
+    const direct =
+      exams.find((e) => e === q.path) ||
+      listings.find((t) => t.id === q.item)?.path ||
+      (q.skill ? exams[0] : undefined);
+    const target =
+      direct ||
+      String(
+        (
+          await db.execute(
+            sql`select preferences->>'path' as path from learning_goals where student_id=${id}`,
+          )
+        ).rows[0]?.path || exams[0],
+      );
     return (
       <Centre
         key={JSON.stringify(q)}
@@ -170,10 +209,12 @@ async function Section({ params, searchParams }: Props) {
         mic={u.age >= threshold}
         initial={q.item}
         preset={q.preset === 'timed'}
-        path={exams.find((e) => e === q.path) || (q.skill ? exams[0] : d.goal.path)}
+        path={target}
         skill={q.skill}
       />
     );
+  }
+  const d = await panel(id);
   if (section === 'plan') return <Plan data={d} />;
   if (section === 'progress')
     return (
@@ -265,38 +306,14 @@ async function Section({ params, searchParams }: Props) {
       </>
     );
   }
-  if (section === 'words') {
-    const { rows } = await db.execute(
-      sql`select id,card::text,run,(due<=now())::int as ready,due::date::text as next from dictionary where student_id=${id} order by due,id limit 21 offset ${offset}`,
-    );
-    const daily = await db.execute(
-      sql`select count(distinct r.card) n from recalls r join dictionary d on d.id=r.card where d.student_id=${id} and r.created_at>=current_date`,
-    );
-    return (
-      <>
-        <Words
-          seen={Number(daily.rows[0].n)}
-          target={d.goal.words}
-          cards={rows.slice(0, 20).map((t) => ({
-            id: Number(t.id),
-            card: JSON.parse(String(t.card)),
-            run: Number(t.run),
-            due: !!Number(t.ready),
-            next: String(t.next),
-          }))}
-        />
-        {pager(rows.length)}
-      </>
-    );
-  }
   notFound();
 }
 export default function Page(props: Props) {
   return (
-    <Suspense fallback={<p role="status">Loading learning activities…</p>}>
-      <Workspace>
+    <Workspace>
+      <Suspense fallback={<LearningLoader />}>
         <Section {...props} />
-      </Workspace>
-    </Suspense>
+      </Suspense>
+    </Workspace>
   );
 }

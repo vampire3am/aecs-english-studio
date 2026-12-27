@@ -22,6 +22,7 @@ async function main() {
       env: {
         ...process.env,
         DATABASE_URL: 'postgresql://local:local@db.audit.invalid/test',
+        TEST_SLOW_PRACTICE: '1',
         APP_URL: url,
         AUTH_SECRET: randomUUID(),
         GEMINI_API_KEY: 'test-only',
@@ -66,6 +67,21 @@ async function main() {
           .waitFor();
       else await p.waitForURL('**/learn');
     }
+    await p.setViewportSize({ width: 390, height: 820 });
+    await p.emulateMedia({ reducedMotion: 'reduce' });
+    await p.goto(url + '/learn/practice', { waitUntil: 'commit' });
+    await p.locator('.learning-wait').waitFor();
+    assert.equal(
+      await p.locator('.paper-wing').evaluate((el) => getComputedStyle(el).animationName),
+      'none',
+    );
+    assert.equal(await p.getByText('Loading learning activities…').count(), 0);
+    if (process.env.AECS_SHOTS)
+      await p.screenshot({ path: process.env.AECS_SHOTS + '/loading-preview.png' });
+    await p.getByRole('heading', { name: 'Practice Centre' }).waitFor();
+    await p.locator('.learning-wait').waitFor({ state: 'hidden' });
+    console.log('Delayed loading and reduced motion passed');
+    await p.emulateMedia({ reducedMotion: 'no-preference' });
     for (const width of [360, 768, 1024, 1440]) {
       await p.setViewportSize({ width, height: 850 });
       for (const path of [

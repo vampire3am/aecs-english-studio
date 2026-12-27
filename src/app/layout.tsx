@@ -3,6 +3,7 @@ import { Space_Grotesk, Plus_Jakarta_Sans, JetBrains_Mono } from 'next/font/goog
 import './globals.css';
 import './studio.css';
 import './english.css';
+import './learn/loader.css';
 
 const spaceGrotesk = Space_Grotesk({
   variable: '--font-display',
