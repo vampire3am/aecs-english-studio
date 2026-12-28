@@ -519,3 +519,158 @@
     grid-column: 1/-1;
   }
 }
+
+.work .quickSkills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 10px 0 20px;
+}
+.quickSkills button,
+.levelTag {
+  background: #eef4ff;
+  color: #1749ae;
+  padding: 8px 14px;
+  border-radius: 12px;
+  font-size: 14px;
+  font-weight: 650;
+  display: inline-block;
+}
+.quickSkills button {
+  min-height: 44px;
+  border: 1px solid #dce8ff;
+  cursor: pointer;
+}
+.quickSkills button:hover,
+.quickSkills button[aria-pressed='true'] {
+  background: #214ccf;
+  color: white;
+}
+.work .resetSet {
+  color: #214ccf;
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 650;
+  padding-block: 8px;
+}
+.work :is(.practiceBuilder, .tutorDesk) label {
+  font-size: 14px;
+  font-weight: 600;
+  min-width: 0;
+}
+.work :is(.practiceBuilder, .tutorDesk) :is(input[type='search'], select, textarea) {
+  background: #f8faff;
+  border: 1px solid #cedbef;
+  border-radius: 12px;
+  margin-top: 6px;
+  min-height: 46px;
+  font-weight: 450;
+}
+.work .practiceBuilder .bar:last-child,
+.examGrid details {
+  border-top: 1px solid var(--edge);
+  padding-top: 16px;
+  margin-top: 16px;
+}
+.work .answerChoice {
+  border: 1px solid var(--edge);
+  border-radius: 12px;
+  padding: 14px;
+  cursor: pointer;
+}
+.work .answerChoice:has(:checked) {
+  border-color: #2859da;
+  background: #edf4ff;
+}
+.work .taskShelf h3 {
+  font-size: 17px;
+}
+.courseHelp {
+  margin-bottom: 16px;
+}
+.work .courseLevel summary {
+  font-weight: 650;
+  color: #143568;
+}
+.courseLevel progress,
+.wordMeter {
+  width: 100%;
+  height: 8px;
+  display: block;
+  margin-top: 14px;
+  accent-color: #2354d4;
+}
+.work .learnUnit,
+.tutorTask {
+  background: #f4f8ff;
+  padding: clamp(14px, 2vw, 24px);
+  border-radius: 16px;
+  margin-block: 18px;
+}
+.work .learnUnit h3 {
+  font-size: 15px;
+  color: #194bb7;
+}
+.work .learnUnit .bar {
+  padding: 12px 0;
+}
+.work .examGrid,
+.work .resourceLinks {
+  margin-top: 22px;
+  align-items: start;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 365px), 1fr));
+  gap: 16px;
+}
+.work .examGrid h2 {
+  margin-top: 18px;
+}
+.work .examGrid .box {
+  border-top: 3px solid #90baff;
+}
+.work .examGrid .box:nth-child(even) {
+  border-top-color: #7bcfc5;
+}
+.work .examGrid small {
+  font-size: 13px;
+}
+.work .resourceLinks a.box {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  padding: 18px;
+  color: #153260;
+  font-weight: 650;
+}
+.resourceLinks span {
+  font-size: 13px;
+  background: #edf4ff;
+  color: #1c4eca;
+  padding: 10px;
+  border-radius: 12px;
+}
+.resourceLinks b {
+  margin-left: auto;
+  color: #214ccf;
+}
+.work .resourceLinks a:hover {
+  border-color: #5686e8;
+  background: #f6faff;
+}
+.work .tutorDesk textarea {
+  min-height: 115px;
+  resize: vertical;
+}
+.work .tutorDesk p:empty {
+  display: none;
+}
+.work .tutorTurn > h3 {
+  margin-bottom: 22px;
+  font-size: 18px;
+}
+.work .tutorTask h3 {
+  font-size: 16px;
+}
+.work .tutorTask b {
+  color: #194bb7;
+}

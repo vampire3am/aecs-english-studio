@@ -260,7 +260,24 @@ async function main() {
           await p.getByRole('button', { name: 'Navigation' }).click();
           await p.getByRole('link', { name: 'Practice Centre' }).waitFor();
         }
+        if (path === '/learn/tutor') {
+          await p.locator('.quickSkills button').first().click();
+          assert.match(await p.locator('[name=question]').inputValue(), /past simple/);
+        }
+        if (path === '/learn/course') {
+          assert.equal(await p.locator('.courseLevel').count(), 6);
+          await p.locator('.courseLevel summary').last().click();
+          await p.locator('.courseLevel').last().locator('article').first().waitFor();
+        }
+        if (path === '/learn/exams') {
+          assert.equal(await p.locator('.examGrid section').count(), 6);
+          await p.locator('.examGrid summary').first().click();
+          await p.locator('.examGrid details a').first().waitFor();
+        }
         if (path === '/learn/practice') {
+          await p.locator('.quickSkills button').first().click();
+          await p.locator('.resetSet').click();
+          assert.equal(await p.locator('select').nth(1).inputValue(), '');
           await p.locator('select').nth(1).selectOption('Reading');
           await p.getByText('Start set', { exact: false }).click();
           await p.locator('input[type=radio]').first().check();
@@ -316,7 +333,7 @@ async function main() {
     await p.getByText('Submit answer').click();
     await p.getByRole('heading', { name: 'Correct', exact: true }).waitFor();
     await p.goto(url + '/learn/tutor');
-    await p.getByLabel('Ask your tutor').fill('Explain my previous mistakes.');
+    await p.getByLabel('Your question').fill('Explain my previous mistakes.');
     await p.getByText('Send question').click();
     await p.getByText('Choose the subject').waitFor();
     await p.goto(url + '/learn/words');

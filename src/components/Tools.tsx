@@ -1,4 +1,5 @@
 'use client';
+import StudioHeader from '@/components/StudioHeader';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { useState, useRef } from 'react';
@@ -37,38 +38,16 @@ export function Tutor({
   prompt: string;
 }) {
   const { run, status, busy } = useSave(),
-    key = useRef('');
+    key = useRef(''),
+    fieldRef = useRef<HTMLTextAreaElement>(null);
   return (
     <>
-      <h1>AI English Tutor</h1>
-      <p>
+      <StudioHeader label="Gemini · Guided practice" title="AI English Tutor">
         Ask for a correction or practise a weak skill. Your last four exchanges give the tutor
         context. Avoid personal details.
-      </p>
-      {turns.length > 0 && (
-        <section className="box">
-          <small>Apply your feedback</small>
-          <p>
-            Chat is saved separately. Complete a practice task to update your scores and mistake
-            notebook.
-          </p>
-          <Link className="go" href={next ? destination(next.ref) : '/learn/plan'}>
-            {next ? 'Continue · ' + next.name : 'Open study plan'} →
-          </Link>
-        </section>
-      )}
-      {turns.map((t, i) => (
-        <section key={i} className="box">
-          <small>You</small>
-          <h3>{t.question}</h3>
-          <p className="whitespace-pre-line">{t.answer.lesson}</p>
-          <b>Try this</b>
-          <p>{t.answer.exercise}</p>
-          <h3>{t.answer.followUp}</h3>
-        </section>
-      ))}
+      </StudioHeader>
       <form
-        className="box"
+        className="box tutorDesk"
         onSubmit={(e) => {
           e.preventDefault();
           const form = e.currentTarget;
@@ -84,9 +63,44 @@ export function Tutor({
           );
         }}
       >
+        <h2>Ask your tutor</h2>
+        <div className="quickSkills">
+          {[
+            [
+              'Grammar',
+              'Explain the difference between the past simple and present perfect with examples.',
+            ],
+            ['Writing', 'Help me improve the clarity of this paragraph: '],
+            [
+              'Conversation',
+              'Practise a conversation with me about travel. Ask one question at a time.',
+            ],
+            ['Study advice', 'What should I practise next and why?'],
+          ].map(([topic, text]) => (
+            <button
+              disabled={busy}
+              key={topic}
+              type="button"
+              onClick={() => {
+                const field = fieldRef.current;
+                if (field) {
+                  key.current = '';
+                  field.value = text;
+                  field.focus();
+                  field.setSelectionRange(text.length, text.length);
+                }
+              }}
+            >
+              {topic}
+            </button>
+          ))}
+        </div>
         <label>
-          Ask your tutor
+          {' '}
+          Your question
           <textarea
+            ref={fieldRef}
+            readOnly={busy}
             name="question"
             required
             minLength={2}
@@ -97,10 +111,39 @@ export function Tutor({
           />
         </label>
         <button className="btn" disabled={busy}>
-          Send question
+          {busy ? 'Thinking…' : 'Send question'}
         </button>
         {status}
       </form>
+      {turns.length > 0 && (
+        <section className="box">
+          <small>Apply your feedback</small>
+          <p>
+            Chat is saved separately. Complete a practice task to update your scores and mistake
+            notebook.
+          </p>
+          <Link className="go" href={next ? destination(next.ref) : '/learn/plan'}>
+            {next ? 'Continue · ' + next.name : 'Open study plan'} →
+          </Link>
+        </section>
+      )}
+      {turns.length > 0 && <h2>Recent conversations</h2>}
+      {turns
+        .slice()
+        .reverse()
+        .map((t, i) => (
+          <section key={i} className="box tutorTurn">
+            <small>You</small>
+            <h3>{t.question}</h3>
+            <span className="levelTag">Tutor</span>
+            <p className="whitespace-pre-line">{t.answer.lesson}</p>
+            <div className="tutorTask">
+              <b>Try this</b>
+              <p>{t.answer.exercise}</p>
+              <h3>{t.answer.followUp}</h3>
+            </div>
+          </section>
+        ))}
     </>
   );
 }
@@ -344,11 +387,10 @@ export function Notebook({
   const { run, busy, status } = useSave();
   return (
     <>
-      <h1>Mistake Notebook</h1>
-      <p>
+      <StudioHeader title="Mistake Notebook" label="Review & retry">
         Retry missed questions to clear them. Review language feedback after submitting a draft.
         Your most repeated open items come first.
-      </p>
+      </StudioHeader>
       {status}
       {!notes.length && <Link href="/learn/practice">Start a practice set →</Link>}
       {notes.map(({ id, entry: r, misses, day, resolved }) => (
@@ -392,11 +434,16 @@ export function Words({
     [edit, choose] = useState<Word>();
   return (
     <>
-      <h1>Vocabulary</h1>
-      <p>
+      <StudioHeader title="Vocabulary" label="Daily revision">
         {seen} of {target} words practised today · {cards.filter((t) => t.due).length} due on this
         page
-      </p>
+      </StudioHeader>
+      <progress
+        className="wordMeter"
+        aria-label="Daily words"
+        max={target}
+        value={Math.min(target, seen)}
+      />
       <details className="box" open={!!edit || !cards.length}>
         <summary>Save a word or edit notes</summary>
         <form

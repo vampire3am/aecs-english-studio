@@ -1,3 +1,4 @@
+import StudioHeader from '@/components/StudioHeader';
 import Link from 'next/link';
 import { getDb } from '@/db';
 import { sql } from 'drizzle-orm';
@@ -38,7 +39,9 @@ export default async function Rehearsal({
     return (
       <>
         <Link href="/learn/rehearsal">← My rehearsals</Link>
-        <h1>{String(row.path)}</h1>
+        <StudioHeader label="Timed rehearsal" title={String(row.path)}>
+          Review your session below.
+        </StudioHeader>
         <p>
           {position} of {ids.length} submitted · {Math.floor(seconds / 60)} min {seconds % 60} s
           spent
@@ -88,7 +91,9 @@ export default async function Rehearsal({
   );
   return (
     <>
-      <h1>Timed rehearsals</h1>
+      <StudioHeader label="Exam practice" title="Timed rehearsals">
+        Work against the clock or revisit a previous result.
+      </StudioHeader>
       <p>
         These are short, original practice sets. The clock starts separately for each question.
         Submitted work is saved. Resume between items. Listening requires the speech service.

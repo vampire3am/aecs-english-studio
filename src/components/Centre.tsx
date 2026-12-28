@@ -1,4 +1,5 @@
 'use client';
+import StudioHeader from '@/components/StudioHeader';
 import { AudioResult } from './AudioResult';
 import { Playback, Recorder } from './AudioPractice';
 import Image from 'next/image';
@@ -332,7 +333,7 @@ export default function Centre({
             ) : q.options ? (
               <fieldset>
                 {q.options.map((v) => (
-                  <label className="line" key={v}>
+                  <label className="line answerChoice" key={v}>
                     <input
                       type="radio"
                       name="response"
@@ -417,7 +418,9 @@ export default function Centre({
   if (chosen && !series)
     return (
       <>
-        <h1>Practice Centre</h1>
+        <StudioHeader title="Practice Centre" label={chosen.path}>
+          {chosen.skill} · {chosen.level} · {chosen.minutes} min
+        </StudioHeader>
         <section className="box">
           <small>
             {chosen.path} · {chosen.level} · {chosen.skill}
@@ -454,15 +457,50 @@ export default function Centre({
     );
   return (
     <>
-      <h1>Practice Centre</h1>
+      <StudioHeader title="Practice Centre" label="Question bank">
+        Choose a skill, then start a set or pick an individual task.
+      </StudioHeader>
       {initial && <p role="alert">This task is unavailable. Choose another below.</p>}
-      <p>Choose a pathway and build a practice set. Results are for learning only.</p>
+
       {pronunciation && (
         <Link className="quiet" href="/learn/practice?item=open4">
           Read aloud · Get Gemini pronunciation feedback →
         </Link>
       )}
-      <section className="box">
+      <section className="box practiceBuilder">
+        <div className="bar">
+          <h2>Build a set</h2>
+          <button
+            className="resetSet"
+            onClick={() => {
+              find('');
+              change({ path });
+              jump(0);
+              size(1);
+              time(false);
+              guide(true);
+            }}
+          >
+            Reset filters
+          </button>
+        </div>
+        <div className="quickSkills">
+          {Array.from(
+            new Set(catalog.filter((v) => v.path === filters.path).map((v) => v.skill)),
+          ).map((s) => (
+            <button
+              key={s}
+              aria-pressed={filters.skill === s}
+              onClick={() => {
+                change({ path: filters.path, skill: filters.skill === s ? '' : s });
+                find('');
+                jump(0);
+              }}
+            >
+              {s}
+            </button>
+          ))}
+        </div>
         <label>
           Search questions
           <input
@@ -532,7 +570,8 @@ export default function Centre({
           </button>
         </div>
       </section>
-      <section className="box">
+      <section className="box taskShelf">
+        <h2>Individual tasks</h2>
         {!list.length && <p>No match. Clear your search or change the pathway.</p>}
         {list.slice(page * 8, page * 8 + 8).map((v) => (
           <div className="line bar" key={v.id}>

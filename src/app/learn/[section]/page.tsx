@@ -1,3 +1,4 @@
+import StudioHeader from '@/components/StudioHeader';
 import { LearningLoader } from '@/components/LearningLoader';
 import Rehearsal from '@/components/Rehearsal';
 import { Suspense } from 'react';
@@ -56,12 +57,14 @@ async function Section({ params, searchParams }: Props) {
   if (section === 'resources')
     return (
       <>
-        <h1>Resources</h1>
+        <StudioHeader label="Study library" title="Resources">
+          Choose a workshop, look up a rule or revisit your previous work.
+        </StudioHeader>
         <p>
           Use these workshops to review a topic, then{' '}
           <Link href="/learn/plan">return to your plan →</Link>
         </p>
-        <div className="en-split">
+        <div className="en-split resourceLinks">
           {[
             ['Reading workshop', '/learn?tab=reading'],
             ['Writing coach', '/learn?tab=writing'],
@@ -77,9 +80,10 @@ async function Section({ params, searchParams }: Props) {
             ['Placement and skills lab', '/lab'],
             ['Scheduled reviews', '/study'],
             ['Previous work', '/history'],
-          ].map(([title, to]) => (
+          ].map(([title, to], i) => (
             <Link className="box" href={to} key={to}>
-              {title} →
+              <span>{String(i + 1).padStart(2, '0')}</span>
+              {title} <b>↗</b>
             </Link>
           ))}
         </div>
@@ -132,18 +136,22 @@ async function Section({ params, searchParams }: Props) {
     );
     return (
       <>
-        <h1>Exam preparation</h1>
+        <StudioHeader label="Exam pathways" title="Exam preparation">
+          Choose a focused exercise or try a timed rehearsal. Practice results are unofficial.
+        </StudioHeader>
         <Link href="/learn/rehearsal">Resume or review timed rehearsals →</Link>
-        <p>
-          Original task practice. Timers and feedback help you rehearse individual skills. These are
-          not full mock exams or official score predictions.
-        </p>
-        <div className="en-split">
+        <div className="en-split examGrid">
           {exams.slice(1).map((e, i) => (
             <section className="box" key={e}>
-              <small>{listings.filter((t) => t.path === e).length} exercises</small>
+              <div className="bar">
+                <span className="levelTag">{e.split(' ')[0]}</span>
+                <small>
+                  {listings.filter((t) => t.path === e).length} exercises ·{' '}
+                  {String(history.rows.find((r) => r.path === e)?.n || 0)} submitted activities
+                </small>
+              </div>
               <h2>{e}</h2>
-              <p>{String(history.rows.find((r) => r.path === e)?.n || 0)} submitted activities</p>
+
               <p>{guides[i + 1]}</p>
               <p>
                 <Link className="go" href={'/learn/rehearsal?path=' + encodeURIComponent(e)}>
@@ -272,14 +280,21 @@ async function Section({ params, searchParams }: Props) {
     const next = all.slice(first).find((t) => !d.passed.includes(t.id));
     return (
       <>
-        <h1>Learn English</h1>
-        <p>
-          Each objective question needs a correct response. For speaking and writing, aim for at
-          least 2 out of 4 in each language criterion. Ungraded responses remain available for
-          review. These are internal practice milestones.
-        </p>
+        <StudioHeader label="CEFR course" title="Learn English">
+          {units.length} lessons across {lessons.length} levels ·{' '}
+          {all.filter((t) => d.passed.includes(t.id)).length} of {all.length} milestones met
+        </StudioHeader>
+        <details className="courseHelp">
+          <summary>How milestones work</summary>
+          <p>
+            Each objective question needs a correct response. For speaking and writing, aim for at
+            least 2 out of 4 in each language criterion. Ungraded responses remain available for
+            review. These are internal practice milestones.
+          </p>
+        </details>
         {next ? (
-          <section className="spot">
+          <section className="spot dailyPick">
+            <small>Continue your course</small>
             <h2>
               Next lesson · {next.level} · {next.name}
             </h2>
@@ -294,15 +309,20 @@ async function Section({ params, searchParams }: Props) {
         {lessons.map((l) => {
           const group = all.filter((q) => q.level === l.level);
           return (
-            <details key={l.level} className="box" open={next?.level === l.level}>
+            <details key={l.level} className="box courseLevel" open={next?.level === l.level}>
               <summary>
-                {l.level} · {group.filter((t) => d.passed.includes(t.id)).length}/{group.length}{' '}
-                milestones
+                <span className="levelTag">{l.level}</span> {l.title} ·{' '}
+                {group.filter((t) => d.passed.includes(t.id)).length}/{group.length} milestones{' '}
+                <progress
+                  aria-label={l.level + ' milestones'}
+                  value={group.filter((t) => d.passed.includes(t.id)).length}
+                  max={group.length}
+                />
               </summary>
               {units
                 .filter((m) => m.level === l.level)
                 .map((m, i) => (
-                  <article key={m.prefix}>
+                  <article className="learnUnit" key={m.prefix}>
                     <h2>
                       Lesson {i + 1} · {m.name}
                     </h2>
