@@ -58,9 +58,7 @@ global.fetch = async (url, options) => {
     const answer =
       audio && input.includes('Phonetic audit')
         ? {
-            issues: [
-              { position: 5, word: 'volunteers', sound: 'vol un tees', verdict: 'different' },
-            ],
+            issues: [{ position: 5, word: 'volunteers', sound: 'vol un tees' }],
           }
         : audio
           ? {
