@@ -45,6 +45,12 @@ async function main() {
       channel: process.env.BROWSER_CHANNEL || 'msedge',
     });
     const p = await browser.newPage();
+    const prefetched = new Set();
+    p.on('request', (req) => {
+      const headers = req.headers();
+      if (headers.rsc && !headers['next-router-prefetch'] && !headers['next-router-segment-prefetch'])
+        prefetched.add(new URL(req.url()).pathname);
+    });
     p.setDefaultTimeout(20000);
     const errors = [];
     p.on('pageerror', (e) => errors.push(e.message));
@@ -160,6 +166,8 @@ async function main() {
       else await p.waitForURL('**/learn');
     }
     await p.getByText('No grade yet · 0 completed', { exact: false }).first().waitFor();
+    for (let n = 0; n < 50 && !prefetched.has('/learn/plan'); n++) await pause(100);
+    assert.ok(prefetched.has('/learn/plan'), 'Dashboard should request the study plan before click');
     const links = await p
       .locator('a[href^="/"]')
       .evaluateAll((els) => Array.from(new Set(els.map((a) => a.href))));

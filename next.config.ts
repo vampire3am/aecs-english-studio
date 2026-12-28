@@ -3,7 +3,8 @@ import type { NextConfig } from "next";
 const nextConfig: NextConfig = {
   /* config options here */
   cacheComponents: true,
-  partialPrefetching: true,
+  // Allow selected student links to prefetch the authenticated page beyond Suspense.
+  partialPrefetching: false,
   turbopack: {
     rules: {
       "*.css": {
