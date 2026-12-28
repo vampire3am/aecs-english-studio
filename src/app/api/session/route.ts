@@ -17,8 +17,10 @@ const input = z.discriminatedUnion('action', [
     action: z.literal('begin'),
     id: z.string().max(80),
     timed: z.boolean(),
+    after: z.string().uuid().optional(),
     series: z.string().uuid().optional(),
   }),
+  z.object({ action: z.literal('activate'), key: z.string().uuid() }),
   z.object({
     action: z.literal('finish'),
     key: z.string().uuid(),
@@ -47,6 +49,42 @@ export const POST = guarded('session', async (req) => {
     data = input.safeParse(await req.json());
   if (!data.success) return fail('Provide a valid response.');
   const d = data.data;
+  type Prepared = Item & {
+    after?: string;
+    started: number | null;
+    limit: number;
+    focus: string;
+    evidence: number;
+  };
+  function present(key: string, q: Prepared) {
+    if (q.started === null) return Response.json({ key, activate: true });
+    return Response.json({
+      key,
+      limit: q.limit,
+      speech: q.type === 'Read aloud' && user!.age >= 18 && available(),
+      tip: q.tip,
+      focus: q.focus,
+      evidence: q.evidence,
+      prompt: q.prompt,
+      table: q.table,
+      audio: q.audio,
+      options: q.options ? shuffled(q.options) : undefined,
+      order: q.answer?.includes('|') || false,
+    });
+  }
+  if (d.action === 'activate') {
+    // Only the first activation starts the clock. Retries may not extend it.
+    const ready = (
+      await db.execute(sql`update assessments a set spec=case when a.spec->>'started' is null then a.spec||jsonb_build_object('started',${Date.now()}::bigint) else a.spec end
+    where a.key=${d.key} and a.student_id=${id} and a.result is null and a.created_at>now()-interval '1 day'
+    and exists(select 1 from assessments p where p.key=a.spec->>'after' and p.student_id=a.student_id and p.submitted is not null) returning spec::text`)
+    ).rows[0];
+    if (!ready) return fail('Complete the previous question first.', 409);
+    const spec = JSON.parse(String(ready.spec)) as Prepared;
+    const remaining = spec.limit - Math.floor((Date.now() - Number(spec.started)) / 1000);
+    if (remaining <= 0) return fail('This attempt expired. Start again.', 410);
+    return present(d.key, { ...spec, limit: remaining });
+  }
   if (d.action === 'begin') {
     const template = bank.find((t) => t.id === d.id);
     if (!template) return fail('Unknown task.');
@@ -58,65 +96,100 @@ export const POST = guarded('session', async (req) => {
     }
     if (user.age < threshold) return fail('AI activities are unavailable for this age group.', 403);
     if (!available()) return fail('Gemini is not configured. Contact your teacher.', 503);
-    let q;
-    try {
-      q = await newQuestion(id, template);
-    } catch (error) {
-      if (error instanceof Error && error.message === 'Daily allowance reached')
-        return fail('Daily AI allowance reached. Please try again tomorrow.', 429);
-      return fail('Gemini could not prepare a new question. Please try again.', 503);
-    }
-    let audio;
-    if (q.script)
-      try {
-        audio = wav(
-          await generate(
-            'listening',
-            'Read the following text aloud once at a natural pace. ' + q.script,
-            true,
-          ),
-        );
-      } catch {
-        return fail('Gemini could not produce audio for this question. Please try again.', 503);
+    const lock = 'next:' + id + ':' + d.after;
+    if (d.after) {
+      if (d.series) return fail('Invalid set.', 400);
+      const prior = (
+        await db.execute(sql`select p.submitted,child.key, child.spec::text cached,
+       (select hits from limits where key=${'provider:' + id} and expires>now()) used
+       from assessments p left join assessments child on child.student_id=p.student_id and child.spec->>'after'=p.key
+       where p.student_id=${id} and p.key=${d.after} and p.created_at>now()-interval '1 day'
+       and p.spec ? 'id' and p.spec->>'started' is not null and p.spec->>'series' is null
+       and (p.spec->>'after' is null or exists(select 1 from assessments a where a.key=p.spec->>'after' and a.student_id=p.student_id and a.submitted is not null)) limit 1`)
+      ).rows[0];
+      if (!prior) return fail('Unknown practice set.', 409);
+      if (prior.cached) {
+        const item = JSON.parse(String(prior.cached)) as Prepared;
+        if (item.id !== d.id || !!item.limit !== d.timed)
+          return fail('Different question already prepared.', 409);
+        return present(String(prior.key), item);
       }
-    const key = crypto.randomUUID(),
-      started = Date.now(),
-      limit = d.timed || d.series ? q.seconds || q.minutes * 60 : 0;
-    const spec = { ...q, started, limit, series: d.series };
-    if (d.series) {
-      const startedSet = await db.execute(
-        sql`with held as(update rehearsals set active=${key} where key=${d.series} and student_id=${id} and sequence->>position=${q.id} and finished is null returning student_id) insert into assessments(key,student_id,kind,spec) select ${key},student_id,${q.skill},${JSON.stringify(spec)}::jsonb from held returning key`,
-      );
-      if (!startedSet.rows.length) return fail('Refresh your rehearsal.', 409);
-    } else await db.insert(runs).values({ key, studentId: id, kind: q.skill, spec });
-    return Response.json({
-      key,
-      limit,
-      speech: q.type === 'Read aloud' && user.age >= 18 && available(),
-      tip: q.tip,
-      focus: q.focus,
-      evidence: q.evidence,
-      prompt: q.prompt,
-      table: q.table,
-      audio,
-      options: q.options ? shuffled(q.options) : undefined,
-      order: q.answer?.includes('|') || false,
-    });
+      // Keep the last calls for scoring and consented pronunciation feedback.
+      if (
+        !prior.submitted &&
+        Number(prior.used || 0) + (template.script ? 2 : 1) + 3 >
+          Number(process.env.AI_DAILY_CALLS || 40)
+      )
+        return Response.json({ deferred: true });
+      if (!(await consume(lock, 1, 180)))
+        return fail('Next question is already being prepared. Try again shortly.', 409);
+    }
+    let stored = false;
+    try {
+      let q;
+      try {
+        q = await newQuestion(id, template);
+      } catch (error) {
+        if (error instanceof Error && error.message === 'Daily allowance reached')
+          return fail('Daily AI allowance reached. Please try again tomorrow.', 429);
+        return fail('Gemini could not prepare a new question. Please try again.', 503);
+      }
+      let audio;
+      if (q.script)
+        try {
+          audio = wav(
+            await generate(
+              'listening',
+              'Read the following text aloud once at a natural pace. ' + q.script,
+              true,
+            ),
+          );
+        } catch {
+          return fail('Gemini could not produce audio for this question. Please try again.', 503);
+        }
+      const key = crypto.randomUUID(),
+        started = Date.now(),
+        limit = d.timed || d.series ? q.seconds || q.minutes * 60 : 0;
+      const spec = {
+        ...q,
+        started: d.after && limit ? null : started,
+        limit,
+        series: d.series,
+        after: d.after,
+        audio: d.after ? audio : undefined,
+      };
+      if (d.series) {
+        const startedSet = await db.execute(
+          sql`with held as(update rehearsals set active=${key} where key=${d.series} and student_id=${id} and sequence->>position=${q.id} and finished is null returning student_id) insert into assessments(key,student_id,kind,spec) select ${key},student_id,${q.skill},${JSON.stringify(spec)}::jsonb from held returning key`,
+        );
+        if (!startedSet.rows.length) return fail('Refresh your rehearsal.', 409);
+      } else await db.insert(runs).values({ key, studentId: id, kind: q.skill, spec });
+      stored = true;
+      return present(key, { ...spec, audio });
+    } finally {
+      if (d.after && !stored) await db.execute(sql`delete from limits where key=${lock}`);
+    }
   }
   const row = (
     await db.execute(
-      sql`select spec::text,result::text from assessments where student_id=${id} and key=${d.key} and spec ? 'id'`,
+      sql`select spec::text,result::text,(select extract(epoch from p.submitted)*1000 from assessments p where p.key=a.spec->>'after' and p.student_id=a.student_id) prior from assessments a where student_id=${id} and key=${d.key} and spec ? 'id'`,
     )
   ).rows[0];
   if (!row) return fail('Task not found.', 404);
   if (row.result) return Response.json(JSON.parse(String(row.result)));
   const q = JSON.parse(String(row.spec)) as Item & {
+    after?: string;
     series?: string;
     acoustic?: Mark['acoustic'];
     pending?: { response: string; seconds: number };
     started: number;
     limit: number;
   };
+  if (q.after) {
+    if (!q.started || !row.prior)
+      return fail('Open the question after completing the previous one.', 409);
+    q.started = Math.max(q.started, Number(row.prior));
+  }
   if (
     q.series &&
     !(
@@ -241,7 +314,7 @@ export const POST = guarded('session', async (req) => {
   });
   const encoded = JSON.stringify(result);
   const saved =
-    await db.execute(sql`with advance as(update rehearsals set position=position+1,active=null,finished=case when position+1=jsonb_array_length(sequence) then now() end where active=${d.key} and key=${q.series || ''} and student_id=${id} returning finished,path),done as(update assessments set spec=spec-'pending',result=${encoded}::jsonb,submitted=now() where key=${d.key} and student_id=${id} and result is null and (${!q.series} or exists(select 1 from advance)) returning student_id),
+    await db.execute(sql`with advance as(update rehearsals set position=position+1,active=null,finished=case when position+1=jsonb_array_length(sequence) then now() end where active=${d.key} and key=${q.series || ''} and student_id=${id} returning finished,path),done as(update assessments set spec=spec-'pending'-'audio',result=${encoded}::jsonb,submitted=now() where key=${d.key} and student_id=${id} and result is null and (${!q.series} or exists(select 1 from advance)) returning student_id),
 audio_mistake as(insert into notebook(student_id,ref,entry) select student_id,${audioRef},${audioEntry}::jsonb from done where ${retry} on conflict(student_id,ref) do update set misses=notebook.misses+1,resolved=false,entry=excluded.entry,updated=now()),
 audio_fixed as(update notebook set resolved=true,updated=now() where student_id in(select student_id from done) and ref=${audioRef} and ${!!audio && !retry} and not resolved),
 mistake as(insert into notebook(student_id,ref,entry) select student_id,${q.id},${encoded}::jsonb from done where ${correct < total || !!needsReview} on conflict(student_id,ref) do update set misses=notebook.misses+1,resolved=false,entry=excluded.entry,updated=now()),

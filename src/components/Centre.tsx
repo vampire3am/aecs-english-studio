@@ -25,6 +25,7 @@ type Open = Question & {
   order: boolean;
   end: number;
 };
+type Ticket = Open | { activate: true; key: string } | { deferred: true };
 type Step = { pending?: boolean; q: Open; text: string; result?: Mark };
 export function Feedback({ r }: { r: Mark }) {
   return (
@@ -103,6 +104,9 @@ export default function Centre({
     [error, warn] = useState(''),
     [left, tick] = useState(0);
   const router = useRouter();
+  const ahead = useRef<{ after: string; task: Promise<Ticket | null> } | null>(null);
+  const [readyFor, markReady] = useState('');
+
   const step = steps[index],
     q = step?.q,
     activeKey = q?.key;
@@ -143,6 +147,31 @@ export default function Centre({
       recording.current?.stop();
     };
   }, [q, step?.result]);
+  const upcoming = queue[index + 1];
+  const alreadyOpened = !!steps[index + 1];
+  useEffect(() => {
+    if (!activeKey || series || !upcoming || alreadyOpened || ahead.current?.after === activeKey)
+      return;
+    const prepare = () => {
+      if (document.hidden || ahead.current?.after === activeKey) return;
+      const task = post<Ticket>(
+        { action: 'begin', id: upcoming.id, timed, after: activeKey },
+        'session',
+      )
+        .then((ticket) => {
+          if (!('deferred' in ticket) && ahead.current?.after === activeKey) markReady(activeKey);
+          return ticket;
+        })
+        .catch(() => null);
+      ahead.current = { after: activeKey, task };
+    };
+    const timer = setTimeout(prepare, 650);
+    document.addEventListener('visibilitychange', prepare);
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener('visibilitychange', prepare);
+    };
+  }, [activeKey, upcoming, alreadyOpened, timed, series]);
   function speak() {
     const w = window as Window & {
       SpeechRecognition?: new () => Recognition;
@@ -192,8 +221,25 @@ export default function Centre({
     wait(true);
     warn('');
     try {
-      const item = items[i],
-        opened = await post<Open>({ action: 'begin', id: item.id, timed, series }, 'session');
+      const item = items[i];
+      const after = i ? steps[i - 1].q.key : undefined;
+      const warm = after && ahead.current?.after === after ? ahead.current.task : null;
+      let ticket = warm ? await warm : null;
+      if (!ticket || 'deferred' in ticket) {
+        const task = post<Ticket>(
+          { action: 'begin', id: item.id, timed, series, after },
+          'session',
+        );
+        if (after) ahead.current = { after, task: task.catch(() => null) };
+        ticket = await task;
+      }
+      if ('deferred' in ticket) throw Error('Finish the current question before continuing.');
+      const opened =
+        'activate' in ticket
+          ? await post<Open>({ action: 'activate', key: ticket.key }, 'session')
+          : ticket;
+      ahead.current = null;
+
       const s = { q: { ...item, ...opened, end: Date.now() + opened.limit * 1000 }, text: '' };
       save(i ? [...steps, s] : [s]);
       setQueue(items);
@@ -247,7 +293,9 @@ export default function Centre({
                 steps.every((s) => s.result) ||
                 confirm('Leave practice? Unsubmitted answers will be lost.')
               ) {
+                ahead.current = null;
                 save([]);
+                setQueue([]);
                 warn('');
               }
             }}
@@ -412,6 +460,11 @@ export default function Centre({
               </>
             ))}
           {step.result && <Feedback r={step.result} />}
+          {upcoming && !alreadyOpened && readyFor === activeKey && (
+            <small className="nextReady" role="status">
+              ✓ Next question ready
+            </small>
+          )}
           {message}
           {step.result && !series && index === queue.length - 1 && (
             <button disabled={busy} className="quiet" onClick={() => begin([queue[index]])}>

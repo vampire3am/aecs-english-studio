@@ -359,6 +359,34 @@ async function main() {
       .getByText(/Accuracy ·/)
       .first()
       .waitFor();
+    await p.goto(url + '/learn/practice');
+    await p.locator('.practiceBuilder input[type=search]').fill('Scanning');
+    await p.locator('.practiceBuilder select').last().selectOption('2');
+    const openings = [];
+    const record = (r) => {
+      if (
+        r.url().endsWith('/api/session') &&
+        r.method() === 'POST' &&
+        r.postDataJSON().action === 'begin'
+      )
+        openings.push(r.postDataJSON());
+    };
+    p.on('request', record);
+    await p.locator('.practiceBuilder .btn').click();
+    await p.locator('.nextReady').waitFor();
+    assert.equal(openings.length, 2);
+    assert.ok(openings[1].after);
+    await p.getByLabel('My sister').check();
+    await p.getByText('Submit answer').click();
+    await p.getByRole('button', { name: 'Next question', exact: true }).click();
+    await p.getByText(/Question 2 of 2/).waitFor();
+    await p.getByLabel('My sister').check();
+    await p.getByText('Submit answer').click();
+    await p.getByText('See progress').waitFor();
+    await pause(800);
+    assert.equal(openings.length, 2);
+    p.off('request', record);
+    console.log('Two-question set, one background request, no duplicate or extra request');
     await openTask('unit0s');
     await p.getByText('Record for myself').click();
     await p.getByText('Stop recording').waitFor();
