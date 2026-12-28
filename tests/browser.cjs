@@ -168,6 +168,10 @@ async function main() {
     await p.goto(url + '/learn/practice', { waitUntil: 'commit' });
     await p.locator('.learning-wait:visible').waitFor();
     await p.locator('.learning-wait:visible').getByText('Opening your workspace').waitFor();
+    assert.deepEqual(await p.locator('.learning-wait:visible').boundingBox(), {
+      x: 0, y: 0, width: 390, height: 820,
+    });
+    assert.equal(await p.locator('.desk aside:visible, .wait-list, .wait-grid').count(), 0);
     assert.ok(await p.locator('.paper-wing:visible').isVisible());
     assert.ok((await p.locator('.paper-wing:visible').boundingBox()).width > 50);
     assert.equal(

@@ -1,5 +1,4 @@
 import SlowLoading from './SlowLoading';
-import Workspace from './Workspace';
 
 export function LearningLoader() {
   return (
@@ -27,31 +26,7 @@ export function LearningLoader() {
         <div className="flight-track" aria-hidden="true" />
       </div>
       <SlowLoading />
-      <div className="wait-grid" aria-hidden="true">
-        {[0, 1, 2, 3].map((i) => (
-          <div key={i}>
-            <i />
-            <i />
-            <i />
-          </div>
-        ))}
-      </div>
-      <div className="wait-list" aria-hidden="true">
-        {[0, 1, 2].map((i) => (
-          <div key={i}>
-            <i />
-            <i />
-            <i />
-          </div>
-        ))}
-      </div>
     </div>
   );
 }
-export default function LoadingWorkspace() {
-  return (
-    <Workspace>
-      <LearningLoader />
-    </Workspace>
-  );
-}
+export default LearningLoader;
