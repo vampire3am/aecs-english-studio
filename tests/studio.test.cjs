@@ -24,6 +24,7 @@ test('student progress and grading on a disposable database', { timeout: 75000 }
         DATABASE_URL: 'postgresql://local:local@db.audit.invalid/test',
         AUTH_SECRET: secret,
         GEMINI_API_KEY: 'test-only',
+        AI_DAILY_CALLS: '120',
         GOOGLE_GENERATIVE_AI_API_KEY: '',
         RESEND_API_KEY: 'test-only',
         APP_URL: 'http://localhost:3469',
@@ -293,7 +294,11 @@ test('student progress and grading on a disposable database', { timeout: 75000 }
   const insight = await api('journey', { action: 'insight' });
   assert.ok(insight.item && insight.evidence);
   assert.ok((await render('progress')).includes('AI text review'));
-  assert.equal((await finish(await begin('unit0r'), 'My sister')).correct, 1);
+  const retry = await begin('unit0r');
+  assert.notEqual(missed.prompt, retry.prompt);
+  assert.equal(retry.focus, 'Guided review');
+  assert.ok(retry.evidence > 0);
+  assert.equal((await finish(retry, 'My sister')).correct, 1);
   assert.ok((await render('notebook')).includes('Reviewed'));
   const progress = await render('progress');
   assert.match(progress, /Plan progress · (?:<!-- -->)?2/);
@@ -331,8 +336,7 @@ test('student progress and grading on a disposable database', { timeout: 75000 }
   assert.ok((await begin('unit1l')).audio.startsWith('data:audio/wav'));
   const listening = await begin('unit0l');
   assert.ok(listening.audio && !listening.script);
-  assert.match(listening.audio, /^\/listening\/[a-f0-9]+\.mp3$/);
-  assert.ok((await fetch(new URL(listening.audio, url))).ok);
+  assert.ok(listening.audio.startsWith('data:audio/wav'));
   assert.equal((await finish(listening, 'Sunday')).correct, 1);
   for (const task of ['unit0w', 'unit0s', 'ielts3a', 'ielts4a', 'toefl2'])
     assert.equal((await finish(await begin(task), 'I walk every day.')).review.task, 4);

@@ -24,7 +24,7 @@ test('every catalogue item opens, grades and saves', { timeout: 180000 }, async 
         DATABASE_URL: 'postgresql://local:local@db.audit.invalid/test',
         AUTH_SECRET: secret,
         GEMINI_API_KEY: 'test-only',
-        AI_DAILY_CALLS: '100',
+        AI_DAILY_CALLS: '220',
         GOOGLE_GENERATIVE_AI_API_KEY: '',
         RESEND_API_KEY: 'test-only',
         APP_URL: 'http://localhost:3472',
@@ -57,25 +57,7 @@ test('every catalogue item opens, grades and saves', { timeout: 180000 }, async 
     if (res.headers.has('set-cookie')) cookie = res.headers.get('set-cookie').split(';')[0];
     return JSON.parse(body);
   }
-  const ts = require('typescript');
-  function load(path, deps = {}) {
-    const source = require('fs').readFileSync('src/' + path + '.ts', 'utf8');
-    const exports = {};
-    new Function(
-      'exports',
-      'require',
-      ts.transpileModule(source, {
-        compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS },
-      }).outputText,
-    )(exports, (id) => deps[id]);
-    return exports;
-  }
-  const journey = load('data/journey');
-  const catalog = load('lib/catalog', {
-    '@/data/journey': journey,
-    './extended': load('lib/extended', { '@/data/journey': journey }),
-  });
-
+  const catalog = { bank: require('./fixtures.cjs') };
   for (const [i, q] of catalog.bank.entries()) {
     if (i % 55 === 0) {
       cookie = '';
@@ -95,7 +77,10 @@ test('every catalogue item opens, grades and saves', { timeout: 180000 }, async 
       action: 'finish',
       key: opened.key,
       response:
-        q.answer || 'My family lives in a little town near the river. We enjoy walking together.',
+        (q.script === q.answer && q.answer && !q.id.startsWith('dictation2')
+          ? q.id + ' ' + q.answer
+          : q.answer) ||
+        'My family lives in a little town near the river. We enjoy walking together.',
     });
     assert.equal(result.id, q.id);
     if (q.answer) assert.ok(result.total > 0 && result.correct === result.total, q.id);

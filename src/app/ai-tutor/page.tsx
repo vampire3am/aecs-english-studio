@@ -1,13 +1,26 @@
 import { PublicPage, Intro, More } from '@/components/PublicStudio';
 import Trial from '@/components/Trial';
+import { getStudentSession } from '@/lib/auth';
+import { redirect } from 'next/navigation';
+import { Suspense } from 'react';
+async function DirectTutor() {
+  if (await getStudentSession()) redirect('/learn/tutor');
+  return null;
+}
 export const metadata = { title: 'AI English tutor | AECS English' };
 export default function TutorGuide() {
   return (
     <PublicPage>
-      <Intro label="AI English tutor" title="Ask a better question.">
+      <Suspense fallback={null}>
+        <DirectTutor />
+      </Suspense>
+      <Intro label="AI English tutor" title="What would you like to practise?">
         Bring a sentence, a tricky word or a recent mistake. Your Gemini tutor can use your goals
         and recent practice to tailor its explanation.
       </Intro>
+      <div className="wrap">
+        <More href="/learn/tutor">Sign in to chat with Gemini</More>
+      </div>
       <section className="wrap blockAir flow">
         <div>
           <span className="stamp">Example exchange</span>

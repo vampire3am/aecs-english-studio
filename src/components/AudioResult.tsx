@@ -1,3 +1,32 @@
+'use client';
+import { useState } from 'react';
+function HearWord({ word }: { word: string }) {
+  const [error, setError] = useState(false);
+  return (
+    <>
+      <button
+        type="button"
+        className="quiet"
+        onClick={() => {
+          if (!window.speechSynthesis) {
+            setError(true);
+            return;
+          }
+          const speech = new SpeechSynthesisUtterance(word);
+          speech.lang = 'en-US';
+          speech.rate = 0.75;
+          speech.onerror = () => setError(true);
+          speech.onstart = () => setError(false);
+          window.speechSynthesis.cancel();
+          window.speechSynthesis.speak(speech);
+        }}
+      >
+        Hear {word}
+      </button>
+      {error && <p role="status">Speech playback is unavailable on this device.</p>}
+    </>
+  );
+}
 import type { Mark } from '@/data/journey';
 const cues: Record<string, string> = {
   despite: 'dih-SPYTE · Stress the second syllable. Finish with a light t.',
@@ -63,7 +92,9 @@ export function AudioResult({ report: r }: { report: NonNullable<Mark['acoustic'
                       : 'Unclear sound'}
                 </small>
                 <h3>Try “{d.word}”</h3>
-                {Object.hasOwn(cues, d.word) && (
+                {!Object.hasOwn(cues, d.word) ? (
+                  <HearWord word={d.word} />
+                ) : (
                   <>
                     <p>{cues[d.word]}</p>
                     <audio

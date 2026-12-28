@@ -31,8 +31,8 @@ const paths = [
     icon: MessagesSquare,
     name: 'AI English tutor',
     copy: 'Ask why a sentence sounds off. Get a clear explanation and a new exercise to try.',
-    link: '/ai-tutor',
-    cta: 'See how tutoring works',
+    link: '/learn/tutor',
+    cta: 'Ask the AI tutor',
   },
 ];
 const questions = [

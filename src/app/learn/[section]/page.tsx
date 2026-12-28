@@ -156,7 +156,7 @@ async function renderPage({ params, searchParams }: Props) {
               <div className="bar">
                 <span className="levelTag">{e.split(' ')[0]}</span>
                 <small>
-                  {listings.filter((t) => t.path === e).length} exercises ·{' '}
+                  {listings.filter((t) => t.path === e).length} task templates ·{' '}
                   {String(history.rows.find((r) => r.path === e)?.n || 0)} submitted activities
                 </small>
               </div>
@@ -237,15 +237,16 @@ async function renderPage({ params, searchParams }: Props) {
       exams.find((e) => e === q.path) ||
       listings.find((t) => t.id === q.item)?.path ||
       (q.skill ? exams[0] : undefined);
-    const target =
-      direct ||
-      String(
-        (
+    const goals = q.item
+      ? undefined
+      : (
           await db.execute(
-            sql`select preferences->>'path' as path from learning_goals where student_id=${id}`,
+            sql`select preferences->>'path' as path, preferences->>'level' as level from learning_goals where student_id=${id}`,
           )
-        ).rows[0]?.path || exams[0],
-      );
+        ).rows[0];
+    const target = direct || String(goals?.path || exams[0]);
+    const preferred =
+      q.level || (target === exams[0] || target === 'CEFR' ? goals?.level : undefined);
     return (
       <Centre
         pronunciation={
@@ -259,7 +260,7 @@ async function renderPage({ params, searchParams }: Props) {
         path={target}
         level={
           listings.find(
-            (t) => t.path === target && t.level === q.level && (!q.skill || q.skill === t.skill),
+            (t) => t.path === target && t.level === preferred && (!q.skill || q.skill === t.skill),
           )?.level
         }
         skill={listings.find((t) => t.path === target && t.skill === q.skill)?.skill}
@@ -290,7 +291,7 @@ async function renderPage({ params, searchParams }: Props) {
     const next = all.slice(first).find((t) => !d.passed.includes(t.id));
     return (
       <>
-        <StudioHeader label="CEFR course" title="Learn English">
+        <StudioHeader label="CEFR course · Gemini practice" title="Learn English">
           {units.length} lessons across {lessons.length} levels ·{' '}
           {all.filter((t) => d.passed.includes(t.id)).length} of {all.length} milestones met
         </StudioHeader>

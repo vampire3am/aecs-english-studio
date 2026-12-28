@@ -17,6 +17,8 @@ type Recognition = {
   lang: string;
 };
 type Open = Question & {
+  focus: string;
+  evidence: number;
   speech?: boolean;
   key: string;
   limit: number;
@@ -92,7 +94,7 @@ export default function Centre({
     [term, find] = useState(''),
     [page, jump] = useState(0),
     [timed, time] = useState(preset),
-    [count, size] = useState(preset ? 2 : 1),
+    [count, size] = useState(preset ? 2 : 10),
     [guided, guide] = useState(!preset);
   const [queue, setQueue] = useState<Listing[]>([]),
     [steps, save] = useState<Step[]>([]),
@@ -177,6 +179,15 @@ export default function Centre({
           .includes(term.trim().toLowerCase()),
     )
     .sort((a, b) => Number(b.id === initial) - Number(a.id === initial));
+  function buildSet() {
+    if (preset) return begin(list.slice(0, count));
+    const pool = [...list];
+    for (let i = pool.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [pool[i], pool[j]] = [pool[j], pool[i]];
+    }
+    return begin(Array.from({ length: count }, (_, i) => pool[i % pool.length]));
+  }
   async function begin(items: Listing[], i = 0) {
     wait(true);
     warn('');
@@ -210,7 +221,14 @@ export default function Centre({
       wait(false);
     }
   }
-  const message = <p role="status">{busy ? 'Working…' : error}</p>;
+  const message = busy ? (
+    <div className="aiPending" role="status">
+      <div className="flight-track" />
+      {q && !step.result ? 'Checking your answer…' : 'Gemini is preparing your next question…'}
+    </div>
+  ) : error ? (
+    <p role="alert">{error}</p>
+  ) : null;
   if (q) {
     const parts = step.text ? step.text.split('|') : [];
     return (
@@ -234,6 +252,18 @@ export default function Centre({
           >
             Exit practice
           </button>
+        </div>
+        <div className="aiMode">
+          <b>Gemini · {q.level}</b>
+          <span>
+            {q.focus} ·{' '}
+            {q.evidence
+              ? 'Based on ' +
+                q.evidence +
+                ' recent scored ' +
+                (q.evidence === 1 ? 'attempt' : 'attempts')
+              : 'Starting at this task’s level'}
+          </span>
         </div>
         <progress value={steps.filter((s) => s.result).length} max={queue.length} />
         <section className="box">
@@ -276,7 +306,9 @@ export default function Centre({
               <tbody>
                 {q.table.map((row, i) => (
                   <tr key={i}>
-                    {row.map((v) => (i ? <td key={v}>{v}</td> : <th key={v}>{v}</th>))}
+                    {row.map((v, j) =>
+                      i ? <td key={i + '-' + j}>{v}</td> : <th key={i + '-' + j}>{v}</th>,
+                    )}
                   </tr>
                 ))}
               </tbody>
@@ -378,6 +410,11 @@ export default function Centre({
             ))}
           {step.result && <Feedback r={step.result} />}
           {message}
+          {step.result && !series && index === queue.length - 1 && (
+            <button disabled={busy} className="quiet" onClick={() => begin([queue[index]])}>
+              New question · Same skill
+            </button>
+          )}
           <div className="bar">
             {index > 0 && (
               <button className="quiet" disabled={busy || active} onClick={() => move(index - 1)}>
@@ -428,7 +465,10 @@ export default function Centre({
           <h2>
             {chosen.type} · {chosen.name}
           </h2>
-          <p>Allow {chosen.minutes} minutes. Submit your answer for feedback.</p>
+          <p>
+            Gemini will create a new question for this task. Allow {chosen.minutes} minutes, then
+            submit for feedback.
+          </p>
           <div className="en-row">
             <label>
               <input type="checkbox" checked={timed} onChange={() => time(!timed)} /> Timed
@@ -457,8 +497,8 @@ export default function Centre({
     );
   return (
     <>
-      <StudioHeader title="Practice Centre" label="Question bank">
-        Choose a skill, then start a set or pick an individual task.
+      <StudioHeader title="Practice Centre" label="Gemini · Adaptive practice">
+        Choose a skill. Each new question uses your level and recent results.
       </StudioHeader>
       {initial && <p role="alert">This task is unavailable. Choose another below.</p>}
 
@@ -469,14 +509,14 @@ export default function Centre({
       )}
       <section className="box practiceBuilder">
         <div className="bar">
-          <h2>Build a set</h2>
+          <h2>Build a practice set</h2>
           <button
             className="resetSet"
             onClick={() => {
               find('');
               change({ path });
               jump(0);
-              size(1);
+              size(10);
               time(false);
               guide(true);
             }}
@@ -492,7 +532,15 @@ export default function Centre({
               key={s}
               aria-pressed={filters.skill === s}
               onClick={() => {
-                change({ path: filters.path, skill: filters.skill === s ? '' : s });
+                change({
+                  path: filters.path,
+                  skill: filters.skill === s ? '' : s,
+                  level: catalog.some(
+                    (v) => v.path === filters.path && v.skill === s && v.level === filters.level,
+                  )
+                    ? filters.level
+                    : '',
+                });
                 find('');
                 jump(0);
               }}
@@ -546,7 +594,7 @@ export default function Centre({
           <label>
             Questions
             <select value={count} onChange={(e) => size(Number(e.target.value))}>
-              {[1, 2, 3, 4, 5, 10, 20].map((n) => (
+              {[1, 2, 3, 4, 5, 10, 15, 20].map((n) => (
                 <option key={n}>{n}</option>
               ))}
             </select>
@@ -560,18 +608,18 @@ export default function Centre({
         </div>
         {message}
         <div className="bar">
-          <b>{list.length} tasks</b>
-          <button
-            className="btn"
-            disabled={busy || !list.length}
-            onClick={() => begin(list.slice(0, count))}
-          >
-            Start set · {Math.min(count, list.length)}
+          <span>{list.length} matching task formats</span>
+          <button className="btn" disabled={busy || !list.length} onClick={buildSet}>
+            Start set · {preset ? Math.min(count, list.length) : count}
           </button>
         </div>
       </section>
       <section className="box taskShelf">
-        <h2>Individual tasks</h2>
+        <h2>Choose a task format</h2>
+        <p>
+          Every attempt generates a fresh question. Listening and detailed feedback use extra AI
+          calls.
+        </p>
         {!list.length && <p>No match. Clear your search or change the pathway.</p>}
         {list.slice(page * 8, page * 8 + 8).map((v) => (
           <div className="line bar" key={v.id}>

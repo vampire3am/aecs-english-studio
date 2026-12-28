@@ -125,7 +125,9 @@ export async function structured<T>(
         feature,
         prompt,
         false,
-        ['assessment', 'phonetics', 'pronunciation', 'insight'].includes(feature)
+        ['assessment', 'phonetics', 'pronunciation', 'insight', 'adaptive', 'tutor'].includes(
+          feature,
+        )
           ? Object.fromEntries(
               Object.entries(z.toJSONSchema(schema, { target: 'draft-7' })).filter(
                 ([key]) => key !== '$schema',

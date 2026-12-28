@@ -674,3 +674,33 @@
 .work .tutorTask b {
   color: #194bb7;
 }
+
+.work .aiMode,
+.work .aiPending {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+  padding: 16px 18px;
+  margin: 16px 0;
+  background: #edf4ff;
+  color: #1b417e;
+  border: 1px solid #d4e4fe;
+  border-radius: 16px;
+  font-size: 14px;
+}
+.work .aiMode b {
+  color: #204bc0;
+}
+.work .aiPending .flight-track {
+  width: 68px;
+  background: #cfdefe;
+}
+.work .practiceBuilder .bar:last-child span {
+  font-size: 14px;
+  color: #3e5476;
+}
+.work .box table {
+  table-layout: fixed;
+  overflow-wrap: anywhere;
+}

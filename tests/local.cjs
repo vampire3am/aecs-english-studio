@@ -55,8 +55,27 @@ global.fetch = async (url, options) => {
         Buffer.from(audio.data, 'base64').toString('ascii', 0, 4) !== 'RIFF')
     )
       throw Error('Invalid audio');
+    let generated;
+    if (input.includes('Design ONE new English learning activity.')) {
+      const meta = JSON.parse(JSON.parse(input).contents[0].parts[0].text.split('\n').at(-1));
+      const q = require('./fixtures.cjs').find((item) => item.id === meta.task.id);
+      generated = {
+        prompt: q.prompt + ' · ' + meta.variation.slice(0, 8),
+        tip: q.tip,
+        choices: q.options,
+        answers: q.answer?.split('|'),
+        explanation: q.why,
+        table: q.table,
+        script:
+          q.script &&
+          (q.script === q.answer
+            ? (q.id.startsWith('dictation2') ? '' : q.id + ' ') + q.script
+            : q.script + ' ' + meta.variation.slice(0, 8)),
+      };
+    }
     const answer =
-      audio && input.includes('Phonetic audit')
+      generated ??
+      (audio && input.includes('Phonetic audit')
         ? {
             issues: [{ position: 5, word: 'volunteers', sound: 'vol un tees' }],
           }
@@ -131,9 +150,8 @@ global.fetch = async (url, options) => {
                               cohesion: 50,
                             },
                           }
-                        : {};
-    if (input.includes('We walk to the park every Sunday.') && input.includes('AUDIO'))
-      return Response.json({ error: { message: 'Test outage' } }, { status: 400 });
+                        : {});
+
     const part =
       input.includes('responseModalities') && input.includes('AUDIO')
         ? {

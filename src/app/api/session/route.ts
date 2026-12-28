@@ -1,4 +1,5 @@
-import { createHash } from 'node:crypto';
+import { newQuestion } from '@/lib/adaptive';
+import { threshold } from '@/lib/consent';
 import { sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { getDb } from '@/db';
@@ -47,13 +48,23 @@ export const POST = guarded('session', async (req) => {
   if (!data.success) return fail('Provide a valid response.');
   const d = data.data;
   if (d.action === 'begin') {
-    const q = bank.find((t) => t.id === d.id);
-    if (!q) return fail('Unknown task.');
+    const template = bank.find((t) => t.id === d.id);
+    if (!template) return fail('Unknown task.');
     if (d.series) {
       const check = await db.execute(
         sql`select key from rehearsals where student_id=${id} and key=${d.series} and finished is null and sequence->>position=${d.id}`,
       );
       if (!check.rows.length) return fail('Check your current rehearsal question.', 409);
+    }
+    if (user.age < threshold) return fail('AI activities are unavailable for this age group.', 403);
+    if (!available()) return fail('Gemini is not configured. Contact your teacher.', 503);
+    let q;
+    try {
+      q = await newQuestion(id, template);
+    } catch (error) {
+      if (error instanceof Error && error.message === 'Daily allowance reached')
+        return fail('Daily AI allowance reached. Please try again tomorrow.', 429);
+      return fail('Gemini could not prepare a new question. Please try again.', 503);
     }
     let audio;
     if (q.script)
@@ -66,8 +77,7 @@ export const POST = guarded('session', async (req) => {
           ),
         );
       } catch {
-        audio =
-          '/listening/' + createHash('sha256').update(q.script).digest('hex').slice(0, 16) + '.mp3';
+        return fail('Gemini could not produce audio for this question. Please try again.', 503);
       }
     const key = crypto.randomUUID(),
       started = Date.now(),
@@ -83,6 +93,9 @@ export const POST = guarded('session', async (req) => {
       key,
       limit,
       speech: q.type === 'Read aloud' && user.age >= 18 && available(),
+      tip: q.tip,
+      focus: q.focus,
+      evidence: q.evidence,
       prompt: q.prompt,
       table: q.table,
       audio,

@@ -8,7 +8,7 @@ const links = (
   <>
     <Link href="/pathways">Learn English</Link>
     <Link href="/exam-preparation">Exam preparation</Link>
-    <Link href="/ai-tutor">AI tutor</Link>
+    <Link href="/learn/tutor">AI tutor</Link>
     <Link href="/#sample">Try a lesson</Link>
     <Link href="/#faq">FAQ</Link>
   </>
@@ -61,7 +61,7 @@ export function Footer() {
         <AecsBrand />
         <Link href="/pathways">Courses</Link>
         <Link href="/exam-preparation">Exams</Link>
-        <Link href="/ai-tutor">AI tutor</Link>
+        <Link href="/learn/tutor">AI tutor</Link>
         <Link href="/courses">Skills</Link>
         <Link href="/#faq">FAQ</Link>
         <Link href="/privacy">Privacy</Link>

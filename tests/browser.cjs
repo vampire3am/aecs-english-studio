@@ -26,6 +26,7 @@ async function main() {
         APP_URL: url,
         AUTH_SECRET: randomUUID(),
         GEMINI_API_KEY: 'test-only',
+        AI_DAILY_CALLS: '120',
         RESEND_API_KEY: 'test-only',
         NODE_ENV: 'production',
       },
@@ -48,7 +49,11 @@ async function main() {
     const prefetched = new Set();
     p.on('request', (req) => {
       const headers = req.headers();
-      if (headers.rsc && !headers['next-router-prefetch'] && !headers['next-router-segment-prefetch'])
+      if (
+        headers.rsc &&
+        !headers['next-router-prefetch'] &&
+        !headers['next-router-segment-prefetch']
+      )
         prefetched.add(new URL(req.url()).pathname);
     });
     p.setDefaultTimeout(20000);
@@ -167,7 +172,10 @@ async function main() {
     }
     await p.getByText('No grade yet · 0 completed', { exact: false }).first().waitFor();
     for (let n = 0; n < 50 && !prefetched.has('/learn/plan'); n++) await pause(100);
-    assert.ok(prefetched.has('/learn/plan'), 'Dashboard should request the study plan before click');
+    assert.ok(
+      prefetched.has('/learn/plan'),
+      'Dashboard should request the study plan before click',
+    );
     const links = await p
       .locator('a[href^="/"]')
       .evaluateAll((els) => Array.from(new Set(els.map((a) => a.href))));
@@ -309,6 +317,9 @@ async function main() {
           await p.locator('.resetSet').click();
           assert.equal(await p.locator('select').nth(1).inputValue(), '');
           await p.locator('select').nth(1).selectOption('Reading');
+          assert.equal(await p.locator('.practiceBuilder select').last().inputValue(), '10');
+          await p.locator('.practiceBuilder input[type=search]').fill('Scanning');
+          await p.locator('.practiceBuilder select').last().selectOption('1');
           await p.getByText('Start set', { exact: false }).click();
           await p.locator('input[type=radio]').first().check();
           await p.getByText('Submit answer').click();
