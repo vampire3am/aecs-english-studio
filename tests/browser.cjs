@@ -48,6 +48,69 @@ async function main() {
     p.setDefaultTimeout(20000);
     const errors = [];
     p.on('pageerror', (e) => errors.push(e.message));
+    const publicPages = ['/', '/pathways', '/exam-preparation', '/ai-tutor'];
+    for (const width of [1440, 390, 320]) {
+      await p.setViewportSize({ width, height: 860 });
+      for (const path of publicPages) {
+        await p.goto(url + path);
+        await p.locator('main h1').waitFor();
+        await p.evaluate(() => document.fonts.ready);
+        if (path === '/') await p.locator('.arrival').waitFor({ state: 'hidden' });
+        if (process.env.AECS_SHOTS && width !== 320)
+          await p.screenshot({
+            path:
+              process.env.AECS_SHOTS +
+              '/public-' +
+              (path.slice(1) || 'home') +
+              '-' +
+              width +
+              '.png',
+            fullPage: true,
+          });
+        assert.ok(
+          await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1),
+          path + ' overflow ' + width,
+        );
+        if (path === '/pathways') assert.equal(await p.locator('main details').count(), 18);
+        if (path === '/exam-preparation') assert.equal(await p.locator('.courseLine').count(), 6);
+        assert.equal(await p.locator('a[href*="undefined"]').count(), 0);
+      }
+      console.log('Public layout', width);
+    }
+    await p.goto(url + '/');
+    await p.locator('summary[aria-label=Menu]').click();
+    await p.locator('.menu a[href="/#sample"]').click();
+    await p.locator('#sample').waitFor();
+    for (const [i, correct] of [1, 2, 0, 2].entries()) {
+      await p.locator('.switches button').nth(i).click();
+      if (i >= 2)
+        assert.ok(
+          await p.locator('.question audio').evaluate(
+            (el) =>
+              new Promise((resolve) => {
+                el.onloadedmetadata = () => resolve(el.duration > 0);
+                el.onerror = () => resolve(false);
+                el.load();
+                setTimeout(() => resolve(false), 6000);
+              }),
+          ),
+        );
+      await p
+        .locator('.answer')
+        .nth((correct + 1) % 3)
+        .click();
+      await p.locator('[data-result=wrong]').waitFor();
+      await p.getByText('Try again', { exact: true }).click();
+      await p.locator('.answer').nth(correct).click();
+      await p.getByText('That’s right.', { exact: true }).waitFor();
+    }
+    await p.locator('#faq summary').first().click();
+    await p.locator('#faq details[open]').waitFor();
+    await p.locator('.launch a').first().click();
+    await p.waitForURL('**/login?next=*');
+    assert.equal(new URL(p.url()).searchParams.get('next'), '/learn/plan');
+    console.log('Samples, audio, FAQ, mobile menu and plan redirect passed');
+    await p.setViewportSize({ width: 1280, height: 820 });
     const password = randomUUID();
     const guest = await p.request.get(url + '/learn/practice?item=unit0r&preset=timed', {
       maxRedirects: 0,

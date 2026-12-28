@@ -1,13 +1,16 @@
 import Link from 'next/link';
 import { AecsBrand } from './AecsBrand';
-import { ArrowRight, Menu } from 'lucide-react';
+import { PublicMenu } from './PublicMenu';
+import { ArrowRight } from 'lucide-react';
 import { Suspense } from 'react';
 import { getStudentSession } from '@/lib/auth';
 const links = (
   <>
-    <Link href="/#paths">Learn English</Link>
-    <Link href="/#exams">Exam preparation</Link>
-    <Link href="/#tutor">AI tutor</Link>
+    <Link href="/pathways">Learn English</Link>
+    <Link href="/exam-preparation">Exam preparation</Link>
+    <Link href="/ai-tutor">AI tutor</Link>
+    <Link href="/#sample">Try a lesson</Link>
+    <Link href="/#faq">FAQ</Link>
   </>
 );
 async function Actions() {
@@ -42,15 +45,10 @@ export function Header() {
           <Suspense fallback={<Guest />}>
             <Actions />
           </Suspense>
-          <details className="menu">
-            <summary aria-label="Menu">
-              <Menu />
-            </summary>
-            <nav>
-              {links}
-              <Link href="/login">Sign in</Link>
-            </nav>
-          </details>
+          <PublicMenu>
+            {links}
+            <Link href="/login">Sign in</Link>
+          </PublicMenu>
         </div>
       </div>
     </header>
@@ -61,7 +59,11 @@ export function Footer() {
     <footer>
       <div className="wrap">
         <AecsBrand />
+        <Link href="/pathways">Courses</Link>
+        <Link href="/exam-preparation">Exams</Link>
+        <Link href="/ai-tutor">AI tutor</Link>
         <Link href="/courses">Skills</Link>
+        <Link href="/#faq">FAQ</Link>
         <Link href="/privacy">Privacy</Link>
         <Link href="/account">Account</Link>
         <small>Abroad Education Consultancy Services</small>

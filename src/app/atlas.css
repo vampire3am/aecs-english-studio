@@ -1,0 +1,593 @@
+.atlas {
+  --navy: #0e2347;
+  --sky: #205be3;
+  color: var(--navy);
+  line-height: 1.65;
+}
+.atlas :is(section, article)[id] {
+  scroll-margin-top: 86px;
+}
+.atlas :is(h1, h2, h3) {
+  font-family: var(--font-display);
+  font-weight: 600;
+  line-height: 1.07;
+  letter-spacing: -0.055em;
+  text-wrap: balance;
+}
+.atlas h1 {
+  font-size: clamp(56px, 6.8vw, 99px);
+  margin: 22px 0 25px;
+}
+.atlas h1 em {
+  font-family: Georgia, serif;
+  font-weight: 400;
+  color: #174bc6;
+  letter-spacing: -0.065em;
+}
+.atlas h2 {
+  font-size: clamp(36px, 4vw, 60px);
+  margin: 15px 0 24px;
+}
+.atlas h3 {
+  font-size: clamp(23px, 2vw, 31px);
+  letter-spacing: -0.04em;
+}
+.atlas p {
+  max-width: 60ch;
+  color: #465c76;
+  margin: 14px 0 22px;
+  text-wrap: pretty;
+}
+.atlas .stamp {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  letter-spacing: 0.14em;
+  font-size: 12px;
+  text-transform: uppercase;
+  font-weight: 800;
+  color: #174fc6;
+}
+.stamp:before {
+  content: '';
+  width: 30px;
+  height: 2px;
+  background: currentColor;
+}
+.horizon,
+.altitude,
+.takeoff,
+.boarding {
+  background: #e8f4ff url(/range.svg) center bottom/100% 100% no-repeat;
+}
+.horizon .wrap {
+  position: relative;
+  padding: clamp(66px, 7vw, 108px) 0 clamp(108px, 10vw, 170px);
+}
+.skyCopy {
+  position: relative;
+  z-index: 1;
+  width: 53%;
+}
+.skyCopy p,
+.altitude p {
+  font-size: clamp(17px, 1.35vw, 20px);
+  max-width: 46ch;
+  color: #304a68;
+}
+.airplane {
+  position: absolute;
+  right: -3%;
+  width: 56%;
+  top: 6%;
+  bottom: 10%;
+  background: url(/flight.svg) center/contain no-repeat;
+  filter: drop-shadow(0 16px 13px #194aac1a);
+}
+.launch,
+.sampleEnd,
+.jump {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.launch {
+  margin-top: 32px;
+}
+.atlas .secondary {
+  background: #ffffffab;
+  border-color: #bdcfe5;
+}
+.atlas .secondary:hover {
+  background: white;
+}
+.examRail {
+  border-bottom: 1px solid #dfe7f3;
+}
+.examRail .wrap {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 22px;
+  padding: 32px 0;
+  color: #526682;
+  font: 700 clamp(17px, 1.65vw, 23px) var(--font-display);
+  letter-spacing: -0.045em;
+}
+.examRail small {
+  font: 700 11px var(--font-jakarta);
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+}
+.examRail a:hover,
+.atlas .more:hover {
+  color: #123989;
+  text-decoration: underline;
+}
+.blockAir,
+.coach,
+.tryout {
+  padding-block: clamp(60px, 7.2vw, 108px);
+}
+.routes {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 20px;
+  margin-top: 42px;
+}
+.routes article {
+  border-radius: 24px;
+  background: #eef4ff;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: clamp(24px, 2.5vw, 42px);
+}
+.routes article:nth-child(2) {
+  background: #e8f7f2;
+}
+.routes article:nth-child(3) {
+  background: #fff2e4;
+}
+.routes article > svg {
+  margin-bottom: 45px;
+  color: #2258dd;
+}
+.routes article:nth-child(2) > svg {
+  color: #067960;
+}
+.routes article:nth-child(3) > svg {
+  color: #b74912;
+}
+.atlas .more {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  color: #194fc8;
+  font-size: 15px;
+  font-weight: 700;
+  margin-top: 10px;
+}
+.routes .more {
+  margin-top: auto;
+  color: var(--navy);
+}
+.tryout {
+  background: #eff5ff;
+}
+.flow,
+.sampleGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+  gap: clamp(45px, 8vw, 132px);
+}
+.sampleGrid,
+.coach .flow {
+  align-items: center;
+}
+.switches {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  max-width: 400px;
+  margin-top: 30px;
+}
+.switches button,
+.answer {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 18px;
+  border: 1px solid #c4d3ec;
+  border-radius: 14px;
+  font-size: 15px;
+  font-weight: 600;
+  text-align: left;
+}
+.switches button[aria-pressed='true'] {
+  background: #1c53d2;
+  color: white;
+  border-color: #1c53d2;
+}
+.switches button:hover,
+.answer:hover {
+  border-color: #1653d5;
+}
+.question,
+.sound,
+.exchange {
+  background: white;
+  padding: clamp(24px, 3.1vw, 44px);
+  border-radius: 26px;
+  color: #12274d;
+  box-shadow: 0 20px 60px #153c8012;
+  border: 1px solid #dae5f6;
+}
+.lessonMeta,
+.atlas summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+.lessonMeta,
+.sound span,
+.exchange b {
+  font-size: 13px;
+  color: #174fc6;
+  font-weight: 700;
+  margin-bottom: 22px;
+}
+.question h3 {
+  font-size: clamp(22px, 2vw, 27px);
+  line-height: 1.26;
+}
+.question p,
+.flow article p {
+  margin: 12px 0 18px;
+}
+.answer {
+  width: 100%;
+  margin-top: 10px;
+  padding: 10px 14px;
+}
+.answer span {
+  font-size: 13px;
+  background: #edf3ff;
+  border-radius: 50%;
+  padding: 4px 0;
+  min-width: 29px;
+  text-align: center;
+}
+.answer[data-result='right'] {
+  background: #edfbf4;
+  border-color: #248362;
+  color: #0b664a;
+}
+.answer[data-result='wrong'] {
+  background: #fff0ec;
+  border-color: #ac4331;
+}
+.answer svg {
+  margin-left: auto;
+}
+.sampleEnd {
+  justify-content: space-between;
+  font-size: 14px;
+  font-weight: 700;
+  color: #174fc6;
+}
+.sampleEnd button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.flow article {
+  display: flex;
+  align-items: flex-start;
+  gap: 24px;
+  padding: 26px 0 8px;
+  border-bottom: 1px solid #dce4ee;
+}
+.flow article:first-child {
+  padding-top: 0;
+}
+.flow article svg {
+  color: #205be3;
+  flex: none;
+}
+.coach {
+  background: radial-gradient(ellipse at 85% 100%, #285bc8, transparent 65%), #0d244e;
+  color: white;
+}
+.coach .stamp,
+.coach .more,
+.coach .more:hover {
+  color: #adcfff;
+}
+.coach .flow > div:first-child p {
+  color: #d9e7ff;
+}
+.sound h3 {
+  font-size: clamp(36px, 4vw, 58px);
+  margin-top: 16px;
+}
+.atlas audio {
+  width: 100%;
+  margin: 15px 0 6px;
+}
+.sound p:last-child,
+.altitude p {
+  margin-bottom: 0;
+}
+.atlas details {
+  border-bottom: 1px solid #d9e3ef;
+}
+.atlas summary {
+  padding: 21px 0;
+  font-size: 17px;
+  font-weight: 700;
+  list-style: none;
+}
+.atlas summary::-webkit-details-marker {
+  display: none;
+}
+.atlas summary svg,
+.atlas summary span {
+  flex: none;
+  color: var(--sky);
+}
+.atlas details[open] summary svg,
+.atlas details[open] summary span {
+  transform: rotate(45deg);
+}
+.atlas details p {
+  margin-top: 0;
+}
+.takeoff .wrap {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 26px;
+  padding-block: 68px 100px;
+}
+.takeoff h2 {
+  margin-bottom: 10px;
+}
+.takeoff p {
+  margin: 0;
+}
+.altitude .wrap {
+  padding-block: 68px 112px;
+}
+.altitude h1 {
+  font-size: clamp(47px, 6vw, 84px);
+  max-width: 16ch;
+}
+.courseLine {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+  gap: 8%;
+  padding: 64px 0;
+  border-top: 1px solid var(--line);
+}
+.courseLine h2 {
+  font-size: clamp(32px, 3.4vw, 48px);
+}
+.courseLine .more {
+  margin-top: 22px;
+}
+.jump {
+  margin: 22px 0 30px;
+  gap: 10px;
+}
+.atlas .jump a {
+  font-weight: 600;
+  font-size: 14px;
+  color: #153d93;
+  border: 1px solid #c5d5f3;
+  border-radius: 22px;
+  padding: 8px 15px;
+  margin: 0;
+}
+.atlas .jump a:hover {
+  background: #e6f1ff;
+  text-decoration: none;
+}
+.boarding {
+  min-height: 100svh;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 20px;
+  color: #24447c;
+  font-size: 14px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .airplane {
+    animation: fly 0.85s ease-out;
+  }
+  .question {
+    animation: arrive 0.25s ease-out;
+  }
+  @keyframes arrive {
+    from {
+      transform: translateY(6px);
+      opacity: 0.55;
+    }
+  }
+}
+@media (max-width: 1050px) {
+  .top .menu nav {
+    gap: 20px;
+    width: min(300px, 92vw);
+    max-height: 75dvh;
+    overflow-y: auto;
+  }
+  .routes {
+    gap: 14px;
+  }
+  .skyCopy {
+    width: 60%;
+  }
+  .airplane {
+    width: 46%;
+  }
+  .flow,
+  .sampleGrid {
+    gap: 38px;
+  }
+  .switches button {
+    padding: 13px;
+  }
+}
+@media (max-width: 800px) {
+  .flow,
+  .sampleGrid,
+  .routes,
+  .courseLine {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 32px;
+  }
+  .courseLine {
+    padding-block: 42px;
+    gap: 18px;
+  }
+  .routes {
+    gap: 14px;
+    margin-top: 30px;
+  }
+  .routes article > svg {
+    margin-bottom: 20px;
+  }
+  .skyCopy {
+    width: 100%;
+  }
+  .horizon .wrap {
+    padding: 48px 0 clamp(205px, 53vw, 345px);
+  }
+  .horizon,
+  .altitude,
+  .takeoff {
+    background-size: 155% 100%;
+    background-position: 40% bottom;
+  }
+  .airplane {
+    top: auto;
+    right: 1%;
+    bottom: 2%;
+    width: 86%;
+    height: clamp(182px, 49vw, 325px);
+    background-position: right center;
+  }
+  .atlas h1 {
+    font-size: clamp(49px, 11vw, 78px);
+  }
+  .skyCopy p {
+    max-width: 37ch;
+  }
+  .examRail .wrap {
+    display: grid;
+    grid-template-columns: auto auto;
+    gap: 12px;
+    padding: 24px 0;
+  }
+  .examRail small {
+    grid-column: 1/-1;
+  }
+  .takeoff .wrap {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .atlas .launch {
+    gap: 9px;
+    margin-top: 24px;
+  }
+  .launch .primary,
+  .launch .secondary {
+    padding-inline: 15px;
+    gap: 7px;
+    font-size: 14px;
+  }
+  .atlas summary {
+    font-size: 16px;
+  }
+  .atlas .jump a {
+    border-radius: 15px;
+  }
+  .altitude h1 {
+    font-size: clamp(42px, 10vw, 66px);
+  }
+  footer .wrap {
+    gap: 14px 20px;
+  }
+}
+@media (max-width: 375px) {
+  .launch .primary,
+  .launch .secondary {
+    font-size: 13px;
+    padding-inline: 12px;
+  }
+  .launch svg {
+    width: 14px;
+  }
+  .switches button {
+    padding-inline: 10px;
+    gap: 6px;
+  }
+  .examRail .wrap {
+    font-size: 15px;
+  }
+}
+
+.arrival {
+  display: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .arrival {
+    position: fixed;
+    z-index: 60;
+    inset: 0;
+    display: grid;
+    place-content: center;
+    background: radial-gradient(ellipse at 50% 30%, white, #dceeff);
+    pointer-events: none;
+    animation: clearSky 0.85s forwards;
+  }
+  .arrival > div {
+    display: grid;
+    justify-items: center;
+    gap: 14px;
+    font: 700 25px var(--font-display);
+    letter-spacing: -0.04em;
+  }
+  .arrival svg {
+    animation: liftoff 0.75s both;
+  }
+  @keyframes liftoff {
+    from {
+      opacity: 0;
+      transform: translate(-20px, 14px);
+    }
+    40%,
+    68% {
+      opacity: 1;
+      transform: translate(0);
+    }
+    to {
+      transform: translate(52px, -30px);
+      opacity: 0;
+    }
+  }
+  @keyframes clearSky {
+    0%,
+    60% {
+      opacity: 1;
+    }
+    100% {
+      opacity: 0;
+      visibility: hidden;
+    }
+  }
+}

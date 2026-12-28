@@ -4,6 +4,7 @@ import './globals.css';
 import './studio.css';
 import './english.css';
 import './learn/loader.css';
+import './atlas.css';
 
 const spaceGrotesk = Space_Grotesk({
   variable: '--font-display',
