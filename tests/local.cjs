@@ -32,6 +32,7 @@ process.on('message', async (m) => {
     process.send({ changed: true });
   }
 });
+let outage = true;
 const real = global.fetch;
 global.fetch = async (url, options) => {
   if (
@@ -46,6 +47,10 @@ global.fetch = async (url, options) => {
     const input = String(data);
     if (input.includes('AUDIO') && !String(url?.url ?? url).includes('/v1beta/'))
       throw Error('Speech needs v1beta');
+    if (outage && input.includes('test-grading-outage') && input.includes('Evaluate only')) {
+      outage = false;
+      return Response.json({ error: { message: 'Timeout' } }, { status: 400 });
+    }
     const writing = input.includes('mock-essay');
     if (writing) process.send?.({ writing: true });
     const audio = JSON.parse(input).contents?.[0]?.parts?.find((p) => p.inlineData)?.inlineData;
@@ -60,6 +65,8 @@ global.fetch = async (url, options) => {
       const meta = JSON.parse(JSON.parse(input).contents[0].parts[0].text.split('\n').at(-1));
       const q = require('./fixtures.cjs').find((item) => item.id === meta.task.id);
       generated = {
+        word: q.prompt.split('\n').at(-1),
+        real: q.answer === 'Yes',
         prompt: q.prompt + ' · ' + meta.variation.slice(0, 8),
         tip: q.tip,
         choices: q.options,

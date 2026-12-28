@@ -314,7 +314,10 @@ test('student progress and grading on a disposable database', { timeout: 75000 }
     'tutor',
   ])
     await render(path);
-  assert.equal((await finish(await begin('det0'), 'Yes')).correct, 1);
+  const wordCheck = await begin('det0');
+  assert.match(wordCheck.prompt, /^Is this a real English word\?\n\n[a-z]+$/i);
+  assert.deepEqual(wordCheck.options.sort(), ['No', 'Yes']);
+  assert.equal((await finish(wordCheck, 'Yes')).correct, 1);
   assert.equal(
     (
       await finish(
@@ -340,6 +343,15 @@ test('student progress and grading on a disposable database', { timeout: 75000 }
   assert.equal((await finish(listening, 'Sunday')).correct, 1);
   for (const task of ['unit0w', 'unit0s', 'ielts3a', 'ielts4a', 'toefl2'])
     assert.equal((await finish(await begin(task), 'I walk every day.')).review.task, 4);
+  const draft = await begin('unit0w');
+  const retryGrade = {
+    action: 'finish',
+    key: draft.key,
+    response: 'test-grading-outage example text.',
+  };
+  await api('session', retryGrade, 503);
+  await api('session', { ...retryGrade, response: 'I changed my answer.' }, 409);
+  assert.ok((await api('session', retryGrade)).review);
   const ask = { action: 'ask', key: randomUUID(), question: 'Explain my mistakes.' };
   const turn = await api('journey', ask);
   assert.ok(turn.exercise);

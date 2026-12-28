@@ -113,6 +113,7 @@ export const POST = guarded('session', async (req) => {
   const q = JSON.parse(String(row.spec)) as Item & {
     series?: string;
     acoustic?: Mark['acoustic'];
+    pending?: { response: string; seconds: number };
     started: number;
     limit: number;
   };
@@ -125,9 +126,11 @@ export const POST = guarded('session', async (req) => {
     ).rows.length
   )
     return fail('A newer question is active.', 409);
-  const seconds = Math.max(1, Math.floor((Date.now() - q.started) / 1000));
+  const seconds = q.pending?.seconds ?? Math.max(1, Math.floor((Date.now() - q.started) / 1000));
   if (seconds > (q.limit ? q.limit + 3 : 86400))
     return fail('This attempt expired. Start again.', 410);
+  if (q.pending && q.pending.response !== d.response)
+    return fail('Retry with your original submission.', 409);
   const response = d.response;
   let correct = 0,
     total = 0,
@@ -177,7 +180,7 @@ export const POST = guarded('session', async (req) => {
     try {
       const result = await structured(
         'assessment',
-        'Evaluate only the supplied language, following the named task. Never give an exam score, timing, fluency or pronunciation claims. JSON fields correction (corrected full text), explanation (sentence edits with reasons including cohesion, clarity and variety), strength, weakness, example, practice (strings) and grammar, task, vocabulary, organisation (integers 0 absent to 4 consistent). ' +
+        'Evaluate only the supplied language, following the named task. Be concise. Always fill every field, including for an off-topic response. Never give an exam score, timing, fluency or pronunciation claims. JSON fields correction (corrected full text), explanation (sentence edits with reasons including cohesion, clarity and variety), strength, weakness, example, practice (strings) and grammar, task, vocabulary, organisation (integers 0 absent to 4 consistent). ' +
           JSON.stringify({
             task: { prompt: q.prompt, path: q.path, type: q.type, level: q.level, table: q.table },
             response,
@@ -189,7 +192,14 @@ export const POST = guarded('session', async (req) => {
       reason = explanation;
       solution = correction;
     } catch {
-      reason = 'Feedback unavailable. Your response has been saved without a grade.';
+      await db.execute(
+        sql`update assessments set spec=spec||jsonb_build_object('pending',${JSON.stringify({ response, seconds })}::jsonb) where student_id=${id} and key=${d.key} and result is null and not (spec ? 'pending')`,
+      );
+      await db.execute(sql`delete from limits where key=${'grading:' + d.key}`);
+      return fail(
+        'Your answer is saved. Gemini feedback is unavailable. Retry feedback here before leaving.',
+        503,
+      );
     }
   }
   const result = {
@@ -231,7 +241,7 @@ export const POST = guarded('session', async (req) => {
   });
   const encoded = JSON.stringify(result);
   const saved =
-    await db.execute(sql`with advance as(update rehearsals set position=position+1,active=null,finished=case when position+1=jsonb_array_length(sequence) then now() end where active=${d.key} and key=${q.series || ''} and student_id=${id} returning finished,path),done as(update assessments set result=${encoded}::jsonb,submitted=now() where key=${d.key} and student_id=${id} and result is null and (${!q.series} or exists(select 1 from advance)) returning student_id),
+    await db.execute(sql`with advance as(update rehearsals set position=position+1,active=null,finished=case when position+1=jsonb_array_length(sequence) then now() end where active=${d.key} and key=${q.series || ''} and student_id=${id} returning finished,path),done as(update assessments set spec=spec-'pending',result=${encoded}::jsonb,submitted=now() where key=${d.key} and student_id=${id} and result is null and (${!q.series} or exists(select 1 from advance)) returning student_id),
 audio_mistake as(insert into notebook(student_id,ref,entry) select student_id,${audioRef},${audioEntry}::jsonb from done where ${retry} on conflict(student_id,ref) do update set misses=notebook.misses+1,resolved=false,entry=excluded.entry,updated=now()),
 audio_fixed as(update notebook set resolved=true,updated=now() where student_id in(select student_id from done) and ref=${audioRef} and ${!!audio && !retry} and not resolved),
 mistake as(insert into notebook(student_id,ref,entry) select student_id,${q.id},${encoded}::jsonb from done where ${correct < total || !!needsReview} on conflict(student_id,ref) do update set misses=notebook.misses+1,resolved=false,entry=excluded.entry,updated=now()),

@@ -25,7 +25,7 @@ type Open = Question & {
   order: boolean;
   end: number;
 };
-type Step = { q: Open; text: string; result?: Mark };
+type Step = { pending?: boolean; q: Open; text: string; result?: Mark };
 export function Feedback({ r }: { r: Mark }) {
   return (
     <section className="box">
@@ -216,7 +216,9 @@ export default function Centre({
       update({ ...step, result });
       if (!series) router.refresh();
     } catch (e) {
-      warn((e as Error).message);
+      const detail = (e as Error).message;
+      if (detail.startsWith('Your answer is saved.')) update({ ...step, pending: true });
+      warn(detail);
     } finally {
       wait(false);
     }
@@ -269,7 +271,7 @@ export default function Centre({
         <section className="box">
           <div className="bar">
             <h2>{q.type}</h2>
-            {!!q.limit && !step.result && <b role="timer">{left}s remaining</b>}
+            {!!q.limit && !step.pending && !step.result && <b role="timer">{left}s remaining</b>}
           </div>
           {guided && <p>{q.tip}</p>}
           <h3 className="whitespace-pre-line">{q.prompt}</h3>
@@ -381,16 +383,17 @@ export default function Centre({
                 <label>
                   {q.skill === 'Speaking' ? 'Speech transcript' : 'Your answer'}
                   <textarea
+                    readOnly={busy || step.pending}
                     maxLength={8000}
                     value={step.text}
                     onChange={(e) => write(e.target.value)}
                   />
                 </label>
                 <small>{step.text.trim().split(/\s+/).filter(Boolean).length} words</small>
-                {q.skill === 'Speaking' && mic && (
+                {q.skill === 'Speaking' && mic && !step.pending && (
                   <Recorder key={q.key} task={q.speech ? q.key : undefined} />
                 )}
-                {q.skill === 'Speaking' && (
+                {q.skill === 'Speaking' && !step.pending && (
                   <>
                     <p>
                       Feedback covers your transcript only. Pronunciation and vocal fluency are not
@@ -424,10 +427,16 @@ export default function Centre({
             {!step.result ? (
               <button
                 className="btn"
-                disabled={busy || active || !step.text.trim() || (!!q.limit && !left)}
+                disabled={
+                  busy || active || !step.text.trim() || (!!q.limit && !left && !step.pending)
+                }
                 onClick={finish}
               >
-                {q.limit && !left ? 'Time expired' : 'Submit answer'}
+                {step.pending
+                  ? 'Retry feedback'
+                  : q.limit && !left
+                    ? 'Time expired'
+                    : 'Submit answer'}
               </button>
             ) : index + 1 < queue.length ? (
               <button

@@ -37,7 +37,10 @@ export async function generate(
     apiKey,
     // Gemini speech configuration requires v1beta even with the v3 SDK.
     ...(speech ? { apiVersion: 'v1beta' } : {}),
-    httpOptions: { timeout: 18000, retryOptions: { attempts: 1 } },
+    httpOptions: {
+      timeout: ['assessment', 'adaptive', 'tutor'].includes(feature) ? 35000 : 18000,
+      retryOptions: { attempts: 1 },
+    },
   });
   const safetySettings = [
     HarmCategory.HARM_CATEGORY_HARASSMENT,
