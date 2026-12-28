@@ -3,7 +3,7 @@ import StudioHeader from '@/components/StudioHeader';
 import { AudioResult } from './AudioResult';
 import { Playback, Recorder } from './AudioPractice';
 import Image from 'next/image';
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useMemo } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { exams, type Listing, type Mark, type Question } from '@/data/journey';
@@ -20,6 +20,7 @@ type Open = Question & {
   focus: string;
   evidence: number;
   speech?: boolean;
+  claim?: boolean;
   key: string;
   limit: number;
   order: boolean;
@@ -106,6 +107,23 @@ export default function Centre({
   const router = useRouter();
   const ahead = useRef<{ after: string; task: Promise<Ticket | null> } | null>(null);
   const [readyFor, markReady] = useState('');
+  const first = useRef<{
+    id: string;
+    timed: boolean;
+    expires: number;
+    task: Promise<Ticket | null>;
+  } | null>(null);
+  const [firstReady, setFirstReady] = useState<{ id: string; timed: boolean } | null>(null);
+  const [intent, setIntent] = useState(Boolean(chosen || preset || skill));
+  const activation = useRef<{ key: string; task: Promise<boolean> } | null>(null);
+  function claim(key: string) {
+    const task = post({ action: 'activate', key }, 'session').then(
+      () => true,
+      () => false,
+    );
+    activation.current = { key, task };
+    return task;
+  }
 
   const step = steps[index],
     q = step?.q,
@@ -154,11 +172,15 @@ export default function Centre({
       return;
     const prepare = () => {
       if (document.hidden || ahead.current?.after === activeKey) return;
-      const task = post<Ticket>(
-        { action: 'begin', id: upcoming.id, timed, after: activeKey },
-        'session',
-      )
+      const starting = activation.current;
+      const task = (starting?.key === activeKey ? starting.task : Promise.resolve(true))
+        .then((ok) =>
+          ok
+            ? post<Ticket>({ action: 'begin', id: upcoming.id, timed, after: activeKey }, 'session')
+            : null,
+        )
         .then((ticket) => {
+          if (!ticket) return null;
           if (!('deferred' in ticket) && ahead.current?.after === activeKey) markReady(activeKey);
           return ticket;
         })
@@ -198,16 +220,59 @@ export default function Centre({
     listening(true);
   }
 
-  const list = catalog
-    .filter(
-      (v) =>
-        Object.entries(filters).every(([k, value]) => !value || v[k as keyof Listing] === value) &&
-        [v.name, v.skill, v.type, v.path, v.level]
-          .join(' ')
-          .toLowerCase()
-          .includes(term.trim().toLowerCase()),
-    )
-    .sort((a, b) => Number(b.id === initial) - Number(a.id === initial));
+  const list = useMemo(
+    () =>
+      catalog
+        .filter(
+          (v) =>
+            Object.entries(filters).every(
+              ([k, value]) => !value || v[k as keyof Listing] === value,
+            ) &&
+            [v.name, v.skill, v.type, v.path, v.level]
+              .join(' ')
+              .toLowerCase()
+              .includes(term.trim().toLowerCase()),
+        )
+        .sort((a, b) => Number(b.id === initial) - Number(a.id === initial)),
+    [catalog, initial, filters, term],
+  );
+  const matchesFirst = (id: string) =>
+    chosen ? chosen.id === id : preset ? list[0]?.id === id : list.some((t) => t.id === id);
+  const firstStatus =
+    firstReady?.timed === timed && matchesFirst(firstReady.id) ? (
+      <small className="starterReady" role="status">
+        ✓ First question ready
+      </small>
+    ) : null;
+  const signal = { onPointerEnter: () => setIntent(true), onFocus: () => setIntent(true) };
+  useEffect(() => {
+    if (q || series || busy || !intent || (!chosen && !list.length)) return;
+    const prepare = () => {
+      if (document.hidden) return;
+      if (first.current && first.current.expires > Date.now()) return;
+      const item = chosen || list[preset ? 0 : Math.floor(Math.random() * list.length)];
+      const task = post<Ticket>(
+        { action: 'begin', starter: 'warm', id: item.id, timed },
+        'session',
+      ).catch(() => null);
+      const entry = { id: item.id, timed, task, expires: Date.now() + 14 * 60 * 1000 };
+      first.current = entry;
+      void task.then((result) => {
+        if (first.current !== entry) return;
+        if (!result || 'deferred' in result) {
+          first.current = null;
+          return;
+        }
+        setFirstReady({ id: item.id, timed });
+      });
+    };
+    const timer = setTimeout(prepare, 850);
+    document.addEventListener('visibilitychange', prepare);
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener('visibilitychange', prepare);
+    };
+  }, [q, series, busy, intent, chosen, preset, list, timed]);
   function buildSet() {
     if (preset) return begin(list.slice(0, count));
     const pool = [...list];
@@ -215,6 +280,9 @@ export default function Centre({
       const j = Math.floor(Math.random() * (i + 1));
       [pool[i], pool[j]] = [pool[j], pool[i]];
     }
+    const prepared = first.current;
+    const match = prepared?.timed === timed ? pool.findIndex((v) => v.id === prepared.id) : -1;
+    if (match > 0) [pool[0], pool[match]] = [pool[match], pool[0]];
     return begin(Array.from({ length: count }, (_, i) => pool[i % pool.length]));
   }
   async function begin(items: Listing[], i = 0) {
@@ -224,10 +292,24 @@ export default function Centre({
       const item = items[i];
       const after = i ? steps[i - 1].q.key : undefined;
       const warm = after && ahead.current?.after === after ? ahead.current.task : null;
-      let ticket = warm ? await warm : null;
+      const entry = first.current;
+      const picked =
+        !after &&
+        !series &&
+        entry?.id === item.id &&
+        entry.timed === timed &&
+        entry.expires > Date.now();
+      let ticket = picked ? await entry.task : warm ? await warm : null;
       if (!ticket || 'deferred' in ticket) {
         const task = post<Ticket>(
-          { action: 'begin', id: item.id, timed, series, after },
+          {
+            action: 'begin',
+            id: item.id,
+            timed,
+            series,
+            after,
+            starter: !after && !series ? 'start' : undefined,
+          },
           'session',
         );
         if (after) ahead.current = { after, task: task.catch(() => null) };
@@ -238,8 +320,13 @@ export default function Centre({
         'activate' in ticket
           ? await post<Open>({ action: 'activate', key: ticket.key }, 'session')
           : ticket;
+      if (opened.claim) void claim(opened.key);
+      if (!i) {
+        first.current = null;
+        setFirstReady(null);
+        setIntent(false);
+      }
       ahead.current = null;
-
       const s = { q: { ...item, ...opened, end: Date.now() + opened.limit * 1000 }, text: '' };
       save(i ? [...steps, s] : [s]);
       setQueue(items);
@@ -255,6 +342,13 @@ export default function Centre({
     wait(true);
     warn('');
     try {
+      if (
+        q.claim &&
+        activation.current?.key === q.key &&
+        !(await activation.current.task) &&
+        !(await claim(q.key))
+      )
+        throw Error('Could not confirm the start. Please submit again.');
       const result = await post<Mark>(
         { action: 'finish', key: q.key, response: step.text },
         'session',
@@ -535,9 +629,10 @@ export default function Centre({
             <label>
               <input type="checkbox" checked={timed} onChange={() => time(!timed)} /> Timed
             </label>
-            <button className="btn" disabled={busy} onClick={() => begin([chosen])}>
+            <button {...signal} className="btn" disabled={busy} onClick={() => begin([chosen])}>
               Start set · 1
             </button>
+            {!busy && firstStatus}
             <Link href="/learn/practice">Browse all tasks</Link>
           </div>
           {message}
@@ -569,7 +664,7 @@ export default function Centre({
           Read aloud · Get Gemini pronunciation feedback →
         </Link>
       )}
-      <section className="box practiceBuilder">
+      <section className="box practiceBuilder" onChangeCapture={() => setIntent(true)}>
         <div className="bar">
           <h2>Build a practice set</h2>
           <button
@@ -594,6 +689,7 @@ export default function Centre({
               key={s}
               aria-pressed={filters.skill === s}
               onClick={() => {
+                setIntent(true);
                 change({
                   path: filters.path,
                   skill: filters.skill === s ? '' : s,
@@ -671,7 +767,8 @@ export default function Centre({
         {message}
         <div className="bar">
           <span>{list.length} matching task formats</span>
-          <button className="btn" disabled={busy || !list.length} onClick={buildSet}>
+          {!busy && firstStatus}
+          <button {...signal} className="btn" disabled={busy || !list.length} onClick={buildSet}>
             Start set · {preset ? Math.min(count, list.length) : count}
           </button>
         </div>

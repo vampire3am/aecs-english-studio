@@ -352,6 +352,17 @@ test('student progress and grading on a disposable database', { timeout: 75000 }
   await api('session', retryGrade, 503);
   await api('session', { ...retryGrade, response: 'I changed my answer.' }, 409);
   assert.ok((await api('session', retryGrade)).review);
+  const starter = { action: 'begin', id: 'unit0r', timed: false, starter: 'warm' };
+  const prepared = await api('session', starter);
+  assert.ok(prepared.claim && prepared.prompt && !prepared.answer);
+  assert.equal((await api('session', starter)).key, prepared.key);
+  assert.ok((await api('session', { ...starter, id: 'unit1r' })).deferred);
+  await api('session', { action: 'finish', key: prepared.key, response: 'My sister' }, 409);
+  await api('session', { action: 'activate', key: prepared.key });
+  assert.equal((await finish(prepared, 'My sister')).correct, 1);
+  const timedFirst = await api('session', { ...starter, timed: true });
+  assert.ok(timedFirst.activate && !timedFirst.prompt);
+  assert.ok((await api('session', { action: 'activate', key: timedFirst.key })).limit);
   const parent = await begin('unit0r');
   const warm = { action: 'begin', id: 'unit0r', after: parent.key, timed: true };
   const ticket = await api('session', warm);

@@ -360,8 +360,6 @@ async function main() {
       .first()
       .waitFor();
     await p.goto(url + '/learn/practice');
-    await p.locator('.practiceBuilder input[type=search]').fill('Scanning');
-    await p.locator('.practiceBuilder select').last().selectOption('2');
     const openings = [];
     const record = (r) => {
       if (
@@ -372,6 +370,14 @@ async function main() {
         openings.push(r.postDataJSON());
     };
     p.on('request', record);
+    await pause(1100);
+    assert.equal(openings.length, 0);
+    await p.locator('.practiceBuilder input[type=search]').fill('Sentence order');
+    await p.locator('.practiceBuilder input[type=search]').fill('Scanning');
+    await p.locator('.practiceBuilder select').last().selectOption('2');
+    await p.locator('.starterReady').waitFor();
+    assert.equal(openings.length, 1);
+    assert.equal(openings[0].starter, 'warm');
     await p.locator('.practiceBuilder .btn').click();
     await p.locator('.nextReady').waitFor();
     assert.equal(openings.length, 2);

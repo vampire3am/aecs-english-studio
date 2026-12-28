@@ -17,6 +17,7 @@ const input = z.discriminatedUnion('action', [
     action: z.literal('begin'),
     id: z.string().max(80),
     timed: z.boolean(),
+    starter: z.enum(['warm', 'start']).optional(),
     after: z.string().uuid().optional(),
     series: z.string().uuid().optional(),
   }),
@@ -50,6 +51,7 @@ export const POST = guarded('session', async (req) => {
   if (!data.success) return fail('Provide a valid response.');
   const d = data.data;
   type Prepared = Item & {
+    starter?: boolean;
     after?: string;
     started: number | null;
     limit: number;
@@ -57,9 +59,10 @@ export const POST = guarded('session', async (req) => {
     evidence: number;
   };
   function present(key: string, q: Prepared) {
-    if (q.started === null) return Response.json({ key, activate: true });
+    if (q.started === null && q.limit) return Response.json({ key, activate: true });
     return Response.json({
       key,
+      claim: q.started === null || undefined,
       limit: q.limit,
       speech: q.type === 'Read aloud' && user!.age >= 18 && available(),
       tip: q.tip,
@@ -77,10 +80,11 @@ export const POST = guarded('session', async (req) => {
     const ready = (
       await db.execute(sql`update assessments a set spec=case when a.spec->>'started' is null then a.spec||jsonb_build_object('started',${Date.now()}::bigint) else a.spec end
     where a.key=${d.key} and a.student_id=${id} and a.result is null and a.created_at>now()-interval '1 day'
-    and exists(select 1 from assessments p where p.key=a.spec->>'after' and p.student_id=a.student_id and p.submitted is not null) returning spec::text`)
+    and ((a.spec ? 'starter') or exists(select 1 from assessments p where p.key=a.spec->>'after' and p.student_id=a.student_id and p.submitted is not null)) returning spec::text`)
     ).rows[0];
     if (!ready) return fail('Complete the previous question first.', 409);
     const spec = JSON.parse(String(ready.spec)) as Prepared;
+    if (!spec.limit) return Response.json({ started: true });
     const remaining = spec.limit - Math.floor((Date.now() - Number(spec.started)) / 1000);
     if (remaining <= 0) return fail('This attempt expired. Start again.', 410);
     return present(d.key, { ...spec, limit: remaining });
@@ -96,7 +100,29 @@ export const POST = guarded('session', async (req) => {
     }
     if (user.age < threshold) return fail('AI activities are unavailable for this age group.', 403);
     if (!available()) return fail('Gemini is not configured. Contact your teacher.', 503);
-    const lock = 'next:' + id + ':' + d.after;
+    const warm = d.starter === 'warm';
+    const lock = d.starter ? 'starter:' + id : 'next:' + id + ':' + d.after;
+    if (d.starter) {
+      if (d.after || d.series) return fail('Invalid first question.', 400);
+      // One unclaimed first question per learner. Do not spend quota on each filter change.
+      const slot = (
+        await db.execute(sql`select (select hits from limits where key=${'provider:' + id} and expires>now()) used,
+        (select jsonb_build_object('key',key,'item',spec)::text from assessments where student_id=${id}
+        and created_at>now()-interval '15 minutes' and spec ? 'starter' and spec->>'started' is null and submitted is null order by created_at desc limit 1) cached`)
+      ).rows[0];
+      if (slot.cached) {
+        const { key, item } = JSON.parse(String(slot.cached)) as { key: string; item: Prepared };
+        if (item.id === d.id && !!item.limit === d.timed) return present(key, item);
+      }
+      if (
+        warm &&
+        (slot.cached ||
+          Number(slot.used || 0) + (template.script ? 2 : 1) + 3 >
+            Number(process.env.AI_DAILY_CALLS || 40))
+      )
+        return Response.json({ deferred: true });
+      if (warm && !(await consume(lock, 1, 180))) return Response.json({ deferred: true });
+    }
     if (d.after) {
       if (d.series) return fail('Invalid set.', 400);
       const prior = (
@@ -152,11 +178,12 @@ export const POST = guarded('session', async (req) => {
         limit = d.timed || d.series ? q.seconds || q.minutes * 60 : 0;
       const spec = {
         ...q,
-        started: d.after && limit ? null : started,
+        started: warm || (d.after && limit) ? null : started,
+        starter: warm || undefined,
         limit,
         series: d.series,
         after: d.after,
-        audio: d.after ? audio : undefined,
+        audio: d.after || warm ? audio : undefined,
       };
       if (d.series) {
         const startedSet = await db.execute(
@@ -167,7 +194,7 @@ export const POST = guarded('session', async (req) => {
       stored = true;
       return present(key, { ...spec, audio });
     } finally {
-      if (d.after && !stored) await db.execute(sql`delete from limits where key=${lock}`);
+      if (warm || (d.after && !stored)) await db.execute(sql`delete from limits where key=${lock}`);
     }
   }
   const row = (
@@ -185,6 +212,7 @@ export const POST = guarded('session', async (req) => {
     started: number;
     limit: number;
   };
+  if (!q.started) return fail('Start the question first.', 409);
   if (q.after) {
     if (!q.started || !row.prior)
       return fail('Open the question after completing the previous one.', 409);
