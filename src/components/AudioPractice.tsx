@@ -1,4 +1,6 @@
 'use client';
+import type { Mark } from '@/data/journey';
+import { AudioResult } from './AudioResult';
 import { useEffect, useRef, useState } from 'react';
 export function Playback({ source, limit }: { source: string; limit: number }) {
   const audio = useRef<HTMLAudioElement>(null);
@@ -40,12 +42,12 @@ export function Playback({ source, limit }: { source: string; limit: number }) {
   );
 }
 export function Recorder({ task }: { task?: string }) {
-  const [report, show] = useState('');
+  const [report, show] = useState<Mark['acoustic']>();
   async function assess() {
     if (
       !task ||
       !confirm(
-        'Send this recording to Google Gemini for pronunciation analysis? The studio saves the scores, not the audio.',
+        'Send this recording to Google Gemini for pronunciation analysis? Gemini analyses the audio twice. The studio saves scores and short sound estimates without storing audio.',
       )
     )
       return;
@@ -70,19 +72,7 @@ export function Recorder({ task }: { task?: string }) {
       });
       const value = await res.json();
       if (!res.ok) throw Error(value.error);
-      show(
-        'Gemini practice estimate out of 100 · Accuracy ' +
-          value.accuracy +
-          ' · Fluency ' +
-          value.fluency +
-          ' · Completeness ' +
-          value.completeness +
-          (value.missing?.length ? ' · Skipped words ' + value.missing.join(', ') : '') +
-          (value.pauseSeconds ? ' · Longest pause ' + value.pauseSeconds + 's' : '') +
-          (value.extras ? ' · Extra words or sounds ' + value.extras : '') +
-          (value.review.length ? ' · Practise ' + value.review.join(', ') : '') +
-          ' · Submit your answer to save this to progress.',
-      );
+      show(value);
     } catch (e) {
       warn((e as Error).message);
     } finally {
@@ -164,7 +154,11 @@ export function Recorder({ task }: { task?: string }) {
           Send for pronunciation feedback
         </button>
       )}
-      <p role="status">{error || report}</p>
+      <p role="status">
+        {error ||
+          (report ? 'Gemini practice estimate · Submit your answer to save this to progress.' : '')}
+      </p>
+      {report && <AudioResult report={report} />}
     </section>
   );
 }

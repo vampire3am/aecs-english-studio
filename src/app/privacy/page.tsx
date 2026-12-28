@@ -22,9 +22,10 @@ export default function Privacy() {
             When enabled, Gemini processes lesson prompts, age, practice history, conversation text
             and writing to produce exercises and feedback. Recordings stay local unless an adult
             confirms submission to Google Gemini for read-aloud feedback. The studio saves returned
-            metrics without retaining raw audio. During dictation the browser or its speech provider
-            may process audio when you enable the microphone. You can use typed practice instead.
-            Email verification and password reset messages use Resend when configured.
+            scores and short word-level sound estimates without retaining raw audio. During
+            dictation the browser or its speech provider may process audio when you enable the
+            microphone. You can use typed practice instead. Email verification and password reset
+            messages use Resend when configured.
           </p>
           <h2>Families and deletion</h2>
           <p>

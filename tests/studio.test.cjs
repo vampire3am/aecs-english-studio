@@ -378,6 +378,8 @@ test('student progress and grading on a disposable database', { timeout: 75000 }
   const report = await api('pronunciation', voice);
   assert.equal(report.provider, 'Gemini');
   assert.deepEqual(report.review, ['volunteers']);
+  assert.equal(report.details[4].heard, 'vol un tees');
+  assert.equal(report.details.length, 13);
   assert.equal(report.accuracy, 81);
   assert.deepEqual(await api('pronunciation', voice), report);
   assert.equal(

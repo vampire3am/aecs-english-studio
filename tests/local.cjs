@@ -55,78 +55,81 @@ global.fetch = async (url, options) => {
         Buffer.from(audio.data, 'base64').toString('ascii', 0, 4) !== 'RIFF')
     )
       throw Error('Invalid audio');
-    const answer = audio
-      ? {
-          usable: true,
-          accuracy: 81,
-          fluency: 78,
-          heard: 'Despite the cold the volunteers met at dawn ready to begin the survey',
-          unclear: ['volunteers'],
-        }
-      : input.includes('Choose one due task')
-        ? { index: 0 }
-        : input.includes('Act as a supportive English teacher')
+    const answer =
+      audio && input.includes('Phonetic audit')
+        ? { issues: [{ position: 5, word: 'volunteers', sound: 'vol un tees' }] }
+        : audio
           ? {
-              lesson: 'Choose the subject',
-              exercise: 'Try another example',
-              followUp: 'Who walks?',
+              usable: true,
+              accuracy: 81,
+              fluency: 78,
+              heard: 'Despite the cold the volunteers met at dawn ready to begin the survey',
+              unclear: [],
             }
-          : input.includes('Evaluate only the supplied language')
-            ? {
-                grammar: 3,
-                task: 4,
-                vocabulary: 2,
-                organisation: 3,
-                correction: 'I walk every day.',
-                explanation: 'Use the simple present',
-                strength: 'Clear',
-                weakness: 'Agreement',
-                example: 'We walk.',
-                practice: 'Try a new subject',
-              }
-            : input.includes('mock-tutor')
-              ? { lesson: 'Agreement', steps: ['Compare subjects'], followUp: 'What changed?' }
-              : input.includes('Assess a learner response')
+          : input.includes('Choose one due task')
+            ? { index: 0 }
+            : input.includes('Act as a supportive English teacher')
+              ? {
+                  lesson: 'Choose the subject',
+                  exercise: 'Try another example',
+                  followUp: 'Who walks?',
+                }
+              : input.includes('Evaluate only the supplied language')
                 ? {
-                    task: 3,
-                    organisation: 2,
                     grammar: 3,
-                    vocabulary: 4,
-                    evidence: 'Clear subject',
-                    revision: 'Give one example',
+                    task: 4,
+                    vocabulary: 2,
+                    organisation: 3,
+                    correction: 'I walk every day.',
+                    explanation: 'Use the simple present',
+                    strength: 'Clear',
+                    weakness: 'Agreement',
+                    example: 'We walk.',
+                    practice: 'Try a new subject',
                   }
-                : writing
-                  ? {
-                      metrics: {
-                        taskResponse: 3,
-                        cohesionCoherence: 2,
-                        grammaticalRange: 4,
-                        lexicalFluency: 3,
-                      },
-                      feedback: 'Explain your example.',
-                      correctedVersion: 'My friends travel.',
-                      grammar: 'Agreement',
-                      vocabulary: 'Travel',
-                      coherence: 'Link ideas',
-                      task: 'Relevant',
-                      exercise: 'Add an example',
-                      strengths: ['Clear'],
-                      weaknesses: ['Examples'],
-                      tips: ['Expand'],
-                    }
-                  : input.includes('dialogue-coach')
+                : input.includes('mock-tutor')
+                  ? { lesson: 'Agreement', steps: ['Compare subjects'], followUp: 'What changed?' }
+                  : input.includes('Assess a learner response')
                     ? {
-                        reply: 'What happened next?',
-                        coachingTip: 'Add a detail',
-                        suggestedReply: 'I left.',
-                        metrics: {
-                          fluency: 60,
-                          grammaticalRange: 50,
-                          taskResponse: 75,
-                          cohesion: 50,
-                        },
+                        task: 3,
+                        organisation: 2,
+                        grammar: 3,
+                        vocabulary: 4,
+                        evidence: 'Clear subject',
+                        revision: 'Give one example',
                       }
-                    : {};
+                    : writing
+                      ? {
+                          metrics: {
+                            taskResponse: 3,
+                            cohesionCoherence: 2,
+                            grammaticalRange: 4,
+                            lexicalFluency: 3,
+                          },
+                          feedback: 'Explain your example.',
+                          correctedVersion: 'My friends travel.',
+                          grammar: 'Agreement',
+                          vocabulary: 'Travel',
+                          coherence: 'Link ideas',
+                          task: 'Relevant',
+                          exercise: 'Add an example',
+                          strengths: ['Clear'],
+                          weaknesses: ['Examples'],
+                          tips: ['Expand'],
+                        }
+                      : input.includes('dialogue-coach')
+                        ? {
+                            reply: 'What happened next?',
+                            coachingTip: 'Add a detail',
+                            suggestedReply: 'I left.',
+                            metrics: {
+                              fluency: 60,
+                              grammaticalRange: 50,
+                              taskResponse: 75,
+                              cohesion: 50,
+                            },
+                          }
+                        : {};
     if (input.includes('We walk to the park every Sunday.') && input.includes('AUDIO'))
       return Response.json({ error: { message: 'Test outage' } }, { status: 400 });
     const part =

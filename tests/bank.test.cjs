@@ -125,3 +125,19 @@ test('reading audio distinguishes missing words, substitutions and internal sile
   assert.equal(interrupted.pauseSeconds, 3);
   assert.equal(interrupted.fluencyCap, 40);
 });
+test('word checks bind evidence to exact positions without double penalties', () => {
+  const { compareReading } = load('lib/readingAudio');
+  const sentence = 'the cold the volunteers met at dawn';
+  const issues = [
+    { word: 'the', position: 3, sound: 'duh' },
+    { word: 'dawn', position: 7, sound: 'dough' },
+    { word: 'cold', position: 5, sound: 'coal' },
+    { word: 'cold', position: 2, sound: 'cold' },
+  ];
+  const a = compareReading(sentence, 'the cold the volunteers met at dough', [], issues);
+  assert.deepEqual(a.review, ['the', 'dawn']);
+  assert.equal(a.details[0].status, 'clear');
+  assert.equal(a.details[6].heard, 'dough');
+  assert.equal(a.clarityCap, 71);
+  assert.equal(compareReading(sentence, sentence, [], []).clarityCap, 100);
+});

@@ -65,6 +65,8 @@ export type Mark = {
     missing?: string[];
     extras?: number;
     pauseSeconds?: number;
+    details?: { word: string; status: 'clear' | 'review' | 'missing'; heard?: string }[];
+    focused?: boolean;
     accuracy: number;
     fluency: number;
     completeness: number;

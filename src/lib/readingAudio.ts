@@ -1,7 +1,12 @@
 export const tokens = (s: string) => s.toLowerCase().match(/[a-z']+/g) || [];
 
 // Global alignment keeps missing words separate from substitutions and extra sounds.
-export function compareReading(reference: string, heard: string, unclear: string[]) {
+export function compareReading(
+  reference: string,
+  heard: string,
+  unclear: string[],
+  findings: { position: number; word: string; sound: string }[] = [],
+) {
   const words = tokens(reference),
     spoken = tokens(heard),
     m = words.length,
@@ -16,6 +21,8 @@ export function compareReading(reference: string, heard: string, unclear: string
         cost[i][j - 1] + 1,
         cost[i - 1][j - 1] + Number(words[i - 1] !== spoken[j - 1]),
       );
+  const substitutions = new Map<number, string>();
+  const omitted = new Set<number>();
   const missing: string[] = [],
     review: string[] = [];
   const uncertain = new Set(unclear.flatMap(tokens));
@@ -27,19 +34,42 @@ export function compareReading(reference: string, heard: string, unclear: string
       i--;
       j--;
       matches++;
-      if (uncertain.has(words[i])) review.unshift(words[i]);
+      if (uncertain.has(words[i])) substitutions.set(i, '');
     } else if (j && cost[i][j] === cost[i][j - 1] + 1) {
       j--;
       extras++;
-    } else if (i && cost[i][j] === cost[i - 1][j] + 1) missing.unshift(words[--i]);
+    } else if (i && cost[i][j] === cost[i - 1][j] + 1) omitted.add(--i);
     else {
-      review.unshift(words[--i]);
-      j--;
+      substitutions.set(--i, spoken[--j]);
     }
   }
   if (!m || matches / m < 0.3) return null;
+  for (const f of findings) {
+    const index = f.position - 1;
+    if (!words[index] || words[index] !== f.word.toLowerCase().trim() || omitted.has(index))
+      continue;
+    const sound = f.sound.trim().toLowerCase();
+    if (
+      sound &&
+      sound !== words[index] &&
+      /^[a-z '’-]{1,40}$/.test(sound) &&
+      sound.split(/\s+/).length <= 4
+    )
+      substitutions.set(index, sound);
+  }
+  const details = words.map((word, index) => {
+    const status = omitted.has(index)
+      ? ('missing' as const)
+      : substitutions.has(index)
+        ? ('review' as const)
+        : ('clear' as const);
+    if (status === 'missing') missing.push(word);
+    if (status === 'review') review.push(word);
+    return { word, status, heard: substitutions.get(index)?.slice(0, 40) };
+  });
   const attempted = m - missing.length;
   return {
+    details,
     review,
     missing,
     extras,
