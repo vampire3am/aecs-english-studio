@@ -111,6 +111,29 @@ async function main() {
     assert.equal(new URL(p.url()).searchParams.get('next'), '/learn/plan');
     console.log('Samples, audio, FAQ, mobile menu and plan redirect passed');
     await p.setViewportSize({ width: 1280, height: 820 });
+    await p.locator('.auth a[href^="/register?next="]').click();
+    await p.waitForURL('**/register?next=*');
+    assert.equal(new URL(p.url()).searchParams.get('next'), '/learn/plan');
+    for (const path of ['/login', '/register']) {
+      await p.goto(url + path);
+      for (const width of [360, 1440]) {
+        await p.setViewportSize({ width, height: 900 });
+        await p.locator('input[name=password]').waitFor();
+        assert.ok(
+          await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1),
+          path + ' overflow',
+        );
+        if (process.env.AECS_SHOTS)
+          await p.screenshot({
+            path: process.env.AECS_SHOTS + '/student' + path.slice(1) + width + '.png',
+            fullPage: true,
+          });
+      }
+      await p.getByLabel('Show password').click();
+      assert.equal(await p.locator('input[name=password]').getAttribute('type'), 'text');
+      await p.getByLabel('Hide password').click();
+    }
+    console.log('Access layout, return links and password visibility passed');
     const password = randomUUID();
     const guest = await p.request.get(url + '/learn/practice?item=unit0r&preset=timed', {
       maxRedirects: 0,
@@ -143,19 +166,19 @@ async function main() {
     await p.setViewportSize({ width: 390, height: 820 });
     await p.emulateMedia({ reducedMotion: 'reduce' });
     await p.goto(url + '/learn/practice', { waitUntil: 'commit' });
-    await p.locator('.learning-wait').waitFor();
-    await p.getByText('Opening your workspace').waitFor();
-    assert.ok(await p.locator('.paper-wing').isVisible());
-    assert.ok((await p.locator('.paper-wing').boundingBox()).width > 50);
+    await p.locator('.learning-wait:visible').waitFor();
+    await p.locator('.learning-wait:visible').getByText('Opening your workspace').waitFor();
+    assert.ok(await p.locator('.paper-wing:visible').isVisible());
+    assert.ok((await p.locator('.paper-wing:visible').boundingBox()).width > 50);
     assert.equal(
-      await p.locator('.paper-wing').evaluate((el) => getComputedStyle(el).animationName),
+      await p.locator('.paper-wing:visible').evaluate((el) => getComputedStyle(el).animationName),
       'none',
     );
     assert.equal(await p.getByText('Loading learning activities…').count(), 0);
     if (process.env.AECS_SHOTS)
       await p.screenshot({ path: process.env.AECS_SHOTS + '/loading-preview.png' });
     await p.getByRole('heading', { name: 'Practice Centre' }).waitFor();
-    await p.locator('.learning-wait').waitFor({ state: 'hidden' });
+    await p.locator('.learning-wait:visible').waitFor({ state: 'hidden' });
     console.log('Delayed loading and reduced motion passed');
     for (const href of links) {
       const res = await p.request.get(href, { timeout: 60000 });
@@ -218,9 +241,18 @@ async function main() {
           });
         }
         if (path === '/learn/plan' && width === 360) {
+          if (process.env.AECS_SHOTS) {
+            await p.setViewportSize({ width: 1440, height: 900 });
+            await p.screenshot({ path: process.env.AECS_SHOTS + '/plan-new.png', fullPage: true });
+            await p.setViewportSize({ width, height: 850 });
+          }
           await p.getByText('Continue →').click();
+          await p.locator('[name=minutes]').fill('20');
+          await p.locator('[name=days]').fill('5');
+          await p.getByText('100 minutes per week').waitFor();
           await p.getByText('Generate week').click();
           await p.getByText('Weekly plan saved.').waitFor();
+          await p.locator('.weekMeter a').first().waitFor();
           await p.getByText('Skip', { exact: true }).first().click();
           await p.getByText('Calendar updated.').waitFor();
         }

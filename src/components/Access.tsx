@@ -1,7 +1,23 @@
 'use client';
 import { returnPath } from '@/lib/returnPath';
 import Link from 'next/link';
-import { useState } from 'react';
+import { useSyncExternalStore, useState } from 'react';
+import { Eye, EyeOff, CheckCircle2 } from 'lucide-react';
+const subscribe = () => () => {};
+function useDestination() {
+  const search = useSyncExternalStore(
+    subscribe,
+    () => location.search,
+    () => '',
+  );
+  const params = new URLSearchParams(search),
+    next = returnPath(params.get('next'));
+  return next
+    ? '?next=' + encodeURIComponent(next)
+    : params.get('tab')
+      ? '?tab=' + encodeURIComponent(params.get('tab')!)
+      : '';
+}
 const titles = {
   login: 'Welcome back.',
   register: 'Join the studio.',
@@ -19,7 +35,10 @@ export default function Access({
 }) {
   const [message, notice] = useState(''),
     [busy, wait] = useState(false),
-    [age, setAge] = useState(16);
+    [age, setAge] = useState(0),
+    [visible, reveal] = useState(false),
+    [pending, confirmSignup] = useState(false);
+  const destination = useDestination();
   const signup = mode === 'register',
     login = mode === 'login',
     account = mode === 'account';
@@ -47,6 +66,7 @@ export default function Access({
         return;
       }
       if (result.pending) {
+        if (signup) confirmSignup(true);
         notice(result.message);
         return;
       }
@@ -73,8 +93,29 @@ export default function Access({
       wait(false);
     }
   }
+  if (signup && pending)
+    return (
+      <section className="auth confirmation" role="status">
+        <CheckCircle2 size={40} />
+        <h1>Next, sign in.</h1>
+        <p>{message}</p>
+        <Link className="primary" href={'/login' + destination}>
+          Continue to sign in →
+        </Link>
+        <button
+          type="button"
+          onClick={() => {
+            confirmSignup(false);
+            notice('');
+          }}
+        >
+          Back to registration
+        </button>
+      </section>
+    );
   return (
     <section className="auth">
+      {(login || signup) && <span className="stamp">Student access</span>}
       <h1>{titles[mode]}</h1>
       {profile && (
         <p>
@@ -108,7 +149,7 @@ export default function Access({
           </label>
         )}
         {signup && (
-          <label>
+          <label className="entryAge">
             Age
             <input
               name="age"
@@ -122,7 +163,7 @@ export default function Access({
           </label>
         )}
         {(signup || account) && (
-          <label>
+          <label className="entryLevel">
             Practice level
             <select name="level" defaultValue={profile?.level || 'beginner'}>
               <option value="beginner">Beginner</option>
@@ -133,24 +174,37 @@ export default function Access({
           </label>
         )}
         {(signup || login || mode === 'reset') && (
-          <label>
-            {login ? 'Password' : 'Password · 10 characters minimum'}
-            <input
-              name="password"
-              type="password"
-              required
-              autoComplete={login ? 'current-password' : 'new-password'}
-              minLength={login ? 1 : 10}
-              maxLength={256}
-            />
-          </label>
+          <div className="entryPassword">
+            <label htmlFor="entry-password">
+              {login ? 'Password' : 'Password · 10 characters minimum'}
+            </label>
+            <div>
+              <input
+                id="entry-password"
+                name="password"
+                type={visible ? 'text' : 'password'}
+                required
+                autoComplete={login ? 'current-password' : 'new-password'}
+                minLength={login ? 1 : 10}
+                maxLength={256}
+              />
+              <button
+                type="button"
+                aria-label={visible ? 'Hide password' : 'Show password'}
+                aria-pressed={visible}
+                onClick={() => reveal(!visible)}
+              >
+                {visible ? <EyeOff size={19} /> : <Eye size={19} />}
+              </button>
+            </div>
+          </div>
         )}
         {signup && (
           <>
             <p>
               Read how the studio uses your work in our <Link href="/privacy">privacy guide</Link>.
             </p>
-            {age < 18 && (
+            {age > 0 && age < 18 && (
               <label>
                 Guardian email (required below your regional consent age)
                 <input name="guardian" type="email" required={age < 13} />
@@ -215,13 +269,13 @@ export default function Access({
             <Link href="/recover">Forgot password?</Link>
           </p>
           <p>
-            New here? <Link href="/register">Create an account</Link>
+            New here? <Link href={'/register' + destination}>Create an account</Link>
           </p>
         </>
       )}
       {!login && !account && (
         <p>
-          <Link href="/login">Back to sign in</Link>
+          <Link href={'/login' + destination}>Back to sign in</Link>
         </p>
       )}
     </section>

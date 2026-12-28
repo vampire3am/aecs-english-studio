@@ -107,7 +107,10 @@ export function Tutor({
 export function Plan({ data: d }: { data: Panel }) {
   const { goal: g } = d,
     { run, status, busy } = useSave(),
-    [stage, set] = useState(0);
+    [stage, set] = useState(0),
+    [minutes, changeMinutes] = useState(g.minutes),
+    [days, changeDays] = useState(g.days);
+  const done = d.plan.filter((t) => t.state === 'Done').length;
   const select = (name: keyof typeof g, label: string, options: readonly string[]) => (
     <label>
       {label}
@@ -120,7 +123,15 @@ export function Plan({ data: d }: { data: Panel }) {
   );
   return (
     <>
-      <h1>My Study Plan</h1>
+      <section className="skyPanel">
+        <span className="eyeline">Weekly routine</span>
+        <h1>My Study Plan</h1>
+        <p>
+          {d.configured
+            ? g.path + ' · ' + g.minutes + ' min a day · ' + g.days + ' days a week'
+            : 'Choose your goal and the time you have. We’ll organise your week.'}
+        </p>
+      </section>
       {d.audio && (
         <section className="box">
           <small>
@@ -132,11 +143,7 @@ export function Plan({ data: d }: { data: Panel }) {
           </Link>
         </section>
       )}
-      <p>
-        Set a weekly rhythm. Completing an activity saves your progress automatically. Calendar days
-        use UTC.
-      </p>
-      <details className="box" open={!d.configured}>
+      <details className="box planner" open={!d.configured}>
         <summary>{d.configured ? 'Change goals or regenerate' : 'Build your first week'}</summary>
         <form
           onSubmit={(e) => {
@@ -148,22 +155,42 @@ export function Plan({ data: d }: { data: Panel }) {
             run({ action: 'plan', ...Object.fromEntries(new FormData(e.currentTarget)) });
           }}
         >
-          <div hidden={!!stage}>
+          <div className="planSteps" aria-live="polite">
+            <span data-active={!stage}>01 &nbsp; Your goal</span>
+            <span data-active={!!stage}>02 &nbsp; Daily routine</span>
+          </div>
+          <div className="goalGrid" hidden={!!stage}>
             {select('path', 'Learning pathway', exams)}
             {select('level', 'Current estimated level', bands)}
             <label>
               Target level or exam score
-              <input name="target" maxLength={80} defaultValue={g.target} />
+              <input
+                placeholder="For example, B2 or IELTS 7"
+                name="target"
+                maxLength={80}
+                defaultValue={g.target}
+              />
             </label>
             <label>
               Exam date, if known
-              <input type="date" name="date" defaultValue={g.date} />
+              <input
+                type="date"
+                name="date"
+                min={today()}
+                defaultValue={g.date >= today() ? g.date : ''}
+              />
             </label>
-            <button type="button" className="btn" onClick={() => set(1)}>
+            <button
+              type="button"
+              className="btn"
+              onClick={(e) => {
+                if (e.currentTarget.form?.reportValidity()) set(1);
+              }}
+            >
               Continue →
             </button>
           </div>
-          <div hidden={!stage}>
+          <div hidden={!stage} className="paceGrid">
             <div className="en-split">
               {select('strong', 'Strongest skill', skills)}
               {select('weak', 'Focus skill', skills)}
@@ -183,11 +210,25 @@ export function Plan({ data: d }: { data: Panel }) {
                   type="number"
                   min={name === 'minutes' ? 5 : 1}
                   max={max}
+                  onChange={(e) => {
+                    if (name === 'minutes') changeMinutes(Number(e.target.value));
+                    if (name === 'days') changeDays(Number(e.target.value));
+                  }}
                   defaultValue={g[name]}
                 />
               </label>
             ))}
-            <p>Generating replaces the calendar from today. Attempt history is preserved.</p>
+            <div className="paceNote">
+              <b>
+                {days >= 1 && days <= 7 && minutes >= 5 && minutes <= 180
+                  ? minutes * days + ' minutes per week'
+                  : 'Check your schedule'}
+              </b>
+              <p>
+                Calendar days use UTC. A new plan replaces your schedule from today and keeps your
+                results.
+              </p>
+            </div>
             <div className="en-row">
               <button type="button" className="quiet" onClick={() => set(0)}>
                 Back
@@ -202,12 +243,41 @@ export function Plan({ data: d }: { data: Panel }) {
       {status}
       {d.configured && (
         <>
-          <h2>
-            {d.plan.filter((t) => t.state === 'Done').length} of {d.plan.length} activities
-            completed
-          </h2>
+          <div className="weekMeter">
+            <h2>
+              {done} of {d.plan.length} activities completed
+            </h2>
+            <progress
+              max={d.plan.length || 1}
+              value={done}
+              aria-label="Weekly activities completed"
+            />
+            <div>
+              {[...new Set(d.plan.map((t) => t.day))].sort().map((day) => {
+                const tasks = d.plan.filter((t) => t.day === day);
+                return (
+                  <a
+                    key={day}
+                    href={'#day-' + day}
+                    aria-current={day === today() ? 'date' : undefined}
+                  >
+                    <b>
+                      {new Date(day + 'T00:00:00Z').toLocaleDateString('en-GB', {
+                        weekday: 'short',
+                        day: 'numeric',
+                        timeZone: 'UTC',
+                      })}
+                    </b>
+                    <small>
+                      {tasks.filter((t) => t.state === 'Done').length}/{tasks.length} done
+                    </small>
+                  </a>
+                );
+              })}
+            </div>
+          </div>
           {[...new Set(d.plan.map((t) => t.day))].sort().map((day) => (
-            <section className="box" key={day}>
+            <section className="box calendarDay" id={'day-' + day} key={day}>
               <h2>
                 {day === today() ? 'Today · ' : ''}
                 {day}

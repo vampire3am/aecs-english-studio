@@ -1,13 +1,5 @@
-import Access from '@/components/Access';
-import { Header, Footer } from '@/components/Site';
+import StudentAccess from '@/components/StudentAccess';
+export const metadata = { title: 'Create an account | AECS English' };
 export default function Page() {
-  return (
-    <>
-      <Header />
-      <main className="auth-bg">
-        <Access mode="register" />
-      </main>
-      <Footer />
-    </>
-  );
+  return <StudentAccess mode="register" />;
 }

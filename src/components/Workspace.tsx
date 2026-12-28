@@ -34,14 +34,17 @@ function Navigation({ path }: { path?: string }) {
   return (
     <>
       {links.map(([to, label, Icon]) => (
-        <Link
-          key={to}
-          href={'/learn' + to}
-          aria-current={path === '/learn' + to ? 'page' : undefined}
-        >
-          <Icon />
-          {label}
-        </Link>
+        <span className="navItem" key={to}>
+          {(to === '' || to === '/practice' || to === '/progress') && (
+            <span className="navGroup">
+              {to === '' ? 'Overview' : to === '/practice' ? 'Learn' : 'Review'}
+            </span>
+          )}
+          <Link href={'/learn' + to} aria-current={path === '/learn' + to ? 'page' : undefined}>
+            <Icon />
+            {label}
+          </Link>
+        </span>
       ))}
     </>
   );
@@ -59,7 +62,7 @@ export default function Workspace({ children }: { children: React.ReactNode }) {
       }}
     >
       <aside>
-        <AecsBrand href="/learn" />
+        <AecsBrand href="/" />
         <button
           className="toggle"
           aria-label="Navigation"

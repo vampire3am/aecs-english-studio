@@ -48,23 +48,26 @@ export default function Overview({
     total = d.stats.reduce((s, a) => s + a.total, 0);
   return (
     <>
-      <div className="bar">
-        <span className="eyeline">
-          {g.path} ·{' '}
-          {d.band
-            ? 'Placement estimate ' + d.band
-            : g.level + (d.configured ? ' self-estimate' : ' starting level')}
-        </span>
-        <Link href="/learn/plan">{d.configured ? 'Edit goals' : 'Set up my plan'} →</Link>
-      </div>
-      <h1>{progress ? 'My progress' : 'Hello, ' + d.name.split(' ')[0] + '.'}</h1>
-      <p>
-        {g.target ? 'Target ' + g.target + ' · ' : ''}
-        {g.date ? 'Exam ' + g.date + ' · ' : ''}
-        {d.streak} day practice streak · {g.minutes} min per study day · {g.days} days a week
-      </p>
+      <section className="skyPanel">
+        <div className="bar">
+          <span className="eyeline">
+            {g.path} ·{' '}
+            {d.band
+              ? 'Placement estimate ' + d.band
+              : g.level + (d.configured ? ' self-estimate' : ' starting level')}
+          </span>
+          <Link href="/learn/plan">{d.configured ? 'Edit goals' : 'Set up my plan'} →</Link>
+        </div>
+        <h1>{progress ? 'My progress' : 'Hello, ' + d.name.split(' ')[0] + '.'}</h1>
+        <p>
+          {g.target ? 'Target ' + g.target + ' · ' : ''}
+          {g.date ? 'Exam ' + g.date + ' · ' : ''}
+          {d.streak > 0 ? d.streak + '-day practice streak · ' : ''} {g.minutes} min per study day ·{' '}
+          {g.days} days a week
+        </p>
+      </section>
       {!progress && (
-        <section className="spot bar">
+        <section className="spot bar dailyPick">
           <div>
             <small>Your next best activity</small>
             <h2>
@@ -95,7 +98,7 @@ export default function Overview({
           ) && <Insight />}
         </section>
       )}
-      <div className="stats">
+      <div className="stats skillTiles">
         {skills.map((s, i) => {
           const Icon = [BookOpen, PenLine, Headphones, Mic][i],
             a = d.stats.find((v) => v.skill === s);
