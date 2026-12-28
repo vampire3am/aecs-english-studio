@@ -1,3 +1,4 @@
+import { AudioResult } from './AudioResult';
 import Insight from './Insight';
 import Link from 'next/link';
 import { BookOpen, PenLine, Headphones, Mic, ArrowRight } from 'lucide-react';
@@ -179,6 +180,15 @@ export default function Overview({
         </section>
         <section className="box mt-5!">
           <h2>Practice summary</h2>
+          {d.audio && (
+            <>
+              <small>Latest recording · {d.audio.day}</small>
+              <AudioResult report={d.audio.report} />
+              <Link href={destination(d.audio.ref)}>
+                {d.audio.due ? 'Retry pronunciation' : 'Read again'} →
+              </Link>
+            </>
+          )}
           <p>
             Today · {Math.floor(d.todaySeconds / 60)}m {d.todaySeconds % 60}s elapsed of {g.minutes}{' '}
             min target

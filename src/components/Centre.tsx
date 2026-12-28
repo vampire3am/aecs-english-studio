@@ -1,4 +1,5 @@
 'use client';
+import { AudioResult } from './AudioResult';
 import { Playback, Recorder } from './AudioPractice';
 import Image from 'next/image';
 import { useState, useEffect, useRef } from 'react';
@@ -46,16 +47,7 @@ export function Feedback({ r }: { r: Mark }) {
         </b>
       )}
       <p>{r.reason}</p>
-      {r.acoustic && (
-        <div>
-          <h3>{r.acoustic.provider} pronunciation practice · audio estimate</h3>
-          <p>
-            Accuracy {r.acoustic.accuracy}/100 · Fluency {r.acoustic.fluency}/100 · Completeness{' '}
-            {r.acoustic.completeness}/100
-          </p>
-          {r.acoustic.review.length > 0 && <p>Practise {r.acoustic.review.join(', ')}</p>}
-        </div>
-      )}
+      {r.acoustic && <AudioResult report={r.acoustic} />}
       {r.review && (
         <>
           <small>Transcript or writing · AI estimate out of 4 per criterion. Text only.</small>

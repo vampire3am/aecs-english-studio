@@ -5,6 +5,7 @@ import { useState, useRef } from 'react';
 import { bands, exams, skills, today, type Mark, type Panel, type Word } from '@/data/journey';
 import { post } from './request';
 import { Tasks, destination } from './Overview';
+import { AudioResult } from './AudioResult';
 import { Feedback } from './Centre';
 function useSave() {
   const router = useRouter(),
@@ -120,6 +121,17 @@ export function Plan({ data: d }: { data: Panel }) {
   return (
     <>
       <h1>My Study Plan</h1>
+      {d.audio && (
+        <section className="box">
+          <small>
+            Pronunciation revision · {d.audio.due ? 'Due today' : 'Complete'} · {d.audio.day}
+          </small>
+          <AudioResult report={d.audio.report} />
+          <Link className="go" href={destination(d.audio.ref)}>
+            {d.audio.due ? 'Retry recording' : 'Read again'} →
+          </Link>
+        </section>
+      )}
       <p>
         Set a weekly rhythm. Completing an activity saves your progress automatically. Calendar days
         use UTC.

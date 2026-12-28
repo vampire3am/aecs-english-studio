@@ -56,7 +56,13 @@ global.fetch = async (url, options) => {
     )
       throw Error('Invalid audio');
     const answer = audio
-      ? { usable: true, accuracy: 81, fluency: 78, completeness: 95, review: [5] }
+      ? {
+          usable: true,
+          accuracy: 81,
+          fluency: 78,
+          heard: 'Despite the cold the volunteers met at dawn ready to begin the survey',
+          unclear: ['volunteers'],
+        }
       : input.includes('Choose one due task')
         ? { index: 0 }
         : input.includes('Act as a supportive English teacher')

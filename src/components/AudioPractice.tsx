@@ -77,7 +77,11 @@ export function Recorder({ task }: { task?: string }) {
           value.fluency +
           ' · Completeness ' +
           value.completeness +
-          (value.review.length ? ' · Practise ' + value.review.join(', ') : ''),
+          (value.missing?.length ? ' · Skipped words ' + value.missing.join(', ') : '') +
+          (value.pauseSeconds ? ' · Longest pause ' + value.pauseSeconds + 's' : '') +
+          (value.extras ? ' · Extra words or sounds ' + value.extras : '') +
+          (value.review.length ? ' · Practise ' + value.review.join(', ') : '') +
+          ' · Submit your answer to save this to progress.',
       );
     } catch (e) {
       warn((e as Error).message);

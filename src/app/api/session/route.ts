@@ -99,7 +99,7 @@ export const POST = guarded('session', async (req) => {
   if (row.result) return Response.json(JSON.parse(String(row.result)));
   const q = JSON.parse(String(row.spec)) as Item & {
     series?: string;
-    acoustic?: unknown;
+    acoustic?: Mark['acoustic'];
     started: number;
     limit: number;
   };
@@ -199,12 +199,31 @@ export const POST = guarded('session', async (req) => {
   const needsReview =
     review && Math.min(review.grammar, review.task, review.organisation, review.vocabulary) < 3;
   const resolved = total > 0 ? total === correct : !!review && !needsReview;
+  const audio = q.acoustic;
+  const retry =
+    !!audio &&
+    (audio.review.length > 0 ||
+      audio.completeness < 100 ||
+      audio.accuracy < 80 ||
+      audio.fluency < 80 ||
+      !!audio.pauseSeconds ||
+      !!audio.extras);
+  const audioRef = 'audio:' + q.id;
+  const audioEntry = JSON.stringify({
+    ...result,
+    name: 'Pronunciation · ' + q.name,
+    review: undefined,
+    reason: 'Retry the recording to review pronunciation. Typed responses are graded separately.',
+    solution: '',
+  });
   const encoded = JSON.stringify(result);
   const saved =
     await db.execute(sql`with advance as(update rehearsals set position=position+1,active=null,finished=case when position+1=jsonb_array_length(sequence) then now() end where active=${d.key} and key=${q.series || ''} and student_id=${id} returning finished,path),done as(update assessments set result=${encoded}::jsonb,submitted=now() where key=${d.key} and student_id=${id} and result is null and (${!q.series} or exists(select 1 from advance)) returning student_id),
+audio_mistake as(insert into notebook(student_id,ref,entry) select student_id,${audioRef},${audioEntry}::jsonb from done where ${retry} on conflict(student_id,ref) do update set misses=notebook.misses+1,resolved=false,entry=excluded.entry,updated=now()),
+audio_fixed as(update notebook set resolved=true,updated=now() where student_id in(select student_id from done) and ref=${audioRef} and ${!!audio && !retry} and not resolved),
 mistake as(insert into notebook(student_id,ref,entry) select student_id,${q.id},${encoded}::jsonb from done where ${correct < total || !!needsReview} on conflict(student_id,ref) do update set misses=notebook.misses+1,resolved=false,entry=excluded.entry,updated=now()),
 fixed as(update notebook set resolved=true,updated=now() where student_id in(select student_id from done) and ref=${q.id} and ${resolved}),
-complete as(update learning_goals set plan=(select jsonb_agg(case when (t->>'state'='Planned' and t->>'ref'='rehearsal:'||(select path from advance where finished is not null)||':'||(preferences->>'level') and (preferences->>'path'<>'CEFR' or preferences->>'level'=${q.level})) or t->>'uid' in (select distinct on (v->>'ref') v->>'uid' from jsonb_array_elements(plan) v where (v->>'ref'=${q.id} or (v->>'ref'='notebook' and ${resolved} and exists(select 1 from notebook where student_id=${id} and ref=${q.id} and not resolved))) and v->>'state'='Planned' and v->>'day'<=current_date::text order by v->>'ref',v->>'day',v->>'uid') then t||'{"state":"Done"}'::jsonb else t end) from jsonb_array_elements(plan) t) where student_id in(select student_id from done))
+complete as(update learning_goals set plan=(select jsonb_agg(case when (t->>'state'='Planned' and t->>'ref'='rehearsal:'||(select path from advance where finished is not null)||':'||(preferences->>'level') and (preferences->>'path'<>'CEFR' or preferences->>'level'=${q.level})) or t->>'uid' in (select distinct on (v->>'ref') v->>'uid' from jsonb_array_elements(plan) v where (v->>'ref'=${q.id} or (v->>'ref'='notebook' and exists(select 1 from notebook where student_id=${id} and ((ref=${q.id} and ${resolved}) or (ref=${audioRef} and ${!!audio && !retry})) and not resolved))) and v->>'state'='Planned' and v->>'day'<=current_date::text order by v->>'ref',v->>'day',v->>'uid') then t||'{"state":"Done"}'::jsonb else t end) from jsonb_array_elements(plan) t) where student_id in(select student_id from done))
 select student_id from done`);
   return saved.rows.length ? Response.json(result) : fail('Already submitted. Check history.', 409);
 });

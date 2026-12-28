@@ -103,3 +103,25 @@ test('constrain login destinations', () => {
     assert.equal(returnPath(bad), '');
   assert.equal(returnPath('/learn/practice?item=unit0r&other=1'), '/learn/practice?item=unit0r');
 });
+test('reading audio distinguishes missing words, substitutions and internal silence', () => {
+  const { compareReading, pauses } = load('lib/readingAudio');
+  const ref = 'Despite the cold the volunteers met at dawn ready to begin the survey';
+  assert.equal(compareReading(ref, ref, []).clarityCap, 100);
+  const skip = compareReading(ref, 'Despite the cold the volunteers met ready to survey', []);
+  assert.deepEqual(skip.missing, ['at', 'dawn', 'begin', 'the']);
+  assert.equal(skip.completeness, 69);
+  const wrong = compareReading(
+    ref,
+    ref.replace('volunteers', 'volley tears').replace('dawn', 'dough'),
+    [],
+  );
+  assert.deepEqual(wrong.review, ['volunteers', 'dawn']);
+  assert.ok(wrong.clarityCap < 90);
+  assert.equal(compareReading(ref, 'unrelated words', []), null);
+  const sound = Buffer.alloc(32000, 5),
+    silence = Buffer.alloc(96000);
+  assert.equal(pauses(Buffer.concat([silence, sound, silence])).pauseSeconds, 0);
+  const interrupted = pauses(Buffer.concat([sound, silence, sound]));
+  assert.equal(interrupted.pauseSeconds, 3);
+  assert.equal(interrupted.fluencyCap, 40);
+});

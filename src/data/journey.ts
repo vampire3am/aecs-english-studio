@@ -62,6 +62,9 @@ export type Question = Listing & {
 export type Mark = {
   acoustic?: {
     provider: string;
+    missing?: string[];
+    extras?: number;
+    pauseSeconds?: number;
     accuracy: number;
     fluency: number;
     completeness: number;
@@ -102,6 +105,7 @@ export type Word = {
   collection: string;
 };
 export type Panel = {
+  audio?: { ref: string; report: NonNullable<Mark['acoustic']>; due: boolean; day: string };
   completed: string[];
   passed: string[];
   goal: Goal;

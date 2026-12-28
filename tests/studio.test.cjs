@@ -384,6 +384,9 @@ test('student progress and grading on a disposable database', { timeout: 75000 }
     (await finish(spoken, 'Despite the cold the volunteers met at dawn.')).acoustic.fluency,
     78,
   );
+  assert.ok((await render('plan')).includes('Pronunciation revision'));
+  assert.ok((await render('progress')).includes('Latest recording'));
+  assert.ok((await render('notebook')).includes('Pronunciation · Communication'));
   await api('session', { action: 'finish', key: missed.key, response: 'My sister' }, 404);
   assert.ok(!(await render('notebook')).includes('My teacher'));
   assert.ok(!(await render('words')).includes('a trip'));
