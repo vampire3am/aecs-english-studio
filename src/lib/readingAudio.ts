@@ -1,5 +1,23 @@
 export const tokens = (s: string) => s.toLowerCase().match(/[a-z']+/g) || [];
 
+// Common connected-speech forms are not pronunciation errors.
+const reductions: Record<string, string[]> = {
+  to: ['tuh', 'ta', 'too'],
+  the: ['thuh', 'thee', 'tha'],
+};
+function equivalent(word: string, sound: string) {
+  return word === sound || (Object.hasOwn(reductions, word) && reductions[word].includes(sound));
+}
+// Resolve alignment ties in favour of similar word stems rather than unrelated words.
+function distance(word: string, sound: string) {
+  if (equivalent(word, sound)) return 0;
+  return word.length >= 4 &&
+    sound.length >= 4 &&
+    (word.slice(0, 3) === sound.slice(0, 3) ||
+      word.replace(/[aeiou]/g, '').slice(0, 3) === sound.replace(/[aeiou]/g, '').slice(0, 3))
+    ? 0.5
+    : 1;
+}
 // Global alignment keeps missing words separate from substitutions and extra sounds.
 export function compareReading(
   reference: string,
@@ -19,7 +37,7 @@ export function compareReading(
       cost[i][j] = Math.min(
         cost[i - 1][j] + 1,
         cost[i][j - 1] + 1,
-        cost[i - 1][j - 1] + Number(words[i - 1] !== spoken[j - 1]),
+        cost[i - 1][j - 1] + distance(words[i - 1], spoken[j - 1]),
       );
   const substitutions = new Map<number, string>();
   const omitted = new Set<number>();
@@ -29,7 +47,7 @@ export function compareReading(
   let matches = 0,
     extras = 0;
   for (let i = m, j = n; i || j;) {
-    const same = i && j && words[i - 1] === spoken[j - 1];
+    const same = i && j && equivalent(words[i - 1], spoken[j - 1]);
     if (same) {
       i--;
       j--;
@@ -51,7 +69,7 @@ export function compareReading(
     const sound = f.sound.trim().toLowerCase();
     if (
       sound &&
-      sound !== words[index] &&
+      !equivalent(words[index], sound) &&
       /^[a-z '’-]{1,40}$/.test(sound) &&
       sound.split(/\s+/).length <= 4
     )

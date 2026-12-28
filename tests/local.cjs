@@ -57,7 +57,11 @@ global.fetch = async (url, options) => {
       throw Error('Invalid audio');
     const answer =
       audio && input.includes('Phonetic audit')
-        ? { issues: [{ position: 5, word: 'volunteers', sound: 'vol un tees' }] }
+        ? {
+            issues: [
+              { position: 5, word: 'volunteers', sound: 'vol un tees', verdict: 'different' },
+            ],
+          }
         : audio
           ? {
               usable: true,

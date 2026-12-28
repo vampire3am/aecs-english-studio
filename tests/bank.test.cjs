@@ -139,5 +139,15 @@ test('word checks bind evidence to exact positions without double penalties', ()
   assert.equal(a.details[0].status, 'clear');
   assert.equal(a.details[6].heard, 'dough');
   assert.equal(a.clarityCap, 71);
+  const reduced = compareReading(
+    'ready to begin the survey',
+    'ready tuh begin thuh survey',
+    [],
+    [{ position: 2, word: 'to', sound: 'tuh' }],
+  );
+  assert.equal(reduced.clarityCap, 100);
+  const partial = compareReading('ready to begin the survey', 'ready to serve', []);
+  assert.deepEqual(partial.missing, ['begin', 'the']);
+  assert.deepEqual(partial.review, ['survey']);
   assert.equal(compareReading(sentence, sentence, [], []).clarityCap, 100);
 });
