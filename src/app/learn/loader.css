@@ -70,3 +70,10 @@ body:has(.learning-wait) {
     }
   }
 }
+
+.pageWait {
+  display: grid;
+  justify-items: center;
+  padding: clamp(36px, 12vh, 120px) 16px;
+  gap: 16px;
+}

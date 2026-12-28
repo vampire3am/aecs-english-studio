@@ -55,7 +55,7 @@ async function main() {
         await p.goto(url + path);
         await p.locator('main h1').waitFor();
         await p.evaluate(() => document.fonts.ready);
-        if (path === '/') await p.locator('.arrival').waitFor({ state: 'hidden' });
+        if (path === '/') assert.equal(await p.locator('.arrival').count(), 0);
         if (process.env.AECS_SHOTS && width !== 320)
           await p.screenshot({
             path:
@@ -169,7 +169,10 @@ async function main() {
     await p.locator('.learning-wait:visible').waitFor();
     await p.locator('.learning-wait:visible').getByText('Opening your workspace').waitFor();
     assert.deepEqual(await p.locator('.learning-wait:visible').boundingBox(), {
-      x: 0, y: 0, width: 390, height: 820,
+      x: 0,
+      y: 0,
+      width: 390,
+      height: 820,
     });
     assert.equal(await p.locator('.desk aside:visible, .wait-list, .wait-grid').count(), 0);
     assert.ok(await p.locator('.paper-wing:visible').isVisible());
@@ -184,6 +187,21 @@ async function main() {
     await p.getByRole('heading', { name: 'Practice Centre' }).waitFor();
     await p.locator('.learning-wait:visible').waitFor({ state: 'hidden' });
     console.log('Delayed loading and reduced motion passed');
+    await p.setViewportSize({ width: 1440, height: 900 });
+    await p.evaluate(() => {
+      const observer = new MutationObserver(() => {
+        if (document.querySelector('.learning-wait')?.offsetWidth)
+          document.body.dataset.repeatedLoader = 'yes';
+      });
+      observer.observe(document.body, { childList: true, subtree: true });
+    });
+    await p.locator('aside:visible a[href="/learn/course"]').click();
+    await p.locator('.courseLevel:visible').first().waitFor();
+    assert.equal(await p.locator('body').getAttribute('data-repeated-loader'), null);
+    await p.locator('aside:visible a[href="/learn/progress"]').click();
+    await p.getByRole('heading', { name: 'My progress', exact: true }).waitFor();
+    assert.equal(await p.locator('body').getAttribute('data-repeated-loader'), null);
+    console.log('Student navigation without blocking loader passed');
     for (const href of links) {
       const res = await p.request.get(href, { timeout: 60000 });
       assert.ok(

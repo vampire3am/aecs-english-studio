@@ -1,3 +1,4 @@
+import { PageReady } from '@/components/LearningSession';
 import LoadingWorkspace from '@/components/LearningLoader';
 import Workspace from '@/components/Workspace';
 import Overview from '@/components/Overview';
@@ -11,7 +12,16 @@ import { getStudentSession } from '@/lib/auth';
 import { LearnDashboard } from '@/components/learn/LearnDashboard';
 import { BOOKS_LIBRARY } from '@/data/books';
 type Props = { searchParams: Promise<{ tab?: string }> };
-async function Studio({ searchParams }: Props) {
+async function Studio(props: Props) {
+  const content = await renderPage(props);
+  return (
+    <>
+      <PageReady />
+      {content}
+    </>
+  );
+}
+async function renderPage({ searchParams }: Props) {
   const { tab } = await searchParams;
   const s = await getStudentSession();
   if (!s) redirect('/login' + (tab ? '?tab=' + encodeURIComponent(tab) : ''));
@@ -22,24 +32,26 @@ async function Studio({ searchParams }: Props) {
       </Workspace>
     );
   const db = getDb();
-  const [row] = await db
-    .select({
-      id: students.id,
-      email: students.email,
-      age: students.age,
-      fullName: students.fullName,
-      level: students.level,
-      xp: students.xp,
-      hearts: students.hearts,
-      streak: students.streak,
-    })
-    .from(students)
-    .where(eq(students.id, s.studentId));
+  const [[row], gp, { rows }] = await Promise.all([
+    db
+      .select({
+        id: students.id,
+        email: students.email,
+        age: students.age,
+        fullName: students.fullName,
+        level: students.level,
+        xp: students.xp,
+        hearts: students.hearts,
+        streak: students.streak,
+      })
+      .from(students)
+      .where(eq(students.id, s.studentId)),
+    db.select().from(grammarProgress).where(eq(grammarProgress.studentId, s.studentId)),
+    db.execute(
+      sql`select key from events where student_id=${s.studentId} and kind='chapter' and used`,
+    ),
+  ]);
   if (!row) redirect('/login');
-  const gp = await db.select().from(grammarProgress).where(eq(grammarProgress.studentId, row.id));
-  const { rows } = await db.execute(
-    sql`select key from events where student_id=${row.id} and kind='chapter' and used`,
-  );
   const completed = BOOKS_LIBRARY.filter((b) =>
     b.chapters.every((_, i) =>
       rows.some((r) => r.key === ['chapter', row.id, b.slug, i + 1].join(':')),

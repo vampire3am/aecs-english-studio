@@ -10,17 +10,18 @@ import './student.css';
 const spaceGrotesk = Space_Grotesk({
   variable: '--font-display',
   subsets: ['latin'],
-  weight: ['500', '600', '700'],
+  weight: 'variable',
 });
 
 const jakarta = Plus_Jakarta_Sans({
   variable: '--font-jakarta',
   subsets: ['latin'],
-  weight: ['400', '500', '600', '700', '800'],
+  weight: 'variable',
 });
 
 const jetbrainsMono = JetBrains_Mono({
   variable: '--font-mono',
+  preload: false,
   subsets: ['latin'],
 });
 

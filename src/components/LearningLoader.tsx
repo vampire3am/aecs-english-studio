@@ -1,6 +1,17 @@
+'use client';
+import { useContext } from 'react';
+import { Entered } from './LearningSession';
 import SlowLoading from './SlowLoading';
 
 export function LearningLoader() {
+  if (useContext(Entered))
+    return (
+      <div role="status" className="pageWait">
+        <div className="flight-track" aria-hidden="true" />
+        <span className="sr-only">Loading page</span>
+        <SlowLoading />
+      </div>
+    );
   return (
     <div className="learning-wait" role="status" aria-live="polite">
       <div className="learning-flight">

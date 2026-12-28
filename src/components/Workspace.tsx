@@ -31,6 +31,7 @@ const links = [
   ['/resources', 'Resources', Folder],
 ] as const;
 function Navigation({ path }: { path?: string }) {
+  const [intent, setIntent] = useState<string>();
   return (
     <>
       {links.map(([to, label, Icon]) => (
@@ -40,7 +41,23 @@ function Navigation({ path }: { path?: string }) {
               {to === '' ? 'Overview' : to === '/practice' ? 'Learn' : 'Review'}
             </span>
           )}
-          <Link href={'/learn' + to} aria-current={path === '/learn' + to ? 'page' : undefined}>
+          <Link
+            onPointerEnter={() => setIntent(to)}
+            onFocus={() => setIntent(to)}
+            onTouchStart={() => setIntent(to)}
+            prefetch={
+              path &&
+              path !== '/learn' + to &&
+              (intent === to ||
+                (path === '/learn' && (to === '/plan' || to === '/practice')) ||
+                (path === '/learn/plan' && to === '/practice') ||
+                (path === '/learn/practice' && to === '/progress'))
+                ? true
+                : null
+            }
+            href={'/learn' + to}
+            aria-current={path === '/learn' + to ? 'page' : undefined}
+          >
             <Icon />
             {label}
           </Link>

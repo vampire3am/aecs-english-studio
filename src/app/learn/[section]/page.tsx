@@ -1,3 +1,4 @@
+import { PageReady } from '@/components/LearningSession';
 import StudioHeader from '@/components/StudioHeader';
 import { LearningLoader } from '@/components/LearningLoader';
 import Rehearsal from '@/components/Rehearsal';
@@ -28,7 +29,16 @@ const guides = [
   'Build an indirect question in sentence order. Then write an email with a clear purpose, request and appropriate closing.',
   'Choose your level and practise four skills. Use the placement screen for a provisional starting point.',
 ];
-async function Section({ params, searchParams }: Props) {
+async function Section(props: Props) {
+  const content = await renderPage(props);
+  return (
+    <>
+      <PageReady />
+      {content}
+    </>
+  );
+}
+async function renderPage({ params, searchParams }: Props) {
   const u = await getStudentSession();
   if (!u)
     redirect(

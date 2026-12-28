@@ -60,17 +60,6 @@ const questions = [
 export default function Home() {
   return (
     <PublicPage>
-      <div className="arrival" aria-hidden="true">
-        <div>
-          <svg viewBox="0 0 34 32" width="54" height="50">
-            <path fill="#225be7" d="M0 10L34 0 13 29 10 16Z" />
-            <path fill="#112e74" d="M10 16L34 0 13 29Z" />
-            <path fill="#538cff" d="M34 0L13 19 26 26Z" />
-          </svg>
-          AECS English
-          <div className="flight-track" />
-        </div>
-      </div>
       <section className="horizon">
         <div className="wrap">
           <div className="skyCopy">
