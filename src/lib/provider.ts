@@ -20,6 +20,7 @@ export async function generate(
   speech = false,
   responseJsonSchema?: Record<string, unknown>,
   audio?: string,
+  metadata?: { model: string },
 ) {
   const user = await getStudentSession();
   const apiKey = process.env.GEMINI_API_KEY || process.env.GOOGLE_GENERATIVE_AI_API_KEY;
@@ -55,7 +56,7 @@ export async function generate(
   ].map((category) => ({ category, threshold: HarmBlockThreshold.BLOCK_MEDIUM_AND_ABOVE }));
   // Keep bounded failover attempts inside the Vercel function deadline.
   const academic = feature === 'academic' && !speech;
-  const resilient = academic || ['adaptive', 'question'].includes(feature);
+  const resilient = academic || ['adaptive', 'question', 'tutor'].includes(feature);
   const models = resilient
     ? [
         ...new Set([
@@ -133,6 +134,7 @@ export async function generate(
           state: 'received',
         })
         .where(eq(usage.id, log.id));
+      if (metadata) metadata.model = selected;
       return output;
     } catch (error) {
       await getDb().update(usage).set({ state: 'failed' }).where(eq(usage.id, log.id));
@@ -161,6 +163,7 @@ export async function structured<T>(
   prompt: string,
   schema: z.ZodType<T>,
   audio?: string,
+  metadata?: { model: string },
 ): Promise<T> {
   return schema.parse(
     JSON.parse(
@@ -185,6 +188,7 @@ export async function structured<T>(
             )
           : undefined,
         audio,
+        metadata,
       ),
     ),
   );

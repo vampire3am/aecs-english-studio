@@ -185,6 +185,7 @@ select word,run from checked`);
     .returning();
   if (!created.length) return fail('Already processing.', 409);
   try {
+    const metadata = { model };
     const answer = await structured(
       'tutor',
       'Act as a supportive English teacher. Answer directly in the first sentence. For simple questions keep the lesson under 90 words. Use the chosen level, latest question, previous turns, available tasks and mistakes. Give one worked example, explain a correction, propose targeted practice and ask one follow-up. For next activity explain the strongest evidence or say there is none. Return JSON with strings lesson, exercise, followUp. ' +
@@ -202,8 +203,10 @@ select word,run from checked`);
         exercise: z.string().min(1).max(1500),
         followUp: z.string().min(1).max(800),
       }),
+      undefined,
+      metadata,
     );
-    const result = { ...answer, model, version };
+    const result = { ...answer, model: metadata.model, version };
     await db.update(dialogue).set({ answer: result }).where(eq(dialogue.key, key));
     return Response.json(result);
   } catch {

@@ -47,6 +47,17 @@ global.fetch = async (url, options) => {
   if (String(url?.url ?? url).includes('generativelanguage.googleapis.com')) {
     const data = options?.body ?? (await url.clone().text());
     const input = String(data);
+    if (
+      input.includes('Act as a supportive English teacher') &&
+      String(url?.url ?? url).includes(
+        '/models/' + (process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite') + ':',
+      )
+    ) {
+      return Response.json(
+        { error: { code: 503, message: 'Busy', status: 'UNAVAILABLE' } },
+        { status: 503 },
+      );
+    }
     if (input.includes('AUDIO') && !String(url?.url ?? url).includes('/v1beta/'))
       throw Error('Speech needs v1beta');
     if (outage && input.includes('test-grading-outage') && input.includes('Evaluate only')) {

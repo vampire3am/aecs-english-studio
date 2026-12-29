@@ -430,6 +430,7 @@ test('student progress and grading on a disposable database', { timeout: 75000 }
   const ask = { action: 'ask', key: randomUUID(), question: 'Explain my mistakes.' };
   const turn = await api('journey', ask);
   assert.ok(turn.exercise);
+  assert.notEqual(turn.model, process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite');
   assert.deepEqual(await api('journey', ask), turn);
   assert.ok((await render('tutor')).includes('Apply your feedback'));
   assert.match(await render('progress'), /Tutor replies · 7 days<\/small><b>1/);
