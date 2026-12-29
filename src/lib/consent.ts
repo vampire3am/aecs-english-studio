@@ -2,6 +2,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import { getDb } from '@/db';
 import { events } from '@/db/schema';
 import { sql } from 'drizzle-orm';
+import { resolveAppUrl, sendEmail } from '@/lib/mail';
 export const policy = process.env.CONSENT_POLICY_VERSION || 'v1';
 const configured = Number(process.env.CONSENT_AGE || 13);
 export const threshold =
@@ -14,26 +15,21 @@ export function admitted(s: { age: number; blocked: boolean; consent: string | n
 }
 const digest = (v: string) => createHash('sha256').update(v).digest('hex');
 export async function invite(id: number, email: string, version: number, kind = 'guardian') {
-  const { RESEND_API_KEY, MAIL_FROM, APP_URL } = process.env;
-  if (!RESEND_API_KEY || !MAIL_FROM || !APP_URL) throw Error('mail unavailable');
+  const { RESEND_API_KEY, MAIL_FROM } = process.env;
+  const appUrl = resolveAppUrl();
+  if (!RESEND_API_KEY || !MAIL_FROM || !appUrl) throw Error('mail unavailable');
   const code = randomBytes(32).toString('hex');
   await getDb()
     .insert(events)
     .values({ key: digest(code), studentId: id, kind, data: JSON.stringify({ policy, version }) });
-  const r = await fetch('https://api.resend.com/emails', {
-    method: 'POST',
-    headers: { Authorization: 'Bearer ' + RESEND_API_KEY, 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      from: MAIL_FROM,
-      to: [email],
-      subject: 'AECS guardian request',
-      text:
-        'Review the request with your child. Do not approve an unfamiliar request. This private link expires in 24 hours. ' +
-        new URL('/guardian#' + code, APP_URL),
-    }),
-    signal: AbortSignal.timeout(10000),
+  const ok = await sendEmail({
+    to: email,
+    subject: 'AECS guardian request',
+    text:
+      'Review the request with your child. Do not approve an unfamiliar request. This private link expires in 24 hours. ' +
+      new URL('/guardian#' + code, appUrl),
   });
-  if (!r.ok) throw Error('delivery failed');
+  if (!ok) throw Error('delivery failed');
 }
 export async function decision(code: string, approve: boolean) {
   if (approve && process.env.GUARDIAN_FLOW_APPROVED !== 'true') return false;

@@ -18,6 +18,46 @@ function useDestination() {
       ? '?tab=' + encodeURIComponent(params.get('tab')!)
       : '';
 }
+function useGoogleError() {
+  const search = useSyncExternalStore(
+    subscribe,
+    () => location.search,
+    () => '',
+  );
+  const code = new URLSearchParams(search).get('googleError');
+  const map: Record<string, string> = {
+    setup:
+      'Google sign-in is not configured on this server yet. Add GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET in Vercel Environment Variables.',
+    cancelled: 'Google sign-in was cancelled. Pick an account or continue with email below.',
+    verified_email: 'Please select a Google account with a verified email address.',
+    blocked: 'This account is restricted. Contact the studio.',
+    guardian: 'This account requires guardian consent first.',
+    failed: 'Could not complete Google sign-in. Please retry.',
+  };
+  return code ? map[code] || map.failed : '';
+}
+function GoogleMark() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
+      <path
+        fill="#4285F4"
+        d="M23.49 12.27c0-.79-.07-1.54-.2-2.27H12v4.51h6.47a5.54 5.54 0 0 1-2.4 3.63v3h3.88c2.27-2.09 3.54-5.17 3.54-8.87Z"
+      />
+      <path
+        fill="#34A853"
+        d="M12 24c3.24 0 5.96-1.07 7.95-2.91l-3.88-3a7.17 7.17 0 0 1-10.7-3.77H1.36v3.09A12 12 0 0 0 12 24Z"
+      />
+      <path
+        fill="#FBBC05"
+        d="M5.37 14.32a7.2 7.2 0 0 1 0-4.64V6.59H1.36a12 12 0 0 0 0 10.82l4.01-3.09Z"
+      />
+      <path
+        fill="#EA4335"
+        d="M12 4.75c1.76 0 3.34.61 4.59 1.8l3.44-3.44C17.95 1.19 15.23 0 12 0A12 12 0 0 0 1.36 6.59l4.01 3.09A7.17 7.17 0 0 1 12 4.75Z"
+      />
+    </svg>
+  );
+}
 const titles = {
   login: 'Welcome back.',
   register: 'Join the studio.',
@@ -37,10 +77,13 @@ export default function Access({
     [busy, wait] = useState(false),
     [age, setAge] = useState(0),
     [visible, reveal] = useState(false),
+    [setPasswordByEmail, togglePasswordByEmail] = useState(false),
     [pending, confirmSignup] = useState(false);
   const destination = useDestination();
+  const googleError = useGoogleError();
   const signup = mode === 'register',
     login = mode === 'login',
+    recover = mode === 'recover',
     account = mode === 'account';
   async function run(action: string, data: Record<string, unknown> = {}) {
     wait(true);
@@ -55,6 +98,7 @@ export default function Access({
           body: JSON.stringify({
             ...data,
             guardian: data.guardian || undefined,
+            setPasswordByEmail: signup ? setPasswordByEmail : undefined,
             action,
             token: location.hash.slice(1),
           }),
@@ -97,7 +141,7 @@ export default function Access({
     return (
       <section className="auth confirmation" role="status">
         <CheckCircle2 size={40} />
-        <h1>Next, sign in.</h1>
+        <h1>You have been registered.</h1>
         <p>{message}</p>
         <Link className="primary" href={'/login' + destination}>
           Continue to sign in →
@@ -113,6 +157,7 @@ export default function Access({
         </button>
       </section>
     );
+  const shownMessage = message || googleError;
   return (
     <section className="auth">
       {(login || signup) && <span className="stamp">Student access</span>}
@@ -123,7 +168,19 @@ export default function Access({
           {profile.email} · {profile.verified ? 'Verified' : 'Unverified'}
         </p>
       )}
-      {mode === 'recover' && <p>Enter your account email to request a one-time link.</p>}
+      {recover && <p>Enter your account email to request a one-time link, or sign in with Google.</p>}
+      {(login || signup || recover) && (
+        <div className="googleAuthBlock">
+          <a className="googleAuthBtn" href={'/api/auth/google' + destination}>
+            <GoogleMark />
+            <span>Continue with Google</span>
+          </a>
+          <span className="authHint">Choose from any of your Google accounts</span>
+          <div className="authDivider" aria-hidden="true">
+            <span>or with email</span>
+          </div>
+        </div>
+      )}
       <form
         onSubmit={(e) => {
           e.preventDefault();
@@ -143,7 +200,7 @@ export default function Access({
             />
           </label>
         )}
-        {(login || signup || mode === 'recover') && (
+        {(login || signup || recover) && (
           <label>
             Email
             <input type="email" required name="email" autoComplete="email" />
@@ -174,7 +231,17 @@ export default function Access({
             </select>
           </label>
         )}
-        {(signup || login || mode === 'reset') && (
+        {signup && (
+          <label className="authCheckRow">
+            <input
+              type="checkbox"
+              checked={setPasswordByEmail}
+              onChange={(e) => togglePasswordByEmail(e.target.checked)}
+            />
+            <span>Email me a link to set my password</span>
+          </label>
+        )}
+        {((signup && !setPasswordByEmail) || login || mode === 'reset') && (
           <div className="entryPassword">
             <label htmlFor="entry-password">
               {login ? 'Password' : 'Password · 10 characters minimum'}
@@ -227,7 +294,7 @@ export default function Access({
               }[mode]}
         </button>
       </form>
-      {message && <p role="status">{message}</p>}
+      {shownMessage && <p role="status">{shownMessage}</p>}
       {account && (
         <>
           {!profile?.verified && (

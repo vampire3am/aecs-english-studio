@@ -538,6 +538,23 @@ test('student progress and grading on a disposable database', { timeout: 75000 }
   assert.equal(tomorrow.streak, 2);
   await api('auth/account', { action: 'delete', password: account.password });
   await api('auth/me', undefined, 401);
+  const invited = {
+    email: 'invited@example.com',
+    age: 22,
+    fullName: 'Invited User',
+    setPasswordByEmail: true,
+  };
+  await api('auth/register', invited, 202);
+  await pause(100);
+  const setupToken = code;
+  assert.ok(setupToken);
+  const chosenPassword = randomUUID();
+  await api('auth/account', { action: 'reset', token: setupToken, password: chosenPassword });
+  await api('auth/login', { email: invited.email, password: chosenPassword });
+  assert.equal((await api('auth/me')).student.email, invited.email);
+  const googleFallback = await fetch(new URL('/api/auth/google', url), { redirect: 'manual' });
+  assert.ok([302, 307].includes(googleFallback.status));
+  assert.match(googleFallback.headers.get('location') || '', /googleError=setup/);
   for (let i = 0; i < 11; i++)
     await api('auth/login', { ...account, email: 'unknown@example.com' }, i < 10 ? 401 : 429);
 });
