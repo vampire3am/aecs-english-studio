@@ -542,55 +542,150 @@
 }
 
 /* =========================================================================
-   AECS Landing Architecture: 12-Col Grid, 3-Size Scale, WebGL & 3D Glass
+   AECS Landing Architecture:
+   12-Col Grid · 3-Size Type Scale · 1 Accent Color · WebGL Dawn ·
+   Paper Plane + 3D Staggered Glass · Kinetic Scroll · Answer-Back CTA
    ========================================================================= */
-.landingRoot {
+body:has(.landingRoot) {
   --accent: #225be7;
   --accent-hover: #1746bf;
   --ink: #0d1b38;
   --quiet: #526480;
   --hairline: #dfe7f3;
-  --mist: #f5f8fd;
-  --t-display: clamp(44px, 5vw, 72px);
-  --t-title: clamp(20px, 1.5vw, 24px);
+  --mist: #f7f9fd;
+  --t-display: clamp(36px, 4.15vw, 60px);
+  --t-title: 22px;
   --t-body: 16px;
+}
+
+body:has(.landingRoot) :is(header.top, footer) :is(a, button, small, b, span) {
+  font-size: var(--t-body);
+}
+
+.landingRoot,
+.atlas:has(.landingRoot) .takeoff {
   color: var(--ink);
   font-size: var(--t-body);
   line-height: 1.6;
 }
-.landingRoot :is(p, a, button, small, summary, label, li),
-.landingRoot span:not(.landingH1 span) {
+
+.atlas:has(.landingRoot)
+  :is(p, a, button, small, summary, label, li, b, strong, .stamp, .lessonMeta),
+.atlas:has(.landingRoot) span:not(.kineticHeading span) {
   font-size: var(--t-body);
 }
-.landingRoot .landingH1 span {
+
+.landingRoot .kineticHeading span {
   font-size: inherit;
   line-height: inherit;
 }
-.landingRoot h1,
-.landingRoot h2,
-.landingRoot .wordHero {
+
+.atlas:has(.landingRoot) :is(h1, h2, .landingRoot .wordHero) {
   font-family: var(--font-display);
   font-size: var(--t-display);
   font-weight: 600;
-  line-height: 1.03;
+  line-height: 1.04;
   letter-spacing: -0.045em;
   color: var(--ink);
   margin: 0;
 }
-.landingRoot h3 {
+
+.atlas:has(.landingRoot) :is(h3, .question h3, .faqList summary, .faqList summary span) {
   font-family: var(--font-jakarta);
   font-size: var(--t-title);
   font-weight: 700;
-  line-height: 1.25;
+  line-height: 1.26;
   letter-spacing: -0.025em;
   color: var(--ink);
   margin: 0;
 }
-.landingRoot p {
+
+.landingRoot p,
+.atlas:has(.landingRoot) .takeoff p {
   color: var(--quiet);
   margin: 0;
-  max-width: 54ch;
+  max-width: 52ch;
 }
+
+/* Strictly One Accent Color (#225be7), Everything Else Goes Quiet */
+.atlas:has(.landingRoot) .tryout {
+  background: var(--mist);
+  border-block: 1px solid var(--hairline);
+}
+.atlas:has(.landingRoot) .switches button {
+  background: #ffffff;
+  border-color: var(--hairline);
+  color: var(--ink);
+}
+.atlas:has(.landingRoot) .switches button[aria-pressed='true'] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #ffffff;
+}
+.atlas:has(.landingRoot) .switches button:hover,
+.atlas:has(.landingRoot) .answer:hover {
+  border-color: var(--accent);
+}
+.atlas:has(.landingRoot) .question {
+  background: #ffffff;
+  border-color: var(--hairline);
+  box-shadow: 0 18px 48px rgba(13, 27, 56, 0.05);
+}
+.atlas:has(.landingRoot) :is(.stamp, .lessonMeta, .sampleEnd, .sampleEnd a, .sampleEnd button) {
+  color: var(--accent);
+  letter-spacing: -0.01em;
+  text-transform: none;
+}
+.atlas:has(.landingRoot) .stamp::before {
+  width: 24px;
+  background: var(--accent);
+}
+.atlas:has(.landingRoot) .answer {
+  border-color: var(--hairline);
+  background: #ffffff;
+  color: var(--ink);
+}
+.atlas:has(.landingRoot) .answer span {
+  background: var(--mist);
+  color: var(--accent);
+  padding: 2px 0;
+}
+.atlas:has(.landingRoot) .answer[data-result='right'] {
+  background: rgba(34, 91, 231, 0.08);
+  border-color: var(--accent);
+  color: var(--ink);
+}
+.atlas:has(.landingRoot) .answer[data-result='wrong'] {
+  background: var(--mist);
+  border-color: #cbd5e1;
+  color: var(--quiet);
+}
+.atlas:has(.landingRoot) .takeoff {
+  background: #ffffff;
+  border-top: 1px solid var(--hairline);
+}
+.atlas:has(.landingRoot) .takeoff .wrap {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 24px;
+  padding-block: clamp(56px, 6vw, 96px);
+}
+.atlas:has(.landingRoot) .takeoff .stamp {
+  margin-bottom: 12px;
+}
+.atlas:has(.landingRoot) .takeoff .primary {
+  background: transparent;
+  color: var(--accent);
+  border: 1px solid var(--hairline);
+  box-shadow: none;
+}
+.atlas:has(.landingRoot) .takeoff .primary:hover {
+  border-color: var(--accent);
+  background: var(--mist);
+}
+
+/* 12-Column Editorial Grid */
 .landingRoot .grid12 {
   display: grid;
   grid-template-columns: repeat(12, minmax(0, 1fr));
@@ -603,6 +698,7 @@
 .landingRoot .colSpan7 { grid-column: span 7; }
 .landingRoot .colSpan8 { grid-column: span 8; }
 .landingRoot .colSpan9 { grid-column: span 9; }
+.landingRoot .colSpan12 { grid-column: span 12; }
 .landingRoot .alignStart { align-items: start; }
 .landingRoot .alignCenter { align-items: center; }
 
@@ -613,7 +709,7 @@
   color: var(--accent);
   font-weight: 700;
   letter-spacing: -0.01em;
-  margin-bottom: 16px;
+  margin-bottom: 14px;
 }
 .landingRoot .quietLabel::before {
   content: '';
@@ -630,7 +726,7 @@
   overflow: hidden;
   background: linear-gradient(180deg, #f9fbff 0%, #eaf2ff 100%);
   border-bottom: 1px solid var(--hairline);
-  padding-block: clamp(72px, 8vw, 132px);
+  padding-block: clamp(56px, 6.5vw, 96px);
 }
 .webglCanvas {
   display: block;
@@ -645,6 +741,15 @@
   position: relative;
   z-index: 1;
   align-items: center;
+  row-gap: clamp(24px, 3vw, 40px);
+}
+.heroHeadlineRow {
+  padding-top: 4px;
+}
+@media (min-width: 1120px) {
+  .singleLineH1 {
+    white-space: nowrap;
+  }
 }
 .heroCopy {
   display: flex;
@@ -652,12 +757,11 @@
   align-items: flex-start;
   gap: 24px;
 }
-.heroCopy .quietLabel {
-  margin-bottom: 0;
-}
 .leadCopy {
-  max-width: 44ch;
+  max-width: 38ch;
 }
+
+/* Kinetic Letter-by-Letter Headings (Hero + Scroll) */
 .kineticWord {
   display: inline-block;
   white-space: nowrap;
@@ -672,9 +776,13 @@
   display: inline-block;
 }
 @media (prefers-reduced-motion: no-preference) {
-  .kineticChar {
+  .kineticHeading.is-pending .kineticChar {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  .kineticHeading.is-revealed .kineticChar {
     animation: letter-in 0.48s cubic-bezier(0.22, 1, 0.36, 1) backwards;
-    animation-delay: calc(var(--i, 0) * 18ms);
+    animation-delay: calc(var(--i, 0) * 15ms);
   }
   @keyframes letter-in {
     from {
@@ -688,9 +796,10 @@
   }
 }
 
-/* Answer-Back Micro-Interaction Button */
+/* Answer-Back Magnetic CTA Micro-Interaction */
 .btnAnswer {
   position: relative;
+  overflow: hidden;
   display: inline-flex;
   align-items: center;
   gap: 10px;
@@ -700,59 +809,144 @@
   color: #ffffff;
   font-weight: 700;
   text-decoration: none;
-  box-shadow: 0 8px 24px rgba(34, 91, 231, 0.22);
+  transform: translate3d(var(--bx, 0px), var(--by, 0px), 0);
+  box-shadow: 0 10px 26px rgba(34, 91, 231, 0.24);
   transition:
-    transform 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.24s cubic-bezier(0.22, 1, 0.36, 1),
     background-color 0.18s ease,
-    box-shadow 0.22s ease;
+    box-shadow 0.24s ease;
+}
+.btnShine {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(
+    circle 72px at var(--mx, 50%) var(--my, 50%),
+    rgba(255, 255, 255, 0.34),
+    transparent 70%
+  );
+  transition: opacity 0.22s ease;
+}
+.btnAnswer:hover .btnShine {
+  opacity: 1;
 }
 .btnAnswer:hover {
   background: var(--accent-hover);
-  transform: translateY(-2px);
-  box-shadow: 0 14px 30px rgba(34, 91, 231, 0.3);
+  box-shadow: 0 16px 34px rgba(34, 91, 231, 0.32), 0 0 0 4px rgba(34, 91, 231, 0.12);
 }
-.btnAnswer:active {
-  transform: translateY(0) scale(0.975);
-  box-shadow: 0 4px 12px rgba(34, 91, 231, 0.24);
+.btnAnswer:active,
+.btnAnswer[data-answered='true'] {
+  transform: translate3d(var(--bx, 0px), var(--by, 0px), 0) scale(0.95);
+  box-shadow: 0 4px 12px rgba(34, 91, 231, 0.28), 0 0 0 7px rgba(34, 91, 231, 0.18);
 }
 .btnArrow {
   transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
 }
 .btnAnswer:hover .btnArrow,
 .quietLink:hover .btnArrow {
-  transform: translateX(4px);
+  transform: translateX(5px);
 }
 
-/* Real 3D Staggered Frosted Glass Cards */
+/* Signature AECS Paper Plane + Real 3D Staggered Frosted Glass Stage */
+.heroShowcase {
+  position: relative;
+  perspective: 1200px;
+  transform-style: preserve-3d;
+  padding-top: 28px;
+}
+.heroPlaneWrap {
+  position: absolute;
+  top: -42px;
+  right: -24px;
+  width: clamp(260px, 34vw, 430px);
+  pointer-events: none;
+  z-index: 0;
+  transform: translate3d(0, 0, -30px) rotateZ(-2deg);
+  transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.heroShowcase:hover .heroPlaneWrap {
+  transform: translate3d(10px, -8px, -10px) rotateZ(1deg);
+}
+.heroPlane {
+  width: 100%;
+  height: auto;
+  filter: drop-shadow(0 18px 28px rgba(34, 91, 231, 0.18));
+}
+@media (prefers-reduced-motion: no-preference) {
+  .heroPlane {
+    animation: plane-arrive 1s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  }
+  @keyframes plane-arrive {
+    from {
+      opacity: 0;
+      transform: translate(-36px, 24px) scale(0.92);
+    }
+    to {
+      opacity: 1;
+      transform: translate(0, 0) scale(1);
+    }
+  }
+}
+
 .glassStage {
+  position: relative;
+  z-index: 1;
   display: flex;
   flex-direction: column;
-  gap: 16px;
-  perspective: 1100px;
+  gap: 14px;
+  transform-style: preserve-3d;
+  max-width: calc(100% - 48px);
 }
 .glassCard3D {
-  background: rgba(255, 255, 255, 0.72);
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
-  border: 1px solid rgba(255, 255, 255, 0.95);
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(
+    135deg,
+    rgba(255, 255, 255, 0.78) 0%,
+    rgba(247, 250, 255, 0.52) 100%
+  );
+  backdrop-filter: blur(26px) saturate(165%);
+  -webkit-backdrop-filter: blur(26px) saturate(165%);
+  border: 1px solid rgba(255, 255, 255, 0.96);
   box-shadow:
-    0 18px 44px rgba(13, 27, 56, 0.08),
-    inset 0 1px 0 rgba(255, 255, 255, 0.9);
+    0 20px 46px rgba(13, 27, 56, 0.08),
+    inset 0 1px 0 rgba(255, 255, 255, 0.95);
   border-radius: 20px;
-  padding: 22px 24px;
+  padding: 18px 22px;
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  transform: rotateY(-7deg) rotateX(3deg) translateX(calc(var(--idx, 0) * 14px));
+  gap: 6px;
+  transform:
+    rotateY(calc(-10deg + var(--stage-ry, 0deg)))
+    rotateX(calc(5deg + var(--stage-rx, 0deg)))
+    translateX(calc(var(--idx, 0) * 24px))
+    translateZ(calc(var(--idx, 0) * 10px));
   transition:
-    transform 0.3s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.34s cubic-bezier(0.22, 1, 0.36, 1),
     border-color 0.2s ease,
-    box-shadow 0.3s ease;
+    box-shadow 0.34s ease;
+}
+.glassCard3D::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(
+    circle 200px at var(--gx, 50%) var(--gy, 30%),
+    rgba(255, 255, 255, 0.55),
+    transparent 70%
+  );
 }
 .glassCard3D:hover {
-  transform: rotateY(-2deg) rotateX(1deg) translateX(calc(var(--idx, 0) * 14px)) translateY(-3px);
-  border-color: rgba(34, 91, 231, 0.3);
-  box-shadow: 0 24px 52px rgba(34, 91, 231, 0.12);
+  transform:
+    rotateY(calc(-3deg + var(--stage-ry, 0deg)))
+    rotateX(calc(2deg + var(--stage-rx, 0deg)))
+    translateX(calc(var(--idx, 0) * 24px))
+    translateZ(26px)
+    translateY(-3px);
+  border-color: rgba(34, 91, 231, 0.35);
+  box-shadow: 0 28px 58px rgba(34, 91, 231, 0.14);
 }
 .glassFlat {
   transform: none;
@@ -781,17 +975,26 @@
 }
 @media (prefers-reduced-motion: no-preference) {
   .glassStage .glassCard3D {
-    animation: glass-stagger 0.65s cubic-bezier(0.22, 1, 0.36, 1) backwards;
-    animation-delay: calc(140ms + var(--idx, 0) * 130ms);
+    animation: glass-stagger 0.72s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+    animation-delay: calc(160ms + var(--idx, 0) * 150ms);
   }
   @keyframes glass-stagger {
     from {
       opacity: 0;
-      transform: rotateY(-12deg) rotateX(6deg) translateY(18px) translateX(calc(var(--idx, 0) * 14px));
+      transform:
+        rotateY(-18deg)
+        rotateX(8deg)
+        translateY(24px)
+        translateX(calc(var(--idx, 0) * 24px))
+        scale(0.95);
     }
     to {
       opacity: 1;
-      transform: rotateY(-7deg) rotateX(3deg) translateX(calc(var(--idx, 0) * 14px));
+      transform:
+        rotateY(calc(-10deg + var(--stage-ry, 0deg)))
+        rotateX(calc(5deg + var(--stage-rx, 0deg)))
+        translateX(calc(var(--idx, 0) * 24px))
+        translateZ(calc(var(--idx, 0) * 10px));
     }
   }
 }
@@ -800,7 +1003,7 @@
 .quietRail {
   border-bottom: 1px solid var(--hairline);
   background: #ffffff;
-  padding-block: 26px;
+  padding-block: 24px;
 }
 .railGrid {
   align-items: center;
@@ -824,7 +1027,7 @@
   color: var(--accent);
 }
 .sectionBlock {
-  padding-block: clamp(64px, 7vw, 108px);
+  padding-block: clamp(60px, 6.5vw, 96px);
 }
 .sectionHeader {
   margin-bottom: 36px;
@@ -865,7 +1068,7 @@
 .stackList {
   display: flex;
   flex-direction: column;
-  gap: 20px;
+  gap: 18px;
 }
 .habitRow {
   display: flex;
@@ -884,13 +1087,13 @@
 .voiceBand {
   background: var(--mist);
   border-block: 1px solid var(--hairline);
-  padding-block: clamp(64px, 7vw, 104px);
+  padding-block: clamp(60px, 6.5vw, 96px);
 }
 .voiceBand .colSpan6 {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 20px;
+  gap: 18px;
 }
 .voiceBand .quietLabel {
   margin-bottom: 0;
@@ -907,9 +1110,12 @@
   justify-content: space-between;
   gap: 16px;
   padding: 20px 0;
-  font-weight: 700;
-  color: var(--ink);
   list-style: none;
+}
+.faqList summary span {
+  flex: 1 1 auto;
+  min-width: 0;
+  color: inherit;
 }
 .faqList summary::-webkit-details-marker {
   display: none;
@@ -948,8 +1154,22 @@
 }
 
 @media (max-width: 960px) {
-  .landingRoot :is(.colSpan3, .colSpan4, .colSpan5, .colSpan6, .colSpan7, .colSpan8, .colSpan9) {
+  .landingRoot :is(.colSpan3, .colSpan4, .colSpan5, .colSpan6, .colSpan7, .colSpan8, .colSpan9, .colSpan12) {
     grid-column: 1 / -1;
+  }
+  .atlas:has(.landingRoot) .takeoff .wrap {
+    grid-template-columns: 1fr;
+  }
+  .heroShowcase {
+    padding-top: 72px;
+  }
+  .heroPlaneWrap {
+    top: -6px;
+    right: -8px;
+    width: 240px;
+  }
+  .glassStage {
+    max-width: 100%;
   }
   .glassCard3D {
     transform: none;
