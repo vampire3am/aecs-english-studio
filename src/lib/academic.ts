@@ -18,8 +18,8 @@ export async function generateBlock(n: number, previous: string[]) {
   ][n];
   const instructions = objective
     ? (n < 4
-        ? 'Write a natural 650-760 word listening script as source. Use chronological questions. Do not reveal the transcript in prompts.'
-        : 'Write a coherent 780-880 word reading passage as source with labelled paragraphs.') +
+        ? 'The source array contains exactly ten connected segments of 70-85 words EACH. Write a natural continuous listening script of 700-850 words, enough detail for one question per segment. Use chronological questions. Do not reveal the transcript in prompts.'
+        : 'The source array contains exactly ten labelled paragraphs of 85-95 words EACH, forming one coherent 850-950 word article. Do not abbreviate.') +
       ' Each item has exactly three distinct options, one correct zero-based integer index 0,1,2 and a short evidence-based reason. Vary answer positions.'
     : 'Each item contains only a prompt.';
   const choice = z.object({
@@ -29,7 +29,7 @@ export async function generateBlock(n: number, previous: string[]) {
     reason: content,
   });
   const shape = objective ? choice : z.object({ prompt: content });
-  const b = await structured(
+  const generated = await structured(
     'academic',
     'Create an original IELTS Academic practice paper part. ' +
       task +
@@ -41,12 +41,18 @@ export async function generateBlock(n: number, previous: string[]) {
       JSON.stringify({ avoid: previous, variation: crypto.randomUUID() }),
     z.object({
       title: z.string().min(2).max(150),
-      source: z.string().min(1).max(10000),
+      source: objective
+        ? z.array(z.string().min(1).max(2000)).length(10)
+        : z.string().min(1).max(10000),
       items: z.array(shape).length(count),
     }),
   );
+  const b = {
+    ...generated,
+    source: Array.isArray(generated.source) ? generated.source.join('\n\n') : generated.source,
+  };
   if (
-    new Set(b.items.map((t) => t.prompt.toLowerCase())).size !== count ||
+    new Set(generated.items.map((t) => t.prompt.toLowerCase())).size !== count ||
     (objective && b.source.trim().split(/\s+/).length < (n < 4 ? 430 : 640))
   )
     throw Error('Incomplete paper');

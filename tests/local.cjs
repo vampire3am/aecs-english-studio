@@ -66,7 +66,7 @@ global.fetch = async (url, options) => {
       const n = Number(input.match(/Exactly (\d+) items/)[1]);
       generated = {
         title: 'Practice section',
-        source: 'sample '.repeat(820),
+        source: n > 3 ? Array(10).fill('sample '.repeat(82)) : 'Instructions',
         items: Array.from({ length: n }, (_, j) =>
           n > 3
             ? {

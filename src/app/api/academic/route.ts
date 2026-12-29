@@ -65,8 +65,17 @@ export const POST = guarded('academic', async (req) => {
           p.blocks.map((b) => b.title),
         ),
       );
-    } catch {
-      return fail('Could not prepare this part. Retry to keep the rest of your paper.', 503);
+    } catch (err) {
+      const reason = err instanceof Error ? err.message : '';
+      if (reason === 'Provider limit' || reason === 'Daily allowance reached')
+        return fail('Gemini usage limit reached. Resume this test later.', 429);
+      if (
+        reason === 'Incomplete paper' ||
+        reason === 'Duplicate choices' ||
+        err instanceof z.ZodError
+      )
+        return fail('This part did not meet the test requirements. Retry this part.', 422);
+      return fail('Gemini could not prepare this part. Your completed parts are saved.', 503);
     }
   } else if (d.action === 'start') {
     if (p.start || p.blocks.length !== 9) return fail('Module unavailable.', 409);

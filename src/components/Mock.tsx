@@ -32,7 +32,13 @@ export default function Mock({
             (paper.ready + 1) +
             ' of 9',
         );
-        paper = await api({ action: 'prepare', key: paper.key, revision: paper.revision });
+        const request = { action: 'prepare', key: paper.key, revision: paper.revision };
+        try {
+          paper = await api(request);
+        } catch (e) {
+          if (!(e instanceof Error) || !e.message.includes('test requirements')) throw e;
+          paper = await api(request);
+        }
         set(paper);
       }
     } catch (e) {

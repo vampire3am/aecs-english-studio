@@ -120,6 +120,7 @@ export async function generate(
     } catch (error) {
       await getDb().update(usage).set({ state: 'failed' }).where(eq(usage.id, log.id));
       const status = (error as { status?: number }).status;
+      if (feature === 'academic' && status === 429) throw Error('Provider limit');
       if (n || !status || status < 500) throw Error('Generation failed');
       await new Promise((resolve) => setTimeout(resolve, 250));
     }
