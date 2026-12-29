@@ -16,6 +16,14 @@ export async function attempt(id: number, kind: string, key: string) {
   );
   return rows.length ? JSON.parse(String(rows[0].data)) : null;
 }
+export function utcDailyProgressSql(xp = 0, wrong = false) {
+  return {
+    hearts: sql`greatest(0,(case when last_active_date=(now() at time zone 'UTC')::date::text then hearts else 5 end)-${wrong ? 1 : 0})`,
+    streak: sql`case when last_active_date=(now() at time zone 'UTC')::date::text then streak when last_active_date=((now() at time zone 'UTC')::date-1)::text then streak+1 else 1 end`,
+    lastActiveDate: sql`(now() at time zone 'UTC')::date::text`,
+    xp: sql`xp+${xp}`,
+  };
+}
 export async function reward(
   id: number,
   key: string,
@@ -25,12 +33,12 @@ export async function reward(
   submission?: string,
 ) {
   if (!Number.isSafeInteger(xp) || xp < 0 || xp > 200) throw Error('Invalid reward');
+  const daily = utcDailyProgressSql(xp, wrong);
   const { rows } = await getDb().execute(sql`
  with claimed as (update events set used=true,points=${xp},claimed_at=now(),data=case when ${submission ?? ''}<>'' then ${submission ?? ''} else data end where key=${key} and student_id=${id} and not used returning student_id,created_at),
  ${changes}
- update students set xp=xp+${xp}, hearts=greatest(0,(case when last_active_date=(now() at time zone 'UTC')::date::text then hearts else 5 end)-${wrong ? 1 : 0}),
- streak=case when last_active_date=(now() at time zone 'UTC')::date::text then streak when last_active_date=((now() at time zone 'UTC')::date-1)::text then streak+1 else 1 end,
- last_active_date=(now() at time zone 'UTC')::date::text where id in(select student_id from claimed) returning xp,hearts,streak`);
+ update students set xp=${daily.xp}, hearts=${daily.hearts}, streak=${daily.streak},
+ last_active_date=${daily.lastActiveDate} where id in(select student_id from claimed) returning xp,hearts,streak`);
   const row = rows[0];
   return row
     ? { xp: Number(row.xp), hearts: Number(row.hearts), streak: Number(row.streak) }

@@ -2,7 +2,7 @@ import { guarded } from '@/lib/guard';
 import { GRAMMAR_TOPICS } from '@/data/curriculum';
 import { practice, issue, fail } from '@/lib/practice';
 import { NextResponse } from 'next/server';
-import { desc, eq } from 'drizzle-orm';
+import { desc, eq, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { getDb, isDatabaseConfigured } from '@/db';
 import { questionHistory } from '@/db/schema';
@@ -40,13 +40,21 @@ async function handle(req: Request) {
       if (session && isDatabaseConfigured()) {
         try {
           const db = getDb();
-          const recent = await db
-            .select({ questionText: questionHistory.questionText })
-            .from(questionHistory)
-            .where(eq(questionHistory.studentId, session.studentId))
-            .orderBy(desc(questionHistory.createdAt))
-            .limit(20);
-          dbAvoidPrompts = recent.map((r) => r.questionText);
+          const [recent, pending] = await Promise.all([
+            db
+              .select({ questionText: questionHistory.questionText })
+              .from(questionHistory)
+              .where(eq(questionHistory.studentId, session.studentId))
+              .orderBy(desc(questionHistory.createdAt))
+              .limit(35),
+            db.execute(
+              sql`select data::jsonb->>'prompt' as prompt from events where student_id=${session.studentId} and kind='quiz' and not used and created_at>now()-interval '4 hours' order by created_at desc limit 15`,
+            ),
+          ]);
+          dbAvoidPrompts = [
+            ...recent.map((r) => r.questionText),
+            ...pending.rows.map((r) => String(r.prompt || '')).filter(Boolean),
+          ];
         } catch {
           // Ignore DB read error for non-blocking question generation
         }
@@ -78,9 +86,10 @@ async function handle(req: Request) {
         const words = passage.match(/\b[A-Za-z]{5,}\b/g);
         const word =
           words?.[Math.floor(Math.random() * Math.min(8, words.length))] || passage.split(' ')[0];
+        const escaped = word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
         Object.assign(question, {
           type: 'fill_blank',
-          prompt: passage.replace(word, '____'),
+          prompt: passage.replace(new RegExp(`\\b${escaped}\\b`), '____'),
           instruction: 'Complete this line from the chapter.',
           correctAnswer: word,
           explanation: 'From ' + bookContext.title,

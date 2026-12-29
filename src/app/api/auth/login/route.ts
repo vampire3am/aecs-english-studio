@@ -6,6 +6,7 @@ import { z } from 'zod';
 import { getDb, isDatabaseConfigured } from '@/db';
 import { students } from '@/db/schema';
 import { setStudentSessionCookie, verifyPassword } from '@/lib/auth';
+import { utcDailyProgressSql } from '@/lib/practice';
 
 const loginSchema = z.object({
   email: z.string().email('Valid email required'),
@@ -43,13 +44,13 @@ async function handle(req: Request) {
       return NextResponse.json({ error: 'Invalid email or password.' }, { status: 401 });
     }
 
-    const today = new Date().toISOString().slice(0, 10);
+    const dailyUpdate = utcDailyProgressSql();
     const [daily] = await db
       .update(students)
       .set({
-        streak: sql`case when last_active_date=${today} then streak when last_active_date=${new Date(Date.now() - 86400000).toISOString().slice(0, 10)} then streak+1 else 1 end`,
-        hearts: sql`case when last_active_date=${today} then hearts else 5 end`,
-        lastActiveDate: today,
+        streak: dailyUpdate.streak,
+        hearts: dailyUpdate.hearts,
+        lastActiveDate: dailyUpdate.lastActiveDate,
       })
       .where(sql`id=${student.id} and version=${student.version} and not blocked`)
       .returning({ streak: students.streak, hearts: students.hearts });

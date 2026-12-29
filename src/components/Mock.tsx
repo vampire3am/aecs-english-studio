@@ -4,6 +4,7 @@ import { post } from './request';
 import { sections, durations, overall, boundaries, type View } from '@/data/mock';
 import Link from 'next/link';
 import StudioHeader from './StudioHeader';
+import { pickFemaleVoices } from '@/lib/speech';
 import { useRouter } from 'next/navigation';
 const api = (data: object) =>
   post<View & { script?: string }>(data, 'academic', AbortSignal.timeout(115000));
@@ -276,13 +277,13 @@ function Module({ initial, advance }: { initial: View; advance: (v: View) => voi
               second: line.startsWith('Speaker B:'),
             })) || [],
         );
-        const voices = speechSynthesis.getVoices().filter((v) => v.lang.startsWith('en'));
+        const voices = pickFemaleVoices('en-GB');
         play(true);
         for (const [index, line] of lines.entries()) {
           const utter = new SpeechSynthesisUtterance(line.text);
           utter.lang = 'en-GB';
-          utter.rate = 0.9;
-          utter.pitch = line.second ? 1.12 : 1;
+          utter.rate = 0.94;
+          utter.pitch = line.second ? 1.08 : 1.02;
           if (voices.length) utter.voice = voices[line.second && voices.length > 1 ? 1 : 0];
           if (index === lines.length - 1) utter.onend = () => play(false);
           utter.onerror = () => {

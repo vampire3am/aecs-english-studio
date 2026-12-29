@@ -1,8 +1,9 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { CheckCircle2, Loader2, RefreshCw, Sparkles, Volume2 } from 'lucide-react';
 import type { Difficulty } from '@/data/curriculum';
+import { speakRealistic, stopSpeaking } from '@/lib/speech';
 
 interface VocabCard {
   word: string;
@@ -90,17 +91,15 @@ export function VocabPhonicsTab({
 
   const currentCard = cards[cardIdx] ?? cards[0];
   const targetWord = SPELLING_WORDS[spellIdx];
+  useEffect(() => () => stopSpeaking(), []);
 
   const speak = (text: string) => {
-    if (!('speechSynthesis' in window)) {
-      notify('Speech is unavailable on this browser. Use the phonetic spelling.');
-      return;
-    }
-    window.speechSynthesis.cancel();
-    const u = new SpeechSynthesisUtterance(text);
-    u.lang = 'en-US';
-    u.rate = 0.92;
-    window.speechSynthesis.speak(u);
+    void speakRealistic(text, {
+      accent: 'en-US',
+      rate: 0.92,
+      allowAi: age >= 13,
+      onError: () => notify('Speech is unavailable on this browser. Use the phonetic spelling.'),
+    });
   };
 
   const generateFreshPack = async () => {

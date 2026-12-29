@@ -1,5 +1,6 @@
 'use client';
 import { useState } from 'react';
+import { speakBrowser } from '@/lib/speech';
 function HearWord({ word }: { word: string }) {
   const [error, setError] = useState(false);
   return (
@@ -8,17 +9,12 @@ function HearWord({ word }: { word: string }) {
         type="button"
         className="quiet"
         onClick={() => {
-          if (!window.speechSynthesis) {
-            setError(true);
-            return;
-          }
-          const speech = new SpeechSynthesisUtterance(word);
-          speech.lang = 'en-US';
-          speech.rate = 0.75;
-          speech.onerror = () => setError(true);
-          speech.onstart = () => setError(false);
-          window.speechSynthesis.cancel();
-          window.speechSynthesis.speak(speech);
+          speakBrowser(word, {
+            accent: 'en-US',
+            rate: 0.82,
+            onStart: () => setError(false),
+            onError: () => setError(true),
+          });
         }}
       >
         Hear {word}

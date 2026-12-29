@@ -85,6 +85,7 @@ test('student progress and grading on a disposable database', { timeout: 75000 }
     'ai/generate-question',
     'exam/generate',
     'progress/submit',
+    'tts',
   ])
     await api(path, {}, 401);
   const account = {
@@ -148,10 +149,12 @@ test('student progress and grading on a disposable database', { timeout: 75000 }
   });
   assert.equal(bookQuiz.question.type, 'fill_blank');
   const { question } = await api('ai/generate-question', {});
-  assert.ok(!question.correctAnswer);
+  assert.ok(!question.correctAnswer && !question.explanation);
   const a = { key: question.key, answer: 'wrong' };
   await api('progress/submit', { isCorrect: true }, 400);
-  await api('progress/submit', a);
+  const wrongSubmit = await api('progress/submit', a);
+  assert.equal(wrongSubmit.xpEarned, 5);
+  assert.ok(wrongSubmit.explanation);
   await api('progress/submit', a);
   const profile = await api('auth/me');
   assert.equal(profile.student.xp, 70);
@@ -168,6 +171,9 @@ test('student progress and grading on a disposable database', { timeout: 75000 }
   assert.ok(!result.ieltsEstimate);
   await api('exam/submit', submission);
   assert.equal((await api('auth/me')).student.xp, 70 + 5 * result.total);
+  const tts = await api('tts', { text: 'Hello, welcome to AECS English Studio.', accent: 'en-GB' });
+  assert.ok(tts.audio.startsWith('data:audio/wav;base64,'));
+  assert.equal(tts.voice, 'Aoede');
   const drill = { kind: 'spell', text: 'adventure', index: 0 };
   await api('drill', drill, 400);
   drill.ticket = (await api('drill', { action: 'start', kind: 'spell', index: 0 })).ticket;

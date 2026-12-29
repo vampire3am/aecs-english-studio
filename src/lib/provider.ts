@@ -96,7 +96,11 @@ export async function generate(
         config: speech
           ? {
               responseModalities: ['AUDIO'],
-              speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: 'Kore' } } },
+              speechConfig: {
+                voiceConfig: {
+                  prebuiltVoiceConfig: { voiceName: process.env.GEMINI_SPEECH_VOICE || 'Aoede' },
+                },
+              },
             }
           : {
               systemInstruction: instruction,
@@ -170,6 +174,7 @@ export async function structured<T>(
           'insight',
           'adaptive',
           'tutor',
+          'question',
         ].includes(feature)
           ? Object.fromEntries(
               Object.entries(z.toJSONSchema(schema, { target: 'draft-7' })).filter(

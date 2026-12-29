@@ -1,7 +1,7 @@
 'use client';
 
-import { useState } from 'react';
-import { CheckCircle2, Loader2, Sparkles } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { CheckCircle2, Loader2, Sparkles, Trash2 } from 'lucide-react';
 
 interface WritingCoachTabProps {
   age: number;
@@ -24,8 +24,37 @@ export function WritingCoachTab({ age, onStatsUpdate }: WritingCoachTabProps) {
   const isKid = age < 13;
   const prompts = isKid ? KID_PROMPTS : MASTER_PROMPTS;
   const [selectedPrompt, setSelectedPrompt] = useState(prompts[0]);
+  const draftKey = 'aecs:writing:' + selectedPrompt.slice(0, 48);
   const [text, setText] = useState('');
   const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      try {
+        const saved = localStorage.getItem(draftKey);
+        if (saved) setText(saved);
+      } catch {}
+    }, 0);
+    return () => clearTimeout(timer);
+  }, [draftKey]);
+
+  const updateDraft = (value: string) => {
+    setText(value);
+    try {
+      localStorage.setItem(draftKey, value);
+    } catch {}
+  };
+
+  const selectPrompt = (nextPrompt: string) => {
+    setSelectedPrompt(nextPrompt);
+    setResult(null);
+    setError('');
+    try {
+      setText(localStorage.getItem('aecs:writing:' + nextPrompt.slice(0, 48)) || '');
+    } catch {
+      setText('');
+    }
+  };
   const [error, setError] = useState('');
   const [result, setResult] = useState<{
     score: number;
@@ -44,6 +73,11 @@ export function WritingCoachTab({ age, onStatsUpdate }: WritingCoachTabProps) {
   } | null>(null);
 
   const wordCount = text.trim().split(/\s+/).filter(Boolean).length;
+  const targetWords = isKid ? 40 : selectedPrompt.includes('Master') ? 200 : 250;
+  const paragraphCount = text
+    .split(/\n\s*\n/)
+    .map((p) => p.trim())
+    .filter(Boolean).length;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -96,7 +130,7 @@ export function WritingCoachTab({ age, onStatsUpdate }: WritingCoachTabProps) {
                   type="radio"
                   name="writing-prompt"
                   checked={selectedPrompt === p}
-                  onChange={() => setSelectedPrompt(p)}
+                  onChange={() => selectPrompt(p)}
                   className="mt-1 accent-[#1754d8]"
                 />
                 <span className="text-xs sm:text-sm font-semibold text-[#141926]">{p}</span>
@@ -114,9 +148,33 @@ export function WritingCoachTab({ age, onStatsUpdate }: WritingCoachTabProps) {
               >
                 Your Response
               </label>
-              <span className="text-xs font-bold text-slate-500 tabular-nums">
-                {wordCount} words
-              </span>
+              <div className="flex items-center gap-3 text-xs font-bold text-slate-500 tabular-nums">
+                <span>
+                  {wordCount} / {targetWords}+ words
+                </span>
+                <span>{paragraphCount} para</span>
+                {text.trim() && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      updateDraft('');
+                      setResult(null);
+                    }}
+                    className="inline-flex items-center gap-1 text-slate-400 hover:text-rose-600 transition"
+                    title="Clear saved draft"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" /> Clear
+                  </button>
+                )}
+              </div>
+            </div>
+            <div className="mb-2 h-1.5 w-full overflow-hidden rounded-full bg-[#d8e4f0]">
+              <div
+                className={`h-full rounded-full transition-all ${
+                  wordCount >= targetWords ? 'bg-emerald-600' : 'bg-[#1754d8]'
+                }`}
+                style={{ width: `${Math.min(100, Math.round((wordCount / targetWords) * 100))}%` }}
+              />
             </div>
             <textarea
               id="draft"
@@ -125,7 +183,7 @@ export function WritingCoachTab({ age, onStatsUpdate }: WritingCoachTabProps) {
               required
               minLength={10}
               value={text}
-              onChange={(e) => setText(e.target.value)}
+              onChange={(e) => updateDraft(e.target.value)}
               placeholder="Write your response using varied sentence structures (Simple, Compound, Complex)..."
               className="w-full rounded-xl border border-[#d8e4f0] bg-[#f2f7fc] p-4 text-sm font-medium text-[#141926] outline-none focus:border-[#1754d8] focus:bg-white transition"
             />

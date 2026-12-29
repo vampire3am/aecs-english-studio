@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react';
 import { Eye, EyeOff, Headphones, Sparkles, Square, Volume2 } from 'lucide-react';
 import { BOOKS_LIBRARY, type BookItem } from '@/data/books';
 import { DIFFICULTY_META, GRAMMAR_TOPICS, type Difficulty } from '@/data/curriculum';
+import { speakRealistic, stopSpeaking } from '@/lib/speech';
 import { ChallengeModal } from './ChallengeModal';
 
 interface ListeningLabTabProps {
@@ -12,13 +13,15 @@ interface ListeningLabTabProps {
 }
 
 export function ListeningLabTab({ age, onStatsUpdate }: ListeningLabTabProps) {
-  useEffect(() => () => window.speechSynthesis?.cancel(), []);
+  useEffect(() => () => stopSpeaking(), []);
   const ageBooks = BOOKS_LIBRARY.filter((b) => b.minAge <= age);
 
   const [tier, setTier] = useState<'all' | Difficulty>('all');
   const [accent, setAccent] = useState<'en-US' | 'en-GB' | 'en-AU'>('en-GB');
   const [selectedBook, setSelectedBook] = useState<BookItem>(ageBooks[0] ?? BOOKS_LIBRARY[0]);
   const [showTranscript, setShowTranscript] = useState(false);
+  const [playing, setPlaying] = useState(false);
+  const [hasListened, setHasListened] = useState(false);
   const [rate, setRate] = useState(1.0);
   const [quizBook, setQuizBook] = useState<BookItem | null>(null);
 
@@ -28,25 +31,25 @@ export function ListeningLabTab({ age, onStatsUpdate }: ListeningLabTabProps) {
   const chapter = selectedBook.chapters[track] ?? selectedBook.chapters[0];
 
   const playAudio = () => {
-    if (!('speechSynthesis' in window)) {
-      setShowTranscript(true);
-      alert('Speech unavailable. Read the transcript instead.');
-      return;
-    }
-    window.speechSynthesis.cancel();
-    const utter = new SpeechSynthesisUtterance(
-      `${selectedBook.title}. ${chapter.title}. ${chapter.content}`,
-    );
-    utter.lang = accent;
-    utter.rate = rate;
-    utter.onerror = () => setShowTranscript(true);
-    window.speechSynthesis.speak(utter);
+    void speakRealistic(`${selectedBook.title}. ${chapter.title}. ${chapter.content}`, {
+      accent,
+      rate,
+      allowAi: age >= 13,
+      onStart: () => setPlaying(true),
+      onEnd: () => {
+        setPlaying(false);
+        setHasListened(true);
+      },
+      onError: () => {
+        setPlaying(false);
+        setShowTranscript(true);
+      },
+    });
   };
 
   const stopAudio = () => {
-    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-      window.speechSynthesis.cancel();
-    }
+    stopSpeaking();
+    setPlaying(false);
   };
 
   return (
@@ -90,7 +93,8 @@ export function ListeningLabTab({ age, onStatsUpdate }: ListeningLabTabProps) {
                 onClick={() => {
                   stopAudio();
                   setTrack(0);
-                  stopAudio();
+                  setHasListened(false);
+                  setShowTranscript(false);
                   setSelectedBook(b);
                 }}
                 className={`w-full text-left rounded-2xl border-2 p-4 transition ${
@@ -130,6 +134,8 @@ export function ListeningLabTab({ age, onStatsUpdate }: ListeningLabTabProps) {
                 value={track}
                 onChange={(e) => {
                   stopAudio();
+                  setHasListened(false);
+                  setShowTranscript(false);
                   setTrack(Number(e.target.value));
                 }}
               >
@@ -149,16 +155,22 @@ export function ListeningLabTab({ age, onStatsUpdate }: ListeningLabTabProps) {
               onClick={playAudio}
               className="inline-flex items-center gap-2 rounded-xl border-[#1a3385] bg-[#1754d8] px-5 py-2.5 text-xs font-extrabold text-white hover:bg-[#1e3a96] active:translate-y-1 transition"
             >
-              <Volume2 className="h-4 w-4" /> Listen Now
+              <Volume2 className="h-4 w-4" /> {playing ? 'Restart Audio' : 'Listen Now'}
             </button>
 
             <button
               type="button"
               onClick={stopAudio}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-xs font-bold text-slate-700 hover:bg-slate-100"
+              disabled={!playing}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-xs font-bold text-slate-700 hover:bg-slate-100 disabled:opacity-45"
             >
               <Square className="h-3.5 w-3.5" /> Stop
             </button>
+            {playing && (
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-blue-100 px-2.5 py-1 text-xs font-bold text-blue-800">
+                Playing…
+              </span>
+            )}
 
             <div className="flex items-center gap-2 ml-auto">
               <select
@@ -199,7 +211,8 @@ export function ListeningLabTab({ age, onStatsUpdate }: ListeningLabTabProps) {
                 </>
               ) : (
                 <>
-                  <Eye className="h-4 w-4" /> Reveal Audio Transcript
+                  <Eye className="h-4 w-4" />{' '}
+                  {hasListened ? 'Review Audio Transcript' : 'Reveal Transcript (Skip Blind Listen)'}
                 </>
               )}
             </button>
