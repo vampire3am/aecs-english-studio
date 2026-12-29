@@ -1892,24 +1892,47 @@
   flex-wrap: wrap;
   gap: 12px 18px;
 }
-.cabin[data-night='true'] .studioWorkspace :is(.bg-white, .bg-slate-50, .bg-\[\#f2f7fc\], .bg-\[\#f8fafc\], .bg-\[\#faf8f5\]) {
+.cabin[data-night='true'] .studioWorkspace > div :is(.bg-white, .bg-slate-50, .bg-\[\#f2f7fc\], .bg-\[\#f8fafc\], .bg-\[\#faf8f5\]) {
   background-color: var(--paper);
   border-color: var(--edge);
   color: var(--ink);
 }
-.cabin[data-night='true'] .studioWorkspace :is(.text-slate-900, .text-slate-800, .text-\[\#141926\]) {
+.cabin[data-night='true'] .studioWorkspace > div :is(.text-slate-900, .text-slate-800, .text-\[\#141926\]) {
   color: var(--ink);
 }
-.cabin[data-night='true'] .studioWorkspace :is(.text-slate-700, .text-slate-600, .text-slate-500, .text-slate-400) {
+.cabin[data-night='true'] .studioWorkspace > div :is(.text-slate-700, .text-slate-600, .text-slate-500, .text-slate-400) {
   color: var(--grey);
 }
-.cabin[data-night='true'] .studioWorkspace :is(.border-slate-200, .border-slate-300, .border-slate-100, .border-\[\#d8e4f0\]) {
+.cabin[data-night='true'] .studioWorkspace > div :is(.border-slate-200, .border-slate-300, .border-slate-100, .border-\[\#d8e4f0\]) {
   border-color: var(--edge);
 }
-.cabin[data-night='true'] .studioWorkspace :is(textarea, input, select) {
+.cabin[data-night='true'] .studioWorkspace > div :is(textarea, input, select) {
   background-color: #0b1324;
   border-color: var(--edge);
   color: var(--ink);
+}
+select {
+  appearance: none;
+  -webkit-appearance: none;
+  overflow-wrap: normal;
+  word-break: normal;
+  white-space: nowrap;
+  line-height: 1.35;
+  padding-right: 36px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%234d607d' stroke-width='2.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 12px center;
+  background-size: 15px 15px;
+}
+.cabin[data-night='true'] select {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23a7b8d4' stroke-width='2.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+}
+.cabin .work .studioWorkspace select {
+  width: auto;
+  max-width: 100%;
+  min-height: 36px;
+  padding: 6px 34px 6px 12px;
+  font-size: 13px;
 }
 @media (max-width: 900px) {
   .studioTabRef {

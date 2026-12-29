@@ -222,7 +222,7 @@ export function SpeakingStudioTab({ age, onStatsUpdate }: SpeakingStudioTabProps
       )}
       {/* Left: Pronunciation & Accent Lab */}
       <div className="lg:col-span-5 rounded-2xl border border-[#d8e4f0] bg-white p-6 folio-shadow space-y-5">
-        <div className="flex items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <span className="inline-flex items-center gap-1.5 whitespace-nowrap text-xs font-extrabold uppercase tracking-wider text-[#225be7]">
               <Volume2 className="h-4 w-4 shrink-0" /> Read aloud · word matching
