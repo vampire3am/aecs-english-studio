@@ -84,10 +84,10 @@ export function schedule(g: Goal, weak: string, errors: number, due: number, don
 }
 export async function panel(id: number): Promise<Panel> {
   const db = getDb();
-  const [profile, results, stats, finished] = await Promise.all([
+  const [profile, results, stats, finished, mistakeRows, dictRows] = await Promise.all([
     db.execute(
       sql`with days as (select (submitted at time zone 'UTC')::date d from assessments where student_id=${id} and submitted is not null union select (r.created_at at time zone 'UTC')::date from recalls r join dictionary c on c.id=r.card where c.student_id=${id}), ranked as (select d,row_number() over(order by d desc)::int n,max(d) over() last_day from days)
-select (select jsonb_build_object('ref',a.spec->>'id','report',a.result->'acoustic','day',a.submitted::date,'due',exists(select 1 from notebook n where n.student_id=${id} and n.ref='audio:'||(a.spec->>'id') and not n.resolved))::text from assessments a where a.student_id=${id} and a.submitted is not null and a.result ? 'acoustic' order by a.submitted desc limit 1) audio,full_name,band,xp,(select string_agg(d::text,',') from days where d>=current_date-6) active_days,(select count(*) from ranked where last_day>=current_date-1 and d=last_day-(n-1)) streak,level,g.preferences::text,g.plan::text,(select count(*) from notebook where student_id=${id} and not resolved) errors,(select count(*) from dictionary where student_id=${id} and due<=now()) due,(select count(*) from dictionary where student_id=${id} and run>0) learned,(select count(*) from assessments where student_id=${id} and submitted>now()-interval '7 days') studied,(select count(*) from dialogue where student_id=${id} and answer is not null and created_at>now()-interval '7 days') tutor_replies,(select sum((result->>'seconds')::int) from assessments where student_id=${id} and submitted>=current_date) today_seconds,(select sum((result->>'seconds')::int) from assessments where student_id=${id} and submitted>now()-interval '7 days') seconds from students left join learning_goals g on g.student_id=students.id where students.id=${id}`,
+select (select jsonb_build_object('ref',a.spec->>'id','report',a.result->'acoustic','day',a.submitted::date,'due',exists(select 1 from notebook n where n.student_id=${id} and n.ref='audio:'||(a.spec->>'id') and not n.resolved))::text from assessments a where a.student_id=${id} and a.submitted is not null and a.result ? 'acoustic' order by a.submitted desc limit 1) audio,full_name,email,verified,band,xp,(select string_agg(d::text,',') from days where d>=current_date-6) active_days,(select count(*) from ranked where last_day>=current_date-1 and d=last_day-(n-1)) streak,level,g.preferences::text,g.plan::text,(select count(*) from notebook where student_id=${id} and not resolved) errors,(select count(*) from dictionary where student_id=${id} and due<=now()) due,(select count(*) from dictionary where student_id=${id} and run>0) learned,(select count(*) from assessments where student_id=${id} and submitted>now()-interval '7 days') studied,(select count(*) from dialogue where student_id=${id} and answer is not null and created_at>now()-interval '7 days') tutor_replies,(select sum((result->>'seconds')::int) from assessments where student_id=${id} and submitted>=current_date) today_seconds,(select sum((result->>'seconds')::int) from assessments where student_id=${id} and submitted>now()-interval '7 days') seconds from students left join learning_goals g on g.student_id=students.id where students.id=${id}`,
     ),
     db.execute(
       sql`select kind,result->'acoustic'->>'accuracy' accuracy,result->'acoustic'->>'fluency' fluency,result->'acoustic'->>'completeness' completeness,result->>'title' title,result->>'correct' points,result->>'total' total,round(((result->'review'->>'grammar')::numeric+(result->'review'->>'task')::numeric+(result->'review'->>'organisation')::numeric+(result->'review'->>'vocabulary')::numeric)/4,1) rubric,submitted::date::text as day from assessments where student_id=${id} and submitted is not null order by submitted desc limit 8`,
@@ -98,6 +98,12 @@ select (select jsonb_build_object('ref',a.spec->>'id','report',a.result->'acoust
     ),
     db.execute(
       sql`select spec->>'id' ref, bool_or(case when (result->>'total')::int>0 then (result->>'total')::int=(result->>'correct')::int else least(coalesce((result->'review'->>'grammar')::int,0),coalesce((result->'review'->>'task')::int,0),coalesce((result->'review'->>'organisation')::int,0),coalesce((result->'review'->>'vocabulary')::int,0))>=2 end)::int passed from assessments where student_id=${id} and submitted is not null and spec ? 'id' group by spec->>'id'`,
+    ),
+    db.execute(
+      sql`select id,entry::text,updated::date::text as day from notebook where student_id=${id} and not resolved order by misses desc,updated desc,id limit 3`,
+    ),
+    db.execute(
+      sql`select word,card::text from dictionary where student_id=${id} order by due asc,id desc limit 4`,
     ),
   ]);
   const s = profile.rows[0],
@@ -178,5 +184,31 @@ select (select jsonb_build_object('ref',a.spec->>'id','report',a.result->'acoust
     })),
     completed,
     passed: finished.rows.filter((r) => Number(r.passed)).map((r) => String(r.ref)),
+    email: String(s.email || ''),
+    verified: Boolean(s.verified),
+    mistakesPreview: mistakeRows.rows.map((r) => {
+      let parsed: { title?: string; skill?: string; prompt?: string } = {};
+      try {
+        parsed = JSON.parse(String(r.entry || '{}'));
+      } catch {}
+      return {
+        id: Number(r.id),
+        topic: String(parsed.title || parsed.skill || 'Practice question'),
+        skill: String(parsed.skill || 'Practice'),
+        prompt: String(parsed.prompt || ''),
+        day: String(r.day || ''),
+      };
+    }),
+    vocabPreview: dictRows.rows.map((r) => {
+      let parsed: { meaning?: string; level?: string } = {};
+      try {
+        parsed = JSON.parse(String(r.card || '{}'));
+      } catch {}
+      return {
+        word: String(r.word || ''),
+        meaning: String(parsed.meaning || ''),
+        level: String(parsed.level || 'B2'),
+      };
+    }),
   };
 }
