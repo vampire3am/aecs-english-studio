@@ -1,0 +1,1204 @@
+.cabin.desk {
+  --accent: #4944cd;
+  --grey: #5a627a;
+  --edge: #e1e4ef;
+  --ink: #181d39;
+  --paper: white;
+  --pale: #f1f2fc;
+  --mark: #4543bd;
+  background: #f7f8fc;
+  color: var(--ink);
+  font-size: 15px;
+  line-height: 1.5;
+  accent-color: var(--accent);
+  font-variant-numeric: tabular-nums;
+}
+.cabin[data-night='true'] {
+  --ink: #f3f4ff;
+  --grey: #bac1de;
+  --paper: #202339;
+  --edge: #383c56;
+  --pale: #2b3050;
+  --mark: #c1bcff;
+  background: #15182a;
+  color-scheme: dark;
+}
+.cabin ::selection {
+  background: #b9c3ff;
+  color: #171627;
+}
+.cabin aside {
+  background: var(--paper);
+  border-color: var(--edge);
+}
+.cabin .brand,
+.cabin nav a,
+.cabin .navGroup {
+  color: var(--grey);
+}
+.cabin .brand {
+  color: var(--ink);
+  margin-left: 6px;
+}
+.cabin nav .navItem a:last-child,
+.cabin nav > a:last-child {
+  font-size: 13px;
+  font-weight: 650;
+  min-height: 44px;
+  border-radius: 11px;
+}
+.cabin nav .navItem a:is(:hover, [aria-current='page']),
+.cabin nav > a:hover {
+  background: var(--pale);
+  color: var(--mark);
+  box-shadow: none;
+}
+.cabin nav .navItem a[aria-current='page'] {
+  font-weight: 800;
+}
+.cabin nav .navItem a[aria-current='page'] svg {
+  stroke-width: 2.4;
+}
+.cabin .navGroup {
+  margin: 22px 12px 8px;
+  font-size: 10px;
+  letter-spacing: 0.13em;
+}
+.modeSwitch {
+  border: 1px solid var(--edge);
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  color: var(--grey);
+  cursor: pointer;
+  margin-left: auto;
+}
+.modeSwitch svg {
+  width: 17px;
+}
+.cabin .modeSwitch:hover {
+  color: var(--mark);
+  background: var(--pale);
+}
+@media (min-width: 901px) {
+  .cabin {
+    grid-template-columns: 238px minmax(0, 1fr);
+  }
+  .modeSwitch {
+    position: absolute;
+    right: 15px;
+    top: 28px;
+  }
+  .cabin aside {
+    padding: 30px 14px;
+  }
+  .cabin .brand {
+    font-size: 17px;
+    gap: 6px;
+  }
+  .cabin .brand svg {
+    width: 30px;
+  }
+}
+.pocket {
+  display: none;
+}
+.cabin .work {
+  width: min(100%, 1300px);
+  padding: clamp(22px, 3vw, 48px);
+}
+.cabin .work :is(h1, h2, h3, strong) {
+  font-family: var(--font-jakarta);
+  letter-spacing: -0.035em;
+  font-weight: 800;
+}
+.cabin .work h1 {
+  font-size: clamp(30px, 2.6vw, 42px);
+  margin: 0;
+}
+.cabin .work h2 {
+  font-size: 21px;
+}
+.cabin .work h3 {
+  font-size: 16px;
+  line-height: 1.4;
+}
+.cabin .work .bar h2 {
+  margin: 0;
+}
+.cabin .work .box,
+.cabin .askCard,
+.profilePage .auth {
+  color: var(--ink);
+  background: var(--paper);
+  border: 1px solid var(--edge);
+  border-radius: 20px;
+  box-shadow: 0 3px 9px #25236504;
+}
+.cabin .work a:not(.go, .btn, .primary, .quiet, .askCard, .box) {
+  color: var(--mark);
+  font-weight: 700;
+  font-size: 14px;
+}
+.cabin .work :is(.btn, .go, .quiet) {
+  min-height: 43px;
+  justify-content: center;
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  padding: 10px 18px;
+  border-radius: 12px;
+  text-decoration: none;
+  line-height: 1.45;
+}
+.cabin .work :is(.btn, .go) {
+  background: #4945cf;
+  color: white;
+}
+.cabin .work .quiet {
+  color: var(--mark);
+  background: var(--pale);
+  border: 1px solid transparent;
+}
+.cabin .work .skyPanel,
+.cabin .work .helloRow {
+  margin-bottom: 26px;
+}
+.cabin .work .skyPanel {
+  padding: 0;
+  background: none;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+.cabin .skyPanel:after {
+  display: none;
+}
+.cabin .skyPanel :is(h1, p) {
+  max-width: 65ch;
+  color: inherit;
+}
+.cabin .skyPanel p,
+.cabin .helloRow p {
+  color: var(--grey);
+  margin: 9px 0 0;
+  line-height: 1.6;
+}
+.helloRow,
+.personal,
+.personal a,
+.flightMeta,
+.askCard,
+.milestones > div,
+.resultStrip {
+  display: flex;
+  align-items: center;
+}
+.helloRow {
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.personal {
+  gap: 12px;
+}
+.cabin .work .personal a[href] {
+  background: var(--paper);
+  border: 1px solid var(--edge);
+  color: var(--ink);
+  padding: 9px 13px;
+  gap: 5px;
+  font-size: 14px;
+  border-radius: 30px;
+}
+.personal a svg {
+  fill: #ffad43;
+  stroke: #ec7727;
+}
+.personal a:nth-child(2) svg {
+  fill: #ffe67a;
+  stroke: #d69419;
+}
+.cabin .work .personal a[href]:last-child {
+  background: #dcdcff;
+  color: #343185;
+  width: 43px;
+  height: 43px;
+  justify-content: center;
+  font-size: 17px;
+}
+.overviewGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.95fr) minmax(280px, 1fr);
+  gap: 22px;
+  align-items: start;
+}
+.flightColumn {
+  display: grid;
+  gap: 20px;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+.cabin .flightColumn > .box {
+  margin: 0;
+  padding: clamp(18px, 1.8vw, 26px);
+}
+.flightLesson {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border-radius: 23px;
+  color: white;
+  background: #4242cd;
+  padding: clamp(24px, 2.4vw, 38px);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  min-height: 286px;
+}
+.flightLesson:before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: url(/study-flight.svg) right center/auto 100% no-repeat;
+  z-index: -1;
+  mask-image: linear-gradient(90deg, transparent 10%, black 76%);
+}
+.cabin .work .flightLesson h2 {
+  font-size: clamp(25px, 2.1vw, 37px);
+  line-height: 1.2;
+  max-width: 57%;
+  text-wrap: balance;
+}
+.cabin .work .flightLesson p {
+  color: #f6f6ff;
+  font-size: 14px;
+  max-width: 54%;
+  margin: 0 0 16px;
+}
+.flightMeta {
+  gap: 7px;
+  font-size: 13px;
+  font-weight: 600;
+  margin-bottom: 24px;
+}
+.flightMeta svg {
+  width: 16px;
+}
+.flightMeta svg + svg {
+  margin-left: 10px;
+}
+.cabin .work .flightLesson .go {
+  color: #3231a2;
+  background: white;
+  border-radius: 14px;
+  min-height: 49px;
+  padding-inline: 22px;
+  gap: 14px;
+  font-weight: 800;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .flightLesson:before {
+    animation: landscape 0.65s cubic-bezier(0.2, 0.7, 0.2, 1);
+  }
+  @keyframes landscape {
+    from {
+      opacity: 0.4;
+      filter: blur(3px);
+      transform: translateX(9px);
+    }
+  }
+}
+.cabin .work .dayList > .bar:first-child,
+.rhythm > .bar:first-child {
+  margin-bottom: 12px;
+}
+.cabin .work .routeStop {
+  display: grid;
+  grid-template-columns: 44px 1fr auto;
+  gap: 15px;
+  padding: 17px 0;
+}
+.routeStop > span {
+  width: 44px;
+  height: 44px;
+  border-radius: 15px;
+  display: grid;
+  place-items: center;
+  background: #e7edff;
+  color: #3453cd;
+}
+.routeStop:nth-child(3n) > span {
+  background: #fff1df;
+  color: #b64916;
+}
+.routeStop:nth-child(4n) > span,
+.routeStop[data-state='Done'] > span {
+  background: #d8f7ec;
+  color: #04715d;
+}
+.cabin .routeStop h3 {
+  margin: 0 0 5px;
+}
+.cabin .routeStop small {
+  font-size: 13px;
+}
+.cabin .dayList .line:last-child {
+  padding-bottom: 0;
+}
+.cabin .dayList .line:first-of-type {
+  border: 0;
+}
+.cabin .work .rhythm h2 {
+  font-size: 19px;
+}
+.goalDial {
+  position: relative;
+  width: 146px;
+  aspect-ratio: 1;
+  margin: 5px auto;
+}
+.cabin .goalDial svg {
+  height: 100%;
+  width: 100%;
+  transform: rotate(-90deg);
+  stroke: var(--pale);
+  fill: none;
+  stroke-width: 9;
+}
+.goalDial circle + circle {
+  stroke: #15b195;
+  stroke-linecap: round;
+}
+.goalDial > div {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  text-align: center;
+}
+.cabin .work .goalDial strong {
+  margin: 0;
+  font-size: 31px;
+}
+.cabin .goalDial small {
+  font-weight: 600;
+}
+.cabin .work .rhythm p {
+  text-align: center;
+  font-size: 14px;
+  margin: 3px 0 20px;
+  padding-bottom: 18px;
+  border-bottom: 1px solid var(--edge);
+}
+.rhythm .bar,
+.rhythm .bar small {
+  font-size: 13px;
+}
+.days {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 3px;
+  margin-top: 15px;
+}
+.days div {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--grey);
+}
+.days b {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--pale);
+}
+.days [data-current='true'] b {
+  outline: 2px solid var(--mark);
+  outline-offset: 1px;
+}
+.days [data-active='true'] b {
+  color: white;
+  background: #16846e;
+}
+.cabin .work .days svg {
+  width: 15px;
+}
+.cabin .work .askCard {
+  padding: 20px;
+  gap: 12px;
+  background: var(--pale);
+  color: var(--mark);
+  font-size: 15px;
+}
+.askCard svg:first-child {
+  width: 30px;
+  height: 30px;
+}
+.askCard svg:last-child {
+  margin-left: auto;
+}
+.askCard small {
+  display: block;
+  font-weight: 500;
+  margin-top: 4px;
+  font-size: 12px;
+}
+.milestones > div {
+  gap: 10px;
+  padding-top: 13px;
+  font-size: 14px;
+}
+.milestones small,
+.milestones svg:last-child {
+  margin-left: auto;
+}
+.milestones svg {
+  color: var(--mark);
+}
+.milestones [data-met='true'] svg {
+  color: #149676;
+}
+.resultStrip {
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  font-size: 14px;
+}
+.practiceTitle {
+  margin: 32px 0 16px;
+}
+.cabin .work .skillTiles {
+  margin-top: 0;
+}
+.cabin .work .skillTiles .box {
+  box-shadow: none;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+}
+.cabin .work .skillTiles .box:hover {
+  border-color: var(--mark);
+}
+.skillTiles a:after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+.cabin .work .skillTiles progress {
+  order: 3;
+  margin-top: auto;
+  height: 8px;
+  accent-color: #5054db;
+}
+.cabin .work .skillTiles small {
+  margin-bottom: 15px;
+}
+.cabin .work .skillTiles strong {
+  font-size: 25px;
+}
+.statsFold summary {
+  font-size: 18px;
+  font-weight: 800;
+}
+
+.cabin .work :is(input:not([type='radio'], [type='checkbox']), select, textarea) {
+  background: var(--paper);
+  border: 1px solid var(--edge);
+  border-radius: 11px;
+  color: var(--ink);
+  font-size: 16px;
+  padding: 11px;
+  min-height: 46px;
+}
+.cabin .work ::placeholder {
+  color: var(--grey);
+}
+.cabin .quickSkills button,
+.cabin .work .levelTag,
+.cabin .work .resourceLinks span {
+  background: var(--pale);
+  color: var(--mark);
+  border-color: transparent;
+  border-radius: 12px;
+}
+.cabin .quickSkills button[aria-pressed='true'],
+.cabin .quickSkills button:hover {
+  background: #4945cf;
+  color: white;
+}
+.cabin .work .taskShelf h3 {
+  margin: 0 0 4px;
+}
+.cabin .work .practiceBuilder .bar:last-child span,
+.cabin .work .work small {
+  color: var(--grey);
+}
+.cabin .work :is(.resetSet, summary) {
+  color: var(--mark);
+}
+.cabin
+  .work
+  :is(
+    .aiMode,
+    .aiPending,
+    .learnUnit,
+    .tutorTask,
+    .paceNote,
+    .planSteps,
+    .answerChoice:has(:checked)
+  ) {
+  background: var(--pale);
+  border-color: var(--edge);
+  color: var(--ink);
+}
+.cabin .work :is(.aiMode b, .learnUnit h3, .tutorTask b) {
+  color: var(--mark);
+}
+.cabin .work .answerChoice:hover {
+  border-color: var(--mark);
+}
+.cabin .work .answerChoice:has(:checked) {
+  border-color: var(--mark);
+}
+.cabin .work .answerChoice {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 17px;
+}
+.cabin .work .answerChoice input {
+  width: 19px;
+  height: 19px;
+  flex: none;
+}
+.cabin .work .spot.dailyPick {
+  background: #4541c2 url(/study-flight.svg) right center/auto 100% no-repeat;
+  padding: 28px;
+  border: 0;
+  color: white;
+  isolation: isolate;
+  position: relative;
+  overflow: hidden;
+}
+.cabin .spot.dailyPick:before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, #3937b6 20%, transparent 100%);
+  z-index: -1;
+}
+.cabin .spot.dailyPick h2 {
+  max-width: 70%;
+  margin-bottom: 20px;
+}
+.cabin .work .spot.dailyPick .go {
+  background: white;
+  color: #312f99;
+}
+.cabin .courseLevel summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+.cabin .courseLevel summary:after {
+  content: '';
+  margin-left: auto;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+  width: 10px;
+  height: 10px;
+}
+.cabin .courseLevel[open] summary:after {
+  transform: rotate(225deg);
+}
+.cabin .courseLevel progress {
+  order: 3;
+  margin-top: 3px;
+}
+.cabin .courseLevel .levelTag {
+  font-size: 19px;
+}
+.cabin .courseLevel .learnUnit {
+  margin-left: 18px;
+  position: relative;
+}
+.cabin .courseLevel .learnUnit:before {
+  content: '';
+  position: absolute;
+  left: -23px;
+  top: 30px;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: var(--mark);
+}
+.cabin .work .examGrid .box {
+  border: 1px solid var(--edge);
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+}
+.cabin .examGrid .box p:has(.go) {
+  margin-top: auto;
+}
+.cabin .work .examGrid {
+  align-items: stretch;
+}
+.cabin .work .examGrid .levelTag {
+  background: #e3e9ff;
+  color: #1d3b9e;
+}
+.cabin .work .examGrid .box:nth-child(even) .levelTag {
+  background: #d4f4e9;
+  color: #006651;
+}
+.cabin .work .examGrid .box:nth-child(3n) .levelTag {
+  background: #fff0d9;
+  color: #884406;
+}
+.cabin .work .resourceLinks a:hover {
+  background: var(--pale);
+  border-color: var(--mark);
+}
+.cabin .work:has(.tutorDesk) {
+  max-width: 960px;
+}
+.cabin .work .tutorDesk textarea {
+  border: none;
+  background: var(--pale);
+  padding: 16px;
+  min-height: 116px;
+}
+.cabin .tutorDesk label {
+  display: block;
+}
+.cabin .work .tutorDesk .en-row {
+  margin-top: 12px;
+}
+.cabin .tutorDesk .btn {
+  margin-left: auto;
+}
+.cabin .work .tutorTurn {
+  background: none;
+  box-shadow: none;
+  border: none;
+  padding: 6px;
+}
+.cabin .tutorTurn > small {
+  display: block;
+  text-align: right;
+}
+.cabin .work .tutorTurn > h3 {
+  margin: 6px 0 20px auto;
+  width: fit-content;
+  max-width: 85%;
+  border-radius: 18px 18px 3px 18px;
+  font-size: 16px;
+  padding: 15px 20px;
+  background: #4844c8;
+  color: white;
+  font-weight: 600;
+  line-height: 1.65;
+  letter-spacing: 0;
+}
+.cabin .work .tutorTurn .levelTag {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  background: none;
+  padding-left: 0;
+}
+.cabin .work .tutorTurn p {
+  font-size: 16px;
+  color: var(--ink);
+  line-height: 1.8;
+}
+.cabin .tutorTurn .tutorTask {
+  margin-bottom: 0;
+}
+.cabin .profilePage .auth {
+  margin: 0 auto;
+  max-width: 760px;
+  width: 100%;
+  padding: clamp(18px, 4vw, 42px);
+}
+.cabin[data-night='true']
+  :is(.planner, .box, .profilePage)
+  :is(label, h1, h2, h3, b, summary, .quiet, select, .line, input, textarea) {
+  color: var(--ink);
+}
+.cabin[data-night='true']
+  .work
+  :is(
+    .weekMeter a,
+    .weekMeter,
+    .planSteps span,
+    .planner summary,
+    .paceNote,
+    .auth fieldset,
+    .resourceLinks a,
+    .taskShelf .line
+  ) {
+  background: var(--paper);
+  color: var(--ink);
+  border-color: var(--edge);
+}
+.cabin[data-night='true']
+  .work
+  :is(
+    .weekMeter a:hover,
+    .planner label:has(:checked),
+    .paceGrid label,
+    .practiceBuilder label,
+    .goalGrid label
+  ) {
+  background: transparent;
+  color: var(--ink);
+}
+.cabin[data-night='true'] .work .planSteps [data-active='true'] {
+  background: #4944cd;
+  color: white;
+}
+@media (max-width: 1110px) {
+  .overviewGrid {
+    grid-template-columns: minmax(0, 1fr) 266px;
+    gap: 16px;
+  }
+  .cabin .flightColumn > .box {
+    padding: 17px;
+  }
+  .flightLesson:before {
+    background-size: 86% auto;
+    background-position: right bottom;
+    mask-image: linear-gradient(130deg, transparent 40%, black 78%);
+  }
+  .cabin .work .flightLesson h2 {
+    max-width: 93%;
+  }
+  .cabin .work .flightLesson p {
+    max-width: 68%;
+  }
+  .cabin .work .routeStop {
+    gap: 9px;
+  }
+  .cabin .work .dayList .quiet {
+    padding-inline: 11px;
+  }
+}
+@media (max-width: 900px) {
+  .cabin aside {
+    position: sticky;
+    top: 0;
+    padding: 13px 18px;
+  }
+  .cabin .brand {
+    margin: 0;
+  }
+  .modeSwitch {
+    margin-right: 10px;
+  }
+  .cabin .work {
+    padding: 24px 18px 105px;
+  }
+  .pocket {
+    display: flex;
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 15;
+    justify-content: space-evenly;
+    background: var(--paper);
+    border-top: 1px solid var(--edge);
+    padding: 9px 0 max(10px, env(safe-area-inset-bottom));
+  }
+  .pocket a {
+    color: var(--mark);
+    display: grid;
+    justify-items: center;
+    font-size: 11px;
+    gap: 4px;
+    min-width: 60px;
+    font-weight: 700;
+  }
+  .pocket svg {
+    width: 21px;
+    height: 21px;
+  }
+}
+@media (max-width: 740px) {
+  .overviewGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .cabin .flightColumn {
+    gap: 16px;
+  }
+  .cabin .work .flightLesson h2 {
+    max-width: 75%;
+  }
+  .flightLesson {
+    min-height: 254px;
+  }
+  .flightLesson:before {
+    background-size: auto 96%;
+    mask-image: linear-gradient(100deg, transparent 24%, black 94%);
+  }
+  .cabin .work .helloRow {
+    margin-bottom: 18px;
+  }
+  .personal {
+    gap: 8px;
+  }
+  .cabin .work .personal a[href] {
+    padding: 5px 10px;
+    font-size: 12px;
+  }
+  .cabin .work .personal a[href]:last-child {
+    width: 35px;
+    height: 35px;
+    font-size: 14px;
+  }
+  .cabin .work .skillTiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .cabin .work .skillTiles .box {
+    padding: 13px;
+  }
+  .cabin .work .skillTiles .bar {
+    gap: 7px;
+  }
+  .cabin .work .skillTiles .box a {
+    font-size: 13px;
+  }
+  .cabin .work .skillTiles .box svg {
+    width: 30px;
+    height: 30px;
+    padding: 6px;
+  }
+  .cabin .work .routeStop {
+    grid-template-columns: 34px 1fr auto;
+  }
+  .routeStop > span {
+    width: 34px;
+    height: 34px;
+    border-radius: 11px;
+  }
+  .cabin .work .routeStop h3 {
+    font-size: 14px;
+  }
+  .cabin .routeStop small {
+    font-size: 12px;
+  }
+  .cabin .work .routeStop a.quiet {
+    padding: 6px;
+    font-size: 12px;
+  }
+  .cabin .work .dayList .bar h2 {
+    font-size: 18px;
+  }
+  .cabin .work .skyPanel {
+    padding: 0;
+  }
+  .cabin .work .skyPanel p {
+    font-size: 14px;
+  }
+  .cabin .work .tutorDesk .quiet,
+  .cabin .work .tutorDesk .btn {
+    padding-inline: 11px;
+  }
+  .cabin .courseLevel .learnUnit {
+    margin-left: 0;
+  }
+  .cabin .courseLevel .learnUnit:before {
+    display: none;
+  }
+}
+@media (max-width: 520px) {
+  .flightLesson {
+    min-height: 277px;
+    padding: 22px;
+  }
+  .flightLesson:before {
+    background-size: 94% auto;
+    mask-image:
+      linear-gradient(to top, black 0%, black 28%, transparent 56%),
+      linear-gradient(135deg, transparent 45%, black 78%);
+    mask-composite: intersect;
+    background-position: right bottom;
+  }
+  .cabin .work .flightLesson h2 {
+    max-width: 100%;
+    font-size: 24px;
+  }
+  .cabin .work .flightLesson p {
+    max-width: 88%;
+    margin-bottom: 12px;
+  }
+  .flightMeta {
+    margin-bottom: 42px;
+    flex-wrap: wrap;
+  }
+  .cabin .work .flightLesson .go {
+    font-size: 13px;
+    padding-inline: 14px;
+  }
+  .cabin .flightLesson:after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: linear-gradient(90deg, #4242cd 1%, transparent 72%);
+  }
+  .cabin .work .skyPanel :is(h1, p) {
+    max-width: 100%;
+  }
+}
+
+.cabin .work progress {
+  display: block;
+  height: 8px;
+  border: 0;
+  border-radius: 99px;
+  overflow: hidden;
+  background: var(--pale);
+  appearance: none;
+}
+.cabin progress::-webkit-progress-bar {
+  background: var(--pale);
+}
+.cabin progress::-webkit-progress-value {
+  background: #655fe5;
+  border-radius: 99px;
+}
+.cabin progress::-moz-progress-bar {
+  background: #655fe5;
+  border-radius: 99px;
+}
+.cabin .quickSkills button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.cabin .work .quickSkills button svg {
+  width: 17px;
+  height: 17px;
+}
+.cabin .work .practiceBuilder .quickSkills {
+  margin-block: 20px;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(125px, 100%), 1fr));
+}
+.cabin .work .practiceBuilder .quickSkills button {
+  justify-content: center;
+  min-height: 65px;
+  padding: 9px 4px;
+  flex-direction: column;
+}
+.cabin .work .practiceBuilder .quickSkills svg {
+  width: 22px;
+  height: 22px;
+}
+.cabin .practiceBuilder .quickSkills button:nth-child(2n):not(:hover, [aria-pressed='true']) {
+  color: #126358;
+  background: #def7ef;
+}
+.cabin .practiceBuilder .quickSkills button:nth-child(3n):not(:hover, [aria-pressed='true']) {
+  color: #94450e;
+  background: #fff0db;
+}
+.cabin .work .practiceBuilder .quickSkills [aria-pressed='true'] {
+  box-shadow: 0 4px 13px #4c4bd327;
+}
+.cabin .work :is(.starterReady, .nextReady) {
+  background: #d9f6ed;
+  color: #106050;
+  border-radius: 30px;
+  font-weight: 700;
+  padding: 6px 12px;
+  font-size: 13px;
+  display: inline-flex;
+  margin-block: 6px;
+}
+.cabin .work .tutorDesk:has(.tutorMark) {
+  max-width: 760px;
+  margin: clamp(28px, 6vh, 80px) auto;
+  background: none;
+  border: none;
+  box-shadow: none;
+  padding: 0;
+}
+.cabin .work .tutorMark {
+  display: grid;
+  place-items: center;
+  background: linear-gradient(130deg, #817bff, #3630ae);
+  color: white;
+  border-radius: 24px;
+  width: 64px;
+  height: 64px;
+  margin: 0 auto 24px;
+  transform: rotate(-6deg);
+}
+.cabin .tutorMark svg {
+  width: 32px;
+  height: 32px;
+}
+.cabin .tutorMark + h2 {
+  text-align: center;
+  font-size: clamp(23px, 2vw, 32px);
+  margin-bottom: 22px;
+}
+.cabin .tutorMark ~ .quickSkills {
+  justify-content: center;
+  gap: 10px;
+}
+.cabin .work .tutorMark ~ label {
+  margin-top: 32px;
+  color: var(--grey);
+}
+.cabin .work .tutorMark ~ label textarea {
+  background: var(--paper);
+  border: 1px solid var(--edge);
+  border-radius: 20px;
+  min-height: 145px;
+  box-shadow: 0 6px 24px #27245607;
+}
+.cabin .work .tutorDesk textarea {
+  resize: vertical;
+}
+.cabin .work .resourceLinks span {
+  padding: 12px;
+  display: grid;
+  place-items: center;
+}
+.cabin .resourceLinks a:nth-child(3n + 2) span {
+  color: #006250;
+  background: #dcf9ec;
+}
+.cabin .resourceLinks a:nth-child(3n) span {
+  color: #95440f;
+  background: #ffefda;
+}
+.cabin .work .resourceLinks b {
+  color: var(--mark);
+}
+.cabin .work .courseMap {
+  display: flex;
+  gap: 10px;
+  justify-content: space-between;
+  margin: 24px 0;
+  position: relative;
+  isolation: isolate;
+}
+.courseMap:before {
+  content: '';
+  height: 2px;
+  background: var(--edge);
+  position: absolute;
+  inset: 50% 0 auto;
+  z-index: -1;
+}
+.cabin .work .courseMap button {
+  background: var(--paper);
+  color: var(--mark);
+  border: 1px solid var(--edge);
+  padding: 11px;
+  min-width: 42px;
+  border-radius: 50%;
+  aspect-ratio: 1;
+  font-weight: 800;
+  cursor: pointer;
+}
+.cabin .work .courseMap button:is(:hover, [aria-current='step']) {
+  color: white;
+  background: #4944cd;
+}
+.cabin .courseLevel {
+  scroll-margin-top: 92px;
+}
+.cabin .courseLevel[open] {
+  border-color: #918af3;
+}
+.cabin[data-night='true'] .work .tutorTurn > h3 {
+  color: white;
+}
+.cabin .work .flightMeta {
+  color: white;
+  justify-content: start;
+}
+.cabin .work .spot.dailyPick h2 {
+  margin-top: 0;
+}
+.cabin .work .dayList .line.bar b {
+  font-size: 13px;
+}
+.cabin .work .profilePage .auth p {
+  color: var(--grey);
+}
+.cabin .work .profilePage .auth button.primary {
+  color: white;
+  background: #4944cd;
+}
+.cabin .work .profilePage .auth .entryPassword button {
+  color: var(--mark);
+}
+@media (max-width: 520px) {
+  .cabin .work .courseMap {
+    gap: 4px;
+  }
+  .cabin .work .courseMap button {
+    min-width: 36px;
+    padding: 7px;
+  }
+  .cabin .work .tutorMark ~ .quickSkills,
+  .cabin .work .practiceBuilder .quickSkills {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 7px;
+  }
+  .cabin .work .quickSkills button {
+    padding-inline: 7px;
+    justify-content: center;
+    font-size: 13px;
+  }
+  .cabin .work .practiceBuilder .quickSkills button {
+    min-height: 48px;
+    flex-direction: row;
+  }
+  .cabin .work .practiceBuilder .quickSkills svg {
+    width: 17px;
+    height: 17px;
+  }
+  .cabin .work .tutorDesk:has(.tutorMark) {
+    margin: 26px 0;
+  }
+  .cabin .work .tutorMark {
+    width: 50px;
+    height: 50px;
+    border-radius: 17px;
+    margin-bottom: 16px;
+  }
+  .cabin .tutorMark + h2 {
+    margin-bottom: 15px;
+  }
+  .cabin .work .tutorMark ~ label {
+    margin-top: 18px;
+  }
+  .cabin .work .tutorMark ~ label textarea {
+    min-height: 100px;
+  }
+  .cabin .work .spot.dailyPick:before {
+    background: linear-gradient(90deg, #3431a5 15%, transparent 100%);
+  }
+  .cabin .work .spot.dailyPick h2 {
+    font-size: 21px;
+    max-width: 65%;
+  }
+}

@@ -264,7 +264,7 @@ async function main() {
         if (path.startsWith('/learn')) await p.locator('main h1').first().waitFor();
         if (
           process.env.AECS_SHOTS &&
-          ['/', '/learn', '/learn/practice'].includes(path) &&
+          (path === '/' || path.startsWith('/learn')) &&
           [360, 1440].includes(width)
         ) {
           await p.evaluate(() => document.fonts.ready);
@@ -278,6 +278,18 @@ async function main() {
               '.png',
           });
         }
+        if (path === '/learn' && width === 1440) {
+          await p.locator('.modeSwitch').click();
+          await p.locator('.desk[data-night=true]').waitFor();
+          if (process.env.AECS_SHOTS)
+            await p.screenshot({ path: process.env.AECS_SHOTS + '/night.png' });
+          await p.reload();
+          await p.locator('.desk[data-night=true]').waitFor();
+          await p.locator('.modeSwitch').click();
+          await p.locator('.desk[data-night=false]').waitFor();
+        }
+        if (path === '/learn' && width === 360)
+          assert.equal(await p.locator('.pocket a:visible').count(), 4);
         if (path === '/learn/plan' && width === 360) {
           if (process.env.AECS_SHOTS) {
             await p.setViewportSize({ width: 1440, height: 900 });
@@ -296,7 +308,7 @@ async function main() {
         }
         if (path === '/learn' && width < 900) {
           await p.getByRole('button', { name: 'Navigation' }).click();
-          await p.getByRole('link', { name: 'Practice Centre' }).waitFor();
+          await p.getByRole('link', { name: 'Practice Centre', exact: true }).waitFor();
         }
         if (path === '/learn/tutor') {
           await p.locator('.quickSkills button').first().click();
@@ -306,6 +318,8 @@ async function main() {
           assert.equal(await p.locator('.courseLevel').count(), 6);
           await p.locator('.courseLevel summary').last().click();
           await p.locator('.courseLevel').last().locator('article').first().waitFor();
+          await p.locator('.courseMap button').nth(1).click();
+          await p.locator('#course-A2[open] article').first().waitFor();
         }
         if (path === '/learn/exams') {
           assert.equal(await p.locator('.examGrid section').count(), 6);

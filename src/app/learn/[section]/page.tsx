@@ -1,4 +1,6 @@
 import { PageReady } from '@/components/LearningSession';
+import CourseMap from '@/components/CourseMap';
+import { ResourceIcon } from '@/components/SkillIcon';
 import StudioHeader from '@/components/StudioHeader';
 import { LearningLoader } from '@/components/LearningLoader';
 import Rehearsal from '@/components/Rehearsal';
@@ -92,7 +94,9 @@ async function renderPage({ params, searchParams }: Props) {
             ['Previous work', '/history'],
           ].map(([title, to], i) => (
             <Link className="box" href={to} key={to}>
-              <span>{String(i + 1).padStart(2, '0')}</span>
+              <span>
+                <ResourceIcon index={i} />
+              </span>
               {title} <b>↗</b>
             </Link>
           ))}
@@ -131,6 +135,7 @@ async function renderPage({ params, searchParams }: Props) {
     const next = due.find((t) => data.weak && t.skill.endsWith(data.weak)) || due[0];
     return (
       <Tutor
+        voice={u.age >= threshold}
         next={data.errors ? { ref: 'notebook', name: 'Review mistakes' } : next}
         prompt={q.next ? 'What should I practise next and why?' : ''}
         turns={rows
@@ -305,9 +310,8 @@ async function renderPage({ params, searchParams }: Props) {
         </details>
         {next ? (
           <section className="spot dailyPick">
-            <small>Continue your course</small>
             <h2>
-              Next lesson · {next.level} · {next.name}
+              Continue · {next.level} · {next.name}
             </h2>
             <Link className="go" href={destination(next.id)}>
               {next.type} →
@@ -317,10 +321,16 @@ async function renderPage({ params, searchParams }: Props) {
           <p>All practice milestones from your starting level are complete.</p>
         )}
         <Link href="/lab">Check your starting level →</Link>
+        <CourseMap next={next?.level} />
         {lessons.map((l) => {
           const group = all.filter((q) => q.level === l.level);
           return (
-            <details key={l.level} className="box courseLevel" open={next?.level === l.level}>
+            <details
+              id={'course-' + l.level}
+              key={l.level}
+              className="box courseLevel"
+              open={next?.level === l.level}
+            >
               <summary>
                 <span className="levelTag">{l.level}</span> {l.title} ·{' '}
                 {group.filter((t) => d.passed.includes(t.id)).length}/{group.length} milestones{' '}

@@ -3,7 +3,7 @@ import { students } from '@/db/schema';
 import { eq } from 'drizzle-orm';
 import { getDb } from '@/db';
 import { redirect } from 'next/navigation';
-import { Header, Footer } from '@/components/Site';
+import Workspace from '@/components/Workspace';
 import { Suspense } from 'react';
 import Link from 'next/link';
 import Access from '@/components/Access';
@@ -41,13 +41,13 @@ async function Profile() {
 export default function Page() {
   return (
     <>
-      <Header />
-      <main className="auth-bg">
-        <Suspense fallback="Loading…">
-          <Profile />
-        </Suspense>
-      </main>
-      <Footer />
+      <Workspace>
+        <div className="profilePage">
+          <Suspense fallback="Loading…">
+            <Profile />
+          </Suspense>
+        </div>
+      </Workspace>
     </>
   );
 }

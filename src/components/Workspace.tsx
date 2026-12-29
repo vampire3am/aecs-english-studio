@@ -1,7 +1,7 @@
 'use client';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Suspense, useState } from 'react';
+import { Suspense, useState, useSyncExternalStore } from 'react';
 import { AecsBrand } from './AecsBrand';
 import {
   LayoutDashboard,
@@ -15,6 +15,8 @@ import {
   Layers,
   Folder,
   Settings,
+  Moon,
+  Sun,
   Menu,
   X,
 } from 'lucide-react';
@@ -69,17 +71,45 @@ function Navigation({ path }: { path?: string }) {
 function ActiveNavigation() {
   return <Navigation path={usePathname()} />;
 }
+function observe(update: () => void) {
+  window.addEventListener('storage', update);
+  return () => window.removeEventListener('storage', update);
+}
+function readNight() {
+  try {
+    return localStorage.getItem('aecs:night') === 'yes';
+  } catch {
+    return false;
+  }
+}
 export default function Workspace({ children }: { children: React.ReactNode }) {
   const [show, set] = useState(false);
+  const dark = useSyncExternalStore(observe, readNight, () => false);
+  const switchTheme = () => {
+    try {
+      localStorage.setItem('aecs:night', dark ? 'no' : 'yes');
+      window.dispatchEvent(new Event('storage'));
+    } catch {}
+  };
   return (
     <div
-      className="desk"
+      className="desk cabin"
+      data-night={dark}
       onKeyDown={(e) => {
         if (e.key === 'Escape') set(false);
       }}
     >
       <aside>
         <AecsBrand href="/" />
+        <button
+          type="button"
+          aria-label="Dark mode"
+          aria-pressed={dark}
+          className="modeSwitch"
+          onClick={switchTheme}
+        >
+          {dark ? <Sun /> : <Moon />}
+        </button>
         <button
           className="toggle"
           aria-label="Navigation"
@@ -99,6 +129,14 @@ export default function Workspace({ children }: { children: React.ReactNode }) {
         </nav>
       </aside>
       <main className="work">{children}</main>
+      <div className="pocket">
+        {[links[0], links[2], links[5], links[6]].map(([to, , Icon], i) => (
+          <Link href={'/learn' + to} key={to}>
+            <Icon />
+            {['Home', 'Practice', 'Tutor', 'Progress'][i]}
+          </Link>
+        ))}
+      </div>
     </div>
   );
 }

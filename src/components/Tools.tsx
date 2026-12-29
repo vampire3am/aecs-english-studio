@@ -1,4 +1,7 @@
 'use client';
+import Dictate from './Dictate';
+import { Sparkles, Send } from 'lucide-react';
+import { SkillIcon } from './SkillIcon';
 import StudioHeader from '@/components/StudioHeader';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
@@ -29,10 +32,12 @@ function useSave() {
   return { busy, run, status: <p role="status">{busy ? 'Saving…' : message}</p> };
 }
 export function Tutor({
+  voice,
   next,
   turns,
   prompt,
 }: {
+  voice: boolean;
   next?: { ref: string; name: string };
   turns: { question: string; answer: { lesson: string; exercise: string; followUp: string } }[];
   prompt: string;
@@ -46,6 +51,26 @@ export function Tutor({
         Ask for a correction or practise a weak skill. Your last four exchanges give the tutor
         context. Avoid personal details.
       </StudioHeader>
+      <div className="chatLog" aria-live="polite">
+        {turns
+          .slice(-1)
+          .reverse()
+          .map((t, i) => (
+            <section key={i} className="box tutorTurn">
+              <small>You</small>
+              <h3>{t.question}</h3>
+              <span className="levelTag">
+                <Sparkles /> Gemini tutor
+              </span>
+              <p className="whitespace-pre-line">{t.answer.lesson}</p>
+              <div className="tutorTask">
+                <b>Try this</b>
+                <p>{t.answer.exercise}</p>
+                <h3>{t.answer.followUp}</h3>
+              </div>
+            </section>
+          ))}
+      </div>{' '}
       <form
         className="box tutorDesk"
         onSubmit={(e) => {
@@ -63,7 +88,12 @@ export function Tutor({
           );
         }}
       >
-        <h2>Ask your tutor</h2>
+        {!turns.length && (
+          <span className="tutorMark">
+            <Sparkles />
+          </span>
+        )}
+        <h2>{turns.length ? 'Follow up' : 'What would you like to practise?'}</h2>
         <div className="quickSkills">
           {[
             [
@@ -91,6 +121,7 @@ export function Tutor({
                 }
               }}
             >
+              <SkillIcon name={topic} />
               {topic}
             </button>
           ))}
@@ -110,9 +141,25 @@ export function Tutor({
             placeholder="How do I know when to use the present perfect?"
           />
         </label>
-        <button className="btn" disabled={busy}>
-          {busy ? 'Thinking…' : 'Send question'}
-        </button>
+        <div className="en-row">
+          {voice && (
+            <Dictate
+              busy={busy}
+              insert={(value) => {
+                const el = fieldRef.current;
+                if (el && !el.readOnly) {
+                  key.current = '';
+                  el.value = (el.value + ' ' + value).trim().slice(0, 1200);
+                  el.focus();
+                }
+              }}
+            />
+          )}
+          <button className="btn" disabled={busy}>
+            <Send />
+            {busy ? 'Thinking…' : 'Send question'}
+          </button>
+        </div>
         {status}
       </form>
       {turns.length > 0 && (
@@ -127,23 +174,29 @@ export function Tutor({
           </Link>
         </section>
       )}
-      {turns.length > 0 && <h2>Recent conversations</h2>}
-      {turns
-        .slice()
-        .reverse()
-        .map((t, i) => (
-          <section key={i} className="box tutorTurn">
-            <small>You</small>
-            <h3>{t.question}</h3>
-            <span className="levelTag">Tutor</span>
-            <p className="whitespace-pre-line">{t.answer.lesson}</p>
-            <div className="tutorTask">
-              <b>Try this</b>
-              <p>{t.answer.exercise}</p>
-              <h3>{t.answer.followUp}</h3>
-            </div>
-          </section>
-        ))}
+      {turns.length > 1 && (
+        <details className="box">
+          <summary>Earlier messages ({turns.length - 1})</summary>
+          {turns
+            .slice(0, -1)
+            .reverse()
+            .map((t, i) => (
+              <section key={i} className="box tutorTurn">
+                <small>You</small>
+                <h3>{t.question}</h3>
+                <span className="levelTag">
+                  <Sparkles /> Gemini tutor
+                </span>
+                <p className="whitespace-pre-line">{t.answer.lesson}</p>
+                <div className="tutorTask">
+                  <b>Try this</b>
+                  <p>{t.answer.exercise}</p>
+                  <h3>{t.answer.followUp}</h3>
+                </div>
+              </section>
+            ))}
+        </details>
+      )}{' '}
     </>
   );
 }
@@ -167,7 +220,7 @@ export function Plan({ data: d }: { data: Panel }) {
   return (
     <>
       <section className="skyPanel">
-        <span className="eyeline">Weekly routine</span>
+        <span className="sr-only">Weekly routine</span>
         <h1>My Study Plan</h1>
         <p>
           {d.configured

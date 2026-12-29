@@ -1,4 +1,5 @@
 'use client';
+import { SkillIcon } from './SkillIcon';
 import StudioHeader from '@/components/StudioHeader';
 import { AudioResult } from './AudioResult';
 import { Playback, Recorder } from './AudioPractice';
@@ -703,6 +704,7 @@ export default function Centre({
                 jump(0);
               }}
             >
+              <SkillIcon name={s} />
               {s}
             </button>
           ))}

@@ -9,7 +9,7 @@ export default function StudioHeader({
 }) {
   return (
     <section className="skyPanel">
-      <span className="eyeline">{label}</span>
+      <span className="sr-only">{label}</span>
       <h1>{title}</h1>
       <p>{children}</p>
     </section>
