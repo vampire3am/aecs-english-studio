@@ -43,7 +43,7 @@
 .eyeline,
 .intro h1 span,
 .welcome a:not(.go),
-.work a:not(.go) {
+.work a:not(.go, :where(.summit a)) {
   color: var(--accent);
   font-weight: 700;
 }

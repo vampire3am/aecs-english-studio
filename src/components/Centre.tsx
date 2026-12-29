@@ -602,7 +602,7 @@ export default function Centre({
   }
   if (examRoom && !series) {
     const taskTypes = Array.from(new Set((chosen ? [chosen] : list).map((t) => t.type)));
-    const countChoices = course && !skill ? [4, 8, 12, 16] : [1, 3, 5, 10, 20];
+    const countChoices = course && !skill ? [4, 8, 12, 16] : [1, 2, 3, 5, 10, 20];
     return (
       <div className="practiceLayout">
         <section className="box examSetup setupMain" onChangeCapture={() => setIntent(true)}>
@@ -628,6 +628,7 @@ export default function Centre({
                       key={n}
                       type="button"
                       className="studioFilterPill"
+                      aria-pressed={count === n}
                       data-active={count === n}
                       onClick={() => size(n)}
                     >
@@ -663,7 +664,7 @@ export default function Centre({
           </div>
         </section>
 
-        <aside className="box setupInfo">
+        <section className="box setupInfo">
           <h3>Session overview</h3>
           <p>
             Questions are generated fresh per attempt using adaptive CEFR/exam criteria. Answers and
@@ -681,7 +682,7 @@ export default function Centre({
             <small>Feedback</small>
             <b>Instant after each item</b>
           </div>
-        </aside>
+        </section>
       </div>
     );
   }
@@ -799,16 +800,6 @@ export default function Centre({
           ))}
         </div>
         {message}
-        <div className="bar launchRound">
-          <span>
-            {list.length
-              ? 'New questions · Feedback after every answer'
-              : 'No match. Change your preferences or reset.'}
-          </span>
-          <button {...signal} className="btn" disabled={busy || !list.length} onClick={buildSet}>
-            Start set · {count}
-          </button>
-        </div>
         <details className="tuning">
           <summary>Customise pathway, level or task</summary>
           <label>
@@ -850,16 +841,17 @@ export default function Centre({
               </label>
             ))}
           </div>
-        </details>{' '}
+        </details>
         <div className="setupControls mt-4">
           <div className="segGroup">
             <span className="segLabel">Questions</span>
             <div className="segPills" role="group" aria-label="Question count">
-              {[1, 3, 5, 10, 20].map((n) => (
+              {[1, 2, 3, 5, 10, 20].map((n) => (
                 <button
                   key={n}
                   type="button"
                   className="studioFilterPill"
+                  aria-pressed={count === n}
                   data-active={count === n}
                   onClick={() => size(n)}
                 >
@@ -878,6 +870,16 @@ export default function Centre({
               <span>Timed</span>
             </label>
           </div>
+        </div>
+        <div className="bar launchRound">
+          <span>
+            {list.length
+              ? 'New questions · Feedback after every answer'
+              : 'No match. Change your preferences or reset.'}
+          </span>
+          <button {...signal} className="btn" disabled={busy || !list.length} onClick={buildSet}>
+            Start set · {count}
+          </button>
         </div>
       </section>
     </>

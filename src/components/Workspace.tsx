@@ -19,7 +19,6 @@ import {
   Sun,
   Menu,
   X,
-  Target,
 } from 'lucide-react';
 const links = [
   ['', 'Dashboard', LayoutDashboard],
@@ -39,7 +38,11 @@ function Navigation({ path }: { path?: string }) {
     <>
       {links.map(([to, label, Icon]) => (
         <span className="navItem" key={to}>
-          {to === '/progress' && <span className="navDivider" aria-hidden="true" />}
+          {['', '/practice', '/progress'].includes(to) && (
+            <span className="navGroup">
+              {to === '' ? 'Workspace' : to === '/practice' ? 'Learn' : 'Review'}
+            </span>
+          )}
           <Link
             onPointerEnter={() => setIntent(to)}
             onFocus={() => setIntent(to)}
@@ -107,7 +110,7 @@ export default function Workspace({ children }: { children: React.ReactNode }) {
   };
   return (
     <div
-      className="desk cabin"
+      className="desk cabin studioShell"
       data-night={dark}
       onKeyDown={(e) => {
         if (e.key === 'Escape') set(false);
@@ -140,20 +143,7 @@ export default function Workspace({ children }: { children: React.ReactNode }) {
             <Settings />
             Account Settings
           </Link>
-          <Link href="/learn/plan" className="asideGoalCard">
-            <span className="asideGoalIcon">
-              <Target />
-            </span>
-            <strong>Your Goal. Our Support.</strong>
-            <small>Achieve your English &amp; exam goals with confidence!</small>
-          </Link>
         </nav>
-        <svg className="asideSkyline" viewBox="0 0 240 68" aria-hidden="true">
-          <path
-            fill="currentColor"
-            d="M0 68V52h16v-8h10v8h12V34h12v18h10V26l6-14 6 14v26h10V38h18v14h10V22h14v30h8V32h12v20h10V18l7-12 7 12v34h10V40h16v12h12v-6h14v22H0Z"
-          />
-        </svg>
       </aside>
       <main className="work">{children}</main>
       <Suspense fallback={null}>

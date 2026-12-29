@@ -117,7 +117,7 @@ async function main() {
     }
     await p.locator('#faq summary').first().click();
     await p.locator('#faq details[open]').waitFor();
-    await p.locator('.launch a').first().click();
+    await p.getByRole('link', { name: 'Create a study plan', exact: true }).click();
     await p.waitForURL('**/login?next=*');
     assert.equal(new URL(p.url()).searchParams.get('next'), '/learn/plan');
     console.log('Samples, audio, FAQ, mobile menu and plan redirect passed');
@@ -165,12 +165,16 @@ async function main() {
       await p.click('button[type=submit]');
       if (path === '/register')
         await p
-          .getByText(/Sign in with your email and password/)
+          .getByText(/You have been registered/)
           .first()
           .waitFor();
       else await p.waitForURL('**/learn');
     }
-    await p.getByText('No grade yet · 0 completed', { exact: false }).first().waitFor();
+    await p.locator('.summitHero a').waitFor();
+    assert.equal(await p.locator('.focus .studyRow').count(), 4);
+    assert.equal(await p.locator('.focus small').count(), 0);
+    if (process.env.AECS_SHOTS)
+      await p.screenshot({ path: process.env.AECS_SHOTS + '/fresh.png', fullPage: true });
     for (let n = 0; n < 50 && !prefetched.has('/learn/plan'); n++) await pause(100);
     assert.ok(
       prefetched.has('/learn/plan'),
@@ -330,7 +334,7 @@ async function main() {
           assert.equal(await p.locator('.skillMenu a').count(), 5);
           await p.locator('.skillMenu a').last().click();
           await p.locator('.examSetup').waitFor();
-          assert.equal(await p.locator('.examSetup select').inputValue(), '4');
+          assert.equal(await p.locator('.examSetup .segPills [data-active=true]').innerText(), '4');
         }
         if (path === '/learn/exams') {
           assert.equal(await p.locator('.examGrid section').count(), 6);
@@ -345,9 +349,15 @@ async function main() {
           await p.locator('.tuning summary').click();
           assert.equal(await p.locator('select').nth(1).inputValue(), '');
           await p.locator('select').nth(1).selectOption('Reading');
-          assert.equal(await p.locator('.practiceBuilder select').last().inputValue(), '10');
+          assert.equal(
+            await p.locator('.practiceBuilder .segPills [data-active=true]').innerText(),
+            '10',
+          );
           await p.locator('.practiceBuilder input[type=search]').fill('Scanning');
-          await p.locator('.practiceBuilder select').last().selectOption('1');
+          await p
+            .getByRole('group', { name: 'Question count' })
+            .getByRole('button', { name: '1', exact: true })
+            .click();
           await p.getByText('Start set', { exact: false }).click();
           await p.locator('input[type=radio]').first().check();
           await p.getByText('Submit answer').click();
@@ -405,7 +415,10 @@ async function main() {
     assert.equal(openings.length, 0);
     await p.locator('.practiceBuilder input[type=search]').fill('Sentence order');
     await p.locator('.practiceBuilder input[type=search]').fill('Scanning');
-    await p.locator('.practiceBuilder select').last().selectOption('2');
+    await p
+      .getByRole('group', { name: 'Question count' })
+      .getByRole('button', { name: '2', exact: true })
+      .click();
     await p.waitForFunction(() => document.querySelector('.practiceBuilder') !== null);
     await pause(1350);
     assert.equal(openings.length, 1);
@@ -488,7 +501,7 @@ async function main() {
       .getByText(/Timed writing pair/)
       .first()
       .click();
-    await p.getByText('Start set', { exact: false }).click();
+    await p.getByRole('button', { name: 'Start practice · 2' }).click();
     await p.getByText(/Question 1 of 2/).waitFor();
     await p.getByRole('timer').waitFor();
     console.log('Mock microphone, ordering, tutor, word recall and timed writing passed');
