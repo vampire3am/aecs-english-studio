@@ -104,7 +104,11 @@ global.fetch = async (url, options) => {
       generated = {
         word: q.prompt.split('\n').at(-1),
         real: q.answer === 'Yes',
-        prompt: q.prompt + ' · ' + meta.variation.slice(0, 8),
+        passage: q.prompt + ' · ' + meta.variation.slice(0, 8),
+        prompt:
+          q.skill === 'Reading' && ['General English', 'CEFR'].includes(q.path)
+            ? 'Which answer matches the passage?'
+            : q.prompt + ' · ' + meta.variation.slice(0, 8),
         tip: q.tip,
         choices,
         answers: meta.task.mode === 'order' ? choices : q.answer?.split('|'),

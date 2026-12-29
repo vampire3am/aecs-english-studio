@@ -95,7 +95,7 @@ export async function generate(
               temperature: ['assessment', 'phonetics', 'pronunciation', 'writing'].includes(feature)
                 ? 0.2
                 : 0.65,
-              maxOutputTokens: feature === 'academic' ? 12000 : feature === 'exam' ? 8192 : 4096,
+              maxOutputTokens: feature === 'academic' ? 7000 : feature === 'exam' ? 8192 : 4096,
             },
       });
       const meta = response.usageMetadata,
@@ -120,7 +120,12 @@ export async function generate(
     } catch (error) {
       await getDb().update(usage).set({ state: 'failed' }).where(eq(usage.id, log.id));
       const status = (error as { status?: number }).status;
-      if (feature === 'academic' && status === 429) throw Error('Provider limit');
+      if (feature === 'academic' && status === 429) {
+        const message = error instanceof Error ? error.message : '';
+        throw Error(
+          /PerDay|per day|daily/i.test(message) ? 'Daily allowance reached' : 'Provider limit',
+        );
+      }
       if (n || !status || status < 500) throw Error('Generation failed');
       await new Promise((resolve) => setTimeout(resolve, 250));
     }

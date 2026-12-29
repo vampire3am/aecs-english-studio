@@ -67,8 +67,10 @@ export const POST = guarded('academic', async (req) => {
       );
     } catch (err) {
       const reason = err instanceof Error ? err.message : '';
-      if (reason === 'Provider limit' || reason === 'Daily allowance reached')
-        return fail('Gemini usage limit reached. Resume this test later.', 429);
+      if (reason === 'Provider limit')
+        return fail('Gemini is rate limited. Your paper is saved. Resume after a minute.', 429);
+      if (reason === 'Daily allowance reached')
+        return fail('Daily Gemini usage limit reached. Resume this test later.', 429);
       if (
         reason === 'Incomplete paper' ||
         reason === 'Duplicate choices' ||

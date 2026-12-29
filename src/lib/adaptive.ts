@@ -65,7 +65,12 @@ export async function newQuestion(student: number, q: Item) {
       'Write a short new spoken sentence in script. Ask the learner to transcribe or repeat it. Do not display the sentence in prompt.',
     open: 'Give a complete open-ended exam or lesson task with any necessary source text, audience, requirements and appropriate word count. For Read aloud include ONE original English sentence of 10-16 words inside curly quotes “like this”. For photo or image tasks use the available image of a sunset above layered blue mountains, vary the focus.',
   }[mode];
+  const reading =
+    q.skill === 'Reading' &&
+    (q.path === 'CEFR' || q.path === 'General English') &&
+    mode === 'choice';
   const schema = z.object({
+    ...(reading ? { passage: z.string().trim().min(20).max(3500) } : {}),
     prompt: text,
     tip: z.string().trim().min(1).max(350),
     ...(q.script ? { script: z.string().trim().min(4).max(1000) } : {}),
@@ -101,6 +106,9 @@ export async function newQuestion(student: number, q: Item) {
       'Design ONE new English learning activity. Output JSON only. Never reuse a recent passage, scenario or question. Keep the selected topic, task format, exam pathway and CEFR level. No answer or revealing hint in prompt or tip. Check solvability and correctness. For personal topics explicitly require fictional details. Never ask for real names or contact information. ' +
       (q.path === 'CEFR' || q.path === 'General English'
         ? ' Difficulty constraints for this skill: ' + (difficulty[q.level] || '') + ' '
+        : '') +
+      (reading
+        ? 'Put only the reading text in passage. The prompt must be one explicit comprehension question ending with a question mark. Never put the question in passage. '
         : '') +
       (q.type === 'Read and Select'
         ? 'Generate a single new real English word or a plausible invented nonword. Vary the classification. Output the word alone, a boolean real and the explanation.'
@@ -142,8 +150,18 @@ export async function newQuestion(student: number, q: Item) {
         explanation: wordCheck.explanation,
       };
     } else out = await structured('adaptive', promptData, schema);
-    const { prompt, tip, choices, answers, script, table, explanation } = z
+    const {
+      passage,
+      prompt: question,
+      tip,
+      choices,
+      answers,
+      script,
+      table,
+      explanation,
+    } = z
       .object({
+        passage: text.optional(),
         prompt: text,
         tip: text,
         choices: z.array(option).optional(),
@@ -153,6 +171,8 @@ export async function newQuestion(student: number, q: Item) {
         explanation: text.optional(),
       })
       .parse(out);
+    if (reading && (!passage || !question.endsWith('?') || question.length > 450)) continue;
+    const prompt = reading ? passage + '\n\n' + question : question;
     const answer =
       mode === 'order' ? choices?.join('|') : mode === 'transcribe' ? script : answers?.join('|');
     if (
