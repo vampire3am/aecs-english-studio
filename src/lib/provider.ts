@@ -53,16 +53,18 @@ export async function generate(
     HarmCategory.HARM_CATEGORY_DANGEROUS_CONTENT,
     HarmCategory.HARM_CATEGORY_SEXUALLY_EXPLICIT,
   ].map((category) => ({ category, threshold: HarmBlockThreshold.BLOCK_MEDIUM_AND_ABOVE }));
-  // Keep three bounded attempts inside the Vercel function deadline.
+  // Keep bounded failover attempts inside the Vercel function deadline.
   const academic = feature === 'academic' && !speech;
-  const models = academic
+  const resilient = academic || ['adaptive', 'question'].includes(feature);
+  const models = resilient
     ? [
         ...new Set([
+          academic ? process.env.GEMINI_ACADEMIC_MODEL || 'gemini-3.1-flash-lite' : primary,
           process.env.GEMINI_ACADEMIC_MODEL || 'gemini-3.1-flash-lite',
           primary,
           pronunciationModel,
         ]),
-      ]
+      ].slice(0, 3)
     : [primary, primary];
   for (const [n, selected] of models.entries()) {
     if (
@@ -141,7 +143,7 @@ export async function generate(
           /PerDay|per day|daily/i.test(message) ? 'Daily allowance reached' : 'Provider limit',
         );
       }
-      if (n === models.length - 1 || !status || status < 500) {
+      if (n === models.length - 1 || (!resilient && (!status || status < 500))) {
         if (feature === 'academic') {
           if (error instanceof SyntaxError) throw Error('Incomplete paper');
           if (status && status >= 500) throw Error('Provider busy');

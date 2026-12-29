@@ -363,7 +363,9 @@ export default function Centre({
       {q && !step.result ? 'Checking your answer…' : 'Preparing your exercise…'}
     </div>
   ) : error ? (
-    <p role="alert">{error}</p>
+    <div className="alertBanner" role="alert">
+      <span>{error}</span>
+    </div>
   ) : null;
   if (q) {
     const parts = step.text ? step.text.split('|') : [];
@@ -598,51 +600,91 @@ export default function Centre({
       </>
     );
   }
-  if (examRoom && !series)
+  if (examRoom && !series) {
+    const taskTypes = Array.from(new Set((chosen ? [chosen] : list).map((t) => t.type)));
+    const countChoices = course && !skill ? [4, 8, 12, 16] : [1, 3, 5, 10, 20];
     return (
-      <section className="box examSetup" onChangeCapture={() => setIntent(true)}>
-        <h2>
-          {preset ? 'Timed writing pair' : chosen?.type || (skill || 'All modules') + ' practice'}
-        </h2>
-        <p>
-          {preset
-            ? 'Task 1 · 20 min, then Task 2 · 40 min'
-            : Array.from(new Set((chosen ? [chosen] : list).map((t) => t.type))).join(' · ')}
-        </p>
-        {!preset && (
-          <div className="roundOptions">
-            <label>
-              Questions
-              <select value={count} onChange={(e) => size(Number(e.target.value))}>
-                {(course && !skill ? [4, 8, 12, 16] : [1, 2, 5, 10, 15, 20]).map((n) => (
-                  <option key={n}>{n}</option>
-                ))}
-              </select>
-            </label>
-            <label>
-              <input type="checkbox" checked={timed} onChange={() => time(!timed)} /> Timed
-            </label>
-            <label>
-              <input type="checkbox" checked={guided} onChange={() => guide(!guided)} /> Guided tips
-            </label>
+      <div className="practiceLayout">
+        <section className="box examSetup setupMain" onChangeCapture={() => setIntent(true)}>
+          <div className="bar">
+            <span className="levelTag">{chosen?.path || path}</span>
+            <Link href={examRoom}>Switch module →</Link>
           </div>
-        )}
-        <div className="bar">
-          <button
-            className="btn"
-            {...signal}
-            disabled={busy || !list.length}
-            onClick={() =>
-              chosen ? begin(Array.from({ length: count }, () => chosen)) : buildSet()
-            }
-          >
-            Start set · {count}
-          </button>
-          <Link href={examRoom}>Switch module →</Link>
-        </div>
-        {message}
-      </section>
+          <h2>
+            {preset ? 'Timed writing pair' : chosen?.type || (skill || 'All modules') + ' practice'}
+          </h2>
+          <p>
+            {preset
+              ? 'Task 1 · 20 min, then Task 2 · 40 min'
+              : taskTypes.join(' · ') || 'Adaptive set'}
+          </p>
+          {!preset && (
+            <div className="setupControls">
+              <div className="segGroup">
+                <span className="segLabel">Questions</span>
+                <div className="segPills" role="group" aria-label="Question count">
+                  {countChoices.map((n) => (
+                    <button
+                      key={n}
+                      type="button"
+                      className="studioFilterPill"
+                      data-active={count === n}
+                      onClick={() => size(n)}
+                    >
+                      {n}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div className="toggleRow">
+                <label className="togglePill" data-checked={timed}>
+                  <input type="checkbox" checked={timed} onChange={() => time(!timed)} />
+                  <span>Timed</span>
+                </label>
+                <label className="togglePill" data-checked={guided}>
+                  <input type="checkbox" checked={guided} onChange={() => guide(!guided)} />
+                  <span>Guided tips</span>
+                </label>
+              </div>
+            </div>
+          )}
+          {message}
+          <div className="bar setupActions">
+            <button
+              className="btn"
+              {...signal}
+              disabled={busy || !list.length}
+              onClick={() =>
+                chosen ? begin(Array.from({ length: count }, () => chosen)) : buildSet()
+              }
+            >
+              {busy ? 'Preparing…' : `Start practice · ${count}`}
+            </button>
+          </div>
+        </section>
+
+        <aside className="box setupInfo">
+          <h3>Session overview</h3>
+          <p>
+            Questions are generated fresh per attempt using adaptive CEFR/exam criteria. Answers and
+            passages stay server-side until submission.
+          </p>
+          <div className="line bar">
+            <small>Available tasks</small>
+            <b>{list.length}</b>
+          </div>
+          <div className="line bar">
+            <small>Timing mode</small>
+            <b>{timed ? 'Strict timer' : 'Untimed practice'}</b>
+          </div>
+          <div className="line bar">
+            <small>Feedback</small>
+            <b>Instant after each item</b>
+          </div>
+        </aside>
+      </div>
     );
+  }
   if (chosen && !series)
     return (
       <>
@@ -809,21 +851,33 @@ export default function Centre({
             ))}
           </div>
         </details>{' '}
-        <div className="roundOptions">
-          <label>
-            Questions
-            <select value={count} onChange={(e) => size(Number(e.target.value))}>
-              {[1, 2, 3, 4, 5, 10, 15, 20].map((n) => (
-                <option key={n}>{n}</option>
+        <div className="setupControls mt-4">
+          <div className="segGroup">
+            <span className="segLabel">Questions</span>
+            <div className="segPills" role="group" aria-label="Question count">
+              {[1, 3, 5, 10, 20].map((n) => (
+                <button
+                  key={n}
+                  type="button"
+                  className="studioFilterPill"
+                  data-active={count === n}
+                  onClick={() => size(n)}
+                >
+                  {n}
+                </button>
               ))}
-            </select>
-          </label>
-          <label>
-            <input type="checkbox" checked={guided} onChange={() => guide(!guided)} /> Guided tips
-          </label>
-          <label>
-            <input type="checkbox" checked={timed} onChange={() => time(!timed)} /> Timed
-          </label>
+            </div>
+          </div>
+          <div className="toggleRow">
+            <label className="togglePill" data-checked={guided}>
+              <input type="checkbox" checked={guided} onChange={() => guide(!guided)} />
+              <span>Guided tips</span>
+            </label>
+            <label className="togglePill" data-checked={timed}>
+              <input type="checkbox" checked={timed} onChange={() => time(!timed)} />
+              <span>Timed</span>
+            </label>
+          </div>
         </div>
       </section>
     </>

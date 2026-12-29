@@ -102,6 +102,13 @@ export async function generateUniqueQuestion(params: {
               ? `type MUST be "fill_blank". "prompt" must contain a clear sentence with "_____" where the target grammar word/verb phrase belongs (give the base verb in parentheses if needed, e.g., "(go)"). "correctAnswer" is the exact missing word/phrase.`
               : `type MUST be "multiple_choice". Provide "options": an array of exactly 4 distinct plausible choices. "correctAnswer" MUST match one of the 4 options verbatim.`;
 
+        const difficultyGuidance =
+          difficulty === 'hard'
+            ? 'C1–C2 MASTERY RIGOR: Require complex syntax (negative inversion, cleft sentences, mixed/inverted conditionals, participle clauses, subjunctive or nuanced modality/hedging), precise academic collocations, and subtle near-miss distractors. NEVER use simple everyday trivia or obvious grammar errors.'
+            : difficulty === 'intermediate'
+              ? 'B1–B2 RIGOR: Require multi-clause reasoning, phrasal/prepositional precision, tense-aspect contrast, or register awareness with plausible distractors.'
+              : 'A1–A2 CLARITY: Clear, natural foundational English.';
+
         const systemPrompt = `You are a senior English assessment designer for AECS (Abroad Education Consultancy Services).
 Generate ONE brand-new, high-rigor, non-repetitive English practice question.
 Audience: ${age < 18 ? 'teen' : 'adult'} (${
@@ -111,7 +118,7 @@ Audience: ${age < 18 ? 'teen' : 'adult'} (${
               ? 'Adult 18+ (Bachelor’s/Master’s/IELTS/PTE candidate): STRICTLY rigorous academic, professional, or IELTS Band 7.5–9.0 level. NEVER use childish characters, animals, or trivial elementary sentences.'
               : 'Teen 13–17: engaging, mature high-school and pre-university English'
         }).
-Difficulty: ${difficulty}.
+Difficulty: ${difficulty}. ${difficultyGuidance}
 Unique seed: ${attemptNonce}.
 ${contextBlock}
 ${typeRules}

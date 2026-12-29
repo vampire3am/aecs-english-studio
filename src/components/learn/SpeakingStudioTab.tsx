@@ -214,14 +214,14 @@ export function SpeakingStudioTab({ age, onStatsUpdate }: SpeakingStudioTabProps
   };
 
   return (
-    <div className="grid gap-6 lg:grid-cols-12">
+    <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
       {notice && (
         <p className="col-span-full" role="status">
           {notice}
         </p>
       )}
       {/* Left: Pronunciation & Accent Lab */}
-      <div className="lg:col-span-5 rounded-2xl border border-[#d8e4f0] bg-white p-6 folio-shadow space-y-5">
+      <div className="min-w-0 lg:col-span-5 rounded-2xl border border-[#d8e4f0] bg-white p-6 folio-shadow space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <span className="inline-flex items-center gap-1.5 whitespace-nowrap text-xs font-extrabold uppercase tracking-wider text-[#225be7]">
@@ -315,7 +315,7 @@ export function SpeakingStudioTab({ age, onStatsUpdate }: SpeakingStudioTabProps
       </div>
 
       {/* Right: Live Conversation Roleplay + Sub-Scores */}
-      <div className="lg:col-span-7 rounded-2xl border border-[#d8e4f0] bg-white p-6 folio-shadow flex flex-col justify-between space-y-4">
+      <div className="min-w-0 lg:col-span-7 rounded-2xl border border-[#d8e4f0] bg-white p-6 folio-shadow flex flex-col justify-between space-y-4">
         <div className="space-y-3 border-b border-[#d8e4f0] pb-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-[#1754d8]">
@@ -343,7 +343,7 @@ export function SpeakingStudioTab({ age, onStatsUpdate }: SpeakingStudioTabProps
                 },
               ]);
             }}
-            className="w-full rounded-xl border border-[#d8e4f0] bg-[#f2f7fc] px-3 py-2 text-xs font-extrabold text-[#141926] outline-none focus:border-[#1754d8]"
+            className="w-full max-w-full rounded-xl border border-[#d8e4f0] bg-[#f2f7fc] px-3 py-2 text-xs font-extrabold text-[#141926] outline-none focus:border-[#1754d8]"
           >
             {scenarios.map((sc) => (
               <option key={sc} value={sc}>
