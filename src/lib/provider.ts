@@ -27,7 +27,7 @@ export async function generate(
   const contents = prompt
     .replace(/[\w.+-]+@[\w.-]+\.[a-z]+/gi, '[email]')
     .replace(/\b\d{8,}\b/g, '[number]');
-  const selected =
+  const primary =
     feature === 'phonetics'
       ? pronunciationModel
       : speech
@@ -54,6 +54,8 @@ export async function generate(
     HarmCategory.HARM_CATEGORY_SEXUALLY_EXPLICIT,
   ].map((category) => ({ category, threshold: HarmBlockThreshold.BLOCK_MEDIUM_AND_ABOVE }));
   for (let n = 0; n < 2; n++) {
+    // Only a server-side 5xx reaches the second attempt. Keep the same credentials and safety settings.
+    const selected = n === 1 && feature === 'academic' && !speech ? pronunciationModel : primary;
     if (
       process.env.AI_DAILY_CALLS &&
       !(await consume('provider:' + user.studentId, Number(process.env.AI_DAILY_CALLS), 86400))

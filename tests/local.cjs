@@ -34,6 +34,7 @@ process.on('message', async (m) => {
 });
 const orderedTasks = new Set();
 let outage = true;
+let simulateBusy = true;
 const real = global.fetch;
 global.fetch = async (url, options) => {
   if (
@@ -63,6 +64,13 @@ global.fetch = async (url, options) => {
       throw Error('Invalid audio');
     let generated;
     if (input.includes('Create an original IELTS Academic practice paper part.')) {
+      if (simulateBusy) {
+        simulateBusy = false;
+        return Response.json(
+          { error: { code: 503, message: 'Busy', status: 'UNAVAILABLE' } },
+          { status: 503 },
+        );
+      }
       const n = Number(input.match(/Exactly (\d+) items/)[1]);
       generated = {
         title: 'Practice section',
