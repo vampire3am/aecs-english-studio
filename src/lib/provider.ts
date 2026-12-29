@@ -40,7 +40,7 @@ export async function generate(
     httpOptions: {
       timeout:
         feature === 'academic'
-          ? 80000
+          ? 32000
           : ['assessment', 'adaptive', 'tutor'].includes(feature)
             ? 35000
             : 18000,
@@ -53,9 +53,18 @@ export async function generate(
     HarmCategory.HARM_CATEGORY_DANGEROUS_CONTENT,
     HarmCategory.HARM_CATEGORY_SEXUALLY_EXPLICIT,
   ].map((category) => ({ category, threshold: HarmBlockThreshold.BLOCK_MEDIUM_AND_ABOVE }));
-  for (let n = 0; n < 2; n++) {
-    // Only a server-side 5xx reaches the second attempt. Keep the same credentials and safety settings.
-    const selected = n === 1 && feature === 'academic' && !speech ? pronunciationModel : primary;
+  // Keep three bounded attempts inside the Vercel function deadline.
+  const academic = feature === 'academic' && !speech;
+  const models = academic
+    ? [
+        ...new Set([
+          process.env.GEMINI_ACADEMIC_MODEL || 'gemini-3.1-flash-lite',
+          primary,
+          pronunciationModel,
+        ]),
+      ]
+    : [primary, primary];
+  for (const [n, selected] of models.entries()) {
     if (
       process.env.AI_DAILY_CALLS &&
       !(await consume('provider:' + user.studentId, Number(process.env.AI_DAILY_CALLS), 86400))
@@ -128,7 +137,7 @@ export async function generate(
           /PerDay|per day|daily/i.test(message) ? 'Daily allowance reached' : 'Provider limit',
         );
       }
-      if (n || !status || status < 500) {
+      if (n === models.length - 1 || !status || status < 500) {
         if (feature === 'academic') {
           if (error instanceof SyntaxError) throw Error('Incomplete paper');
           if (status && status >= 500) throw Error('Provider busy');
@@ -136,7 +145,7 @@ export async function generate(
         }
         throw Error('Generation failed');
       }
-      await new Promise((resolve) => setTimeout(resolve, 250));
+      await new Promise((resolve) => setTimeout(resolve, academic ? 700 * 2 ** n : 250));
     }
   }
   throw Error('Unavailable');

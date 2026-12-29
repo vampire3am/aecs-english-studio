@@ -6,6 +6,7 @@ export type Item = { prompt: string; options: string[]; correct: number; reason:
 export type Block = { title: string; source: string; items: Item[] };
 export type Review = { band: number; feedback: string; points?: number; answers: string[] };
 export type Paper = {
+  retryAudio?: string;
   blocks: Block[];
   reviews: Review[];
   start: number;

@@ -228,6 +228,7 @@ function Module({ initial, advance }: { initial: View; advance: (v: View) => voi
     if (lock.current) return;
     lock.current = true;
     wait(action);
+    if (action === 'submit' && !remaining) auto.current = true;
     warn('');
     try {
       let audio;

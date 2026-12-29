@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import { sql } from 'drizzle-orm';
 import { getDb } from '@/db';
@@ -109,12 +110,31 @@ export const POST = guarded('academic', async (req) => {
       const late = now > p.start + durations[i] * 60000 + 5000;
       if (!late) p.draft = d.answers;
       if (d.action === 'submit') {
+        const digest = d.audio ? createHash('sha256').update(d.audio).digest('hex') : undefined;
+        if (late && p.retryAudio && digest !== p.retryAudio)
+          return fail('Retry with the original recording from this tab.', 409);
         let result;
         try {
-          result = await grade(i, blocks, p.draft, late ? undefined : d.audio);
-        } catch {
-          return fail('Scoring unavailable. Retry submission.', 503);
+          result = await grade(i, blocks, p.draft, late && !p.retryAudio ? undefined : d.audio);
+        } catch (err) {
+          // Keep on-time answers across scoring outages. Never store the recording.
+          if (!late) {
+            p.retryAudio = digest;
+            await db.execute(
+              sql`update assessments set spec=${JSON.stringify(p)}::jsonb where key=${key} and student_id=${id} and kind='Academic mock' and (spec->>'revision')::int=${d.revision}`,
+            );
+          }
+          if (
+            err instanceof Error &&
+            ['Provider limit', 'Daily allowance reached'].includes(err.message)
+          )
+            return fail('Gemini usage limit reached. Keep this tab open to retry scoring.', 429);
+          return fail(
+            'Scoring temporarily unavailable. Keep this tab open and retry submission.',
+            503,
+          );
         }
+        delete p.retryAudio;
         p.reviews.push(result);
         summary = {
           title: 'IELTS Academic mock · ' + sections[i],

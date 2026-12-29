@@ -34,7 +34,7 @@ process.on('message', async (m) => {
 });
 const orderedTasks = new Set();
 let outage = true;
-let simulateBusy = true;
+let simulateBusy = 2;
 const real = global.fetch;
 global.fetch = async (url, options) => {
   if (
@@ -65,7 +65,7 @@ global.fetch = async (url, options) => {
     let generated;
     if (input.includes('Create an original IELTS Academic practice paper part.')) {
       if (simulateBusy) {
-        simulateBusy = false;
+        simulateBusy--;
         return Response.json(
           { error: { code: 503, message: 'Busy', status: 'UNAVAILABLE' } },
           { status: 503 },
@@ -87,6 +87,11 @@ global.fetch = async (url, options) => {
         ),
       };
     }
+    if (input.includes('Estimate IELTS practice bands') && input.includes('scoring-outage'))
+      return Response.json(
+        { error: { code: 503, message: 'Busy', status: 'UNAVAILABLE' } },
+        { status: 503 },
+      );
     if (input.includes('Estimate IELTS practice bands'))
       generated = {
         parts: Array.from({ length: input.includes('both writing') ? 2 : 3 }, () => ({

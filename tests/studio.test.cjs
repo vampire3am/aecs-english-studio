@@ -345,6 +345,12 @@ test('student progress and grading on a disposable database', { timeout: 75000 }
     await mock('save', { answers });
     await mock('load');
     assert.deepEqual(paper.draft, answers);
+    if (k === 2) {
+      const attempt = ['scoring-outage', 'My second task'];
+      await mock('submit', { answers: attempt }, 503);
+      await mock('load');
+      assert.deepEqual(paper.draft, attempt);
+    }
     await mock('submit', { answers });
   }
   assert.deepEqual(
