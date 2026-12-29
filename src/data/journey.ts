@@ -128,4 +128,8 @@ export type Panel = {
   recent: { title: string; day: string; score: string }[];
   weak: string;
   errors: number;
+  email?: string;
+  verified?: boolean;
+  mistakesPreview?: { id: number; topic: string; skill: string; prompt: string; day: string }[];
+  vocabPreview?: { word: string; meaning: string; level: string }[];
 };
