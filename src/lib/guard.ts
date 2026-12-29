@@ -1,13 +1,13 @@
 import { sql } from 'drizzle-orm';
 import { createHmac } from 'node:crypto';
 import { getDb } from '@/db';
-import { audit } from '@/db/schema';
 import { getStudentSession } from './auth';
 
 const deny = (error: string, status: number) => Response.json({ error }, { status });
 export async function consume(key: string, maximum: number, seconds = 600) {
   const { rows } = await getDb()
-    .execute(sql`insert into limits(key,expires) values(${key},now()+make_interval(secs=>${seconds}::int))
+    .execute(sql`with pruned as (delete from limits where expires < now() - interval '1 hour' and key <> ${key})
+ insert into limits(key,expires) values(${key},now()+make_interval(secs=>${seconds}::int))
  on conflict(key) do update set hits=case when limits.expires<=now() then 1 else limits.hits+1 end,
  expires=case when limits.expires<=now() then excluded.expires else limits.expires end
  returning hits`);
@@ -83,8 +83,11 @@ export function guarded(name: string, handler: (req: Request) => Promise<Respons
       const result = allowed
         ? await handler(req)
         : deny('Too many attempts. Try again in ten minutes.', 429);
-      if (auth || name === 'classes' || !allowed)
-        await getDb().insert(audit).values({ action, subject: actor, status: result.status });
+      if (auth || name === 'classes' || !allowed) {
+        await getDb().execute(
+          sql`with pruned as (delete from audit where created_at < now() - interval '30 days') insert into audit(action,subject,status) values(${action},${actor},${result.status})`,
+        );
+      }
       if (!result.ok || Date.now() - started > 2500)
         console.info('studio.request', { name, status: result.status, ms: Date.now() - started });
       return result;

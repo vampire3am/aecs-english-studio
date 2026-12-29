@@ -16,6 +16,9 @@ async function handle(req: Request) {
   if (!q || (q.answer && q.answer !== answer)) return fail();
   const norm = (v: string) =>
     v
+      .normalize('NFKC')
+      .replace(/[’‘]/g, "'")
+      .replace(/[“”]/g, '"')
       .trim()
       .toLowerCase()
       .replace(/[.!?]+$/, '')
@@ -50,6 +53,7 @@ async function handle(req: Request) {
   return Response.json({
     student,
     isCorrect,
+    xpEarned: points,
     correctAnswer: q.correctAnswer,
     explanation: q.explanation,
   });

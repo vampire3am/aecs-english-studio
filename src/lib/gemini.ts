@@ -1,5 +1,5 @@
-import { available, generate, structured, version, model } from '@/lib/provider';
-import { localQuestion } from './exercise';
+import { available, structured, version, model } from '@/lib/provider';
+import { localQuestion, shuffled } from './exercise';
 import crypto from 'node:crypto';
 import { z } from 'zod';
 import { GRAMMAR_TOPICS, type Difficulty } from '@/data/curriculum';
@@ -66,39 +66,53 @@ export async function generateUniqueQuestion(params: {
         ]);
 
   const client = params.age < 13 ? null : available();
+  const avoidHashes = new Set(avoidPrompts.map(hashQuestion));
 
   if (client) {
-    try {
-      const avoidList =
-        avoidPrompts.length > 0
-          ? `NEVER repeat or closely paraphrase these previously asked prompts:\n${avoidPrompts
-              .slice(0, 12)
-              .map((p, i) => `${i + 1}. ${p}`)
-              .join('\n')}`
-          : '';
+    const outputSchema = z.object({
+      type: z.enum(['multiple_choice', 'tile_builder', 'fill_blank']),
+      prompt: z.string().trim().min(5).max(1600),
+      instruction: z.string().trim().min(2).max(200),
+      options: z.array(z.string().trim().min(1).max(400)).optional(),
+      tiles: z.array(z.string().trim().min(1).max(120)).optional(),
+      correctAnswer: z.string().trim().min(1).max(600),
+      explanation: z.string().trim().min(5).max(1000),
+      funFact: z.string().trim().max(400).optional(),
+    });
 
-      const contextBlock = bookContext
-        ? `Base this reading-comprehension & grammar question on the book "${bookContext.title}" using this excerpt:\n"${bookContext.excerpt}"`
-        : `Topic: ${topic.title} (${topic.formula}). Rule: ${topic.shortRule}. Setting/Theme for freshness: ${theme}.`;
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        const attemptNonce = `${nonce}-${attempt}`;
+        const avoidList =
+          avoidPrompts.length > 0
+            ? `NEVER repeat or closely paraphrase these previously asked prompts:\n${avoidPrompts
+                .slice(0, 25)
+                .map((p, i) => `${i + 1}. ${p}`)
+                .join('\n')}`
+            : '';
 
-      const typeRules =
-        chosenType === 'tile_builder'
-          ? `type MUST be "tile_builder". Provide "tiles": an array of 5 to 9 shuffled individual words/phrases that form one exact grammatical English sentence, plus 1-2 extra distractor words if difficulty is intermediate/hard (or exact words for beginner/easy). "correctAnswer" MUST be the exact grammatically correct sentence joined by single spaces. "prompt" should be a fun instruction or incomplete cue (e.g. "Arrange the tiles to describe what happened yesterday:" or a Nepali/context clue).`
-          : chosenType === 'fill_blank'
-            ? `type MUST be "fill_blank". "prompt" must contain a clear sentence with "_____" where the target grammar word/verb phrase belongs (give the base verb in parentheses if needed, e.g., "(go)"). "correctAnswer" is the exact missing word/phrase.`
-            : `type MUST be "multiple_choice". Provide "options": an array of exactly 4 distinct plausible choices. "correctAnswer" MUST match one of the 4 options verbatim.`;
+        const contextBlock = bookContext
+          ? `Base this reading-comprehension & grammar question on the book "${bookContext.title}" using this excerpt:\n"${bookContext.excerpt}"`
+          : `Topic: ${topic.title} (${topic.formula}). Rule: ${topic.shortRule}. Setting/Theme for freshness: ${theme}.`;
 
-      const systemPrompt = `You are a senior English assessment designer for AECS (Abroad Education Consultancy Services).
+        const typeRules =
+          chosenType === 'tile_builder'
+            ? `type MUST be "tile_builder". Provide "tiles": an array of 5 to 10 shuffled individual words/phrases that form one exact grammatical English sentence, plus 1-2 extra distractor words if difficulty is intermediate/hard (or exact words for beginner/easy). "correctAnswer" MUST be the exact grammatically correct sentence joined by single spaces. "prompt" should be a fun instruction or incomplete cue (e.g. "Arrange the tiles to describe what happened yesterday:" or a context clue).`
+            : chosenType === 'fill_blank'
+              ? `type MUST be "fill_blank". "prompt" must contain a clear sentence with "_____" where the target grammar word/verb phrase belongs (give the base verb in parentheses if needed, e.g., "(go)"). "correctAnswer" is the exact missing word/phrase.`
+              : `type MUST be "multiple_choice". Provide "options": an array of exactly 4 distinct plausible choices. "correctAnswer" MUST match one of the 4 options verbatim.`;
+
+        const systemPrompt = `You are a senior English assessment designer for AECS (Abroad Education Consultancy Services).
 Generate ONE brand-new, high-rigor, non-repetitive English practice question.
 Audience: ${age < 18 ? 'teen' : 'adult'} (${
-        isKid
-          ? 'Youth under 13: clear, age-appropriate, engaging everyday English'
-          : age >= 18
-            ? 'Adult 18+ (Bachelor’s/Master’s/IELTS/PTE candidate): STRICTLY rigorous academic, professional, or IELTS Band 7.5–9.0 level. NEVER use childish characters, animals, or trivial elementary sentences.'
-            : 'Teen 13–17: engaging, mature high-school and pre-university English'
-      }).
+          isKid
+            ? 'Youth under 13: clear, age-appropriate, engaging everyday English'
+            : age >= 18
+              ? 'Adult 18+ (Bachelor’s/Master’s/IELTS/PTE candidate): STRICTLY rigorous academic, professional, or IELTS Band 7.5–9.0 level. NEVER use childish characters, animals, or trivial elementary sentences.'
+              : 'Teen 13–17: engaging, mature high-school and pre-university English'
+        }).
 Difficulty: ${difficulty}.
-Unique seed: ${nonce}.
+Unique seed: ${attemptNonce}.
 ${contextBlock}
 ${typeRules}
 ${avoidList}
@@ -115,38 +129,49 @@ Return ONLY valid JSON matching this exact shape:
   "funFact": "optional short encouraging tip"
 }`;
 
-      const response = { text: await generate('question', systemPrompt) };
+        const parsed = await structured('question', systemPrompt, outputSchema);
+        if (avoidHashes.has(hashQuestion(parsed.prompt))) throw Error('Duplicate prompt');
 
-      const rawText = response.text?.trim() ?? '';
-      const parsed = JSON.parse(rawText);
+        let options = parsed.options;
+        let tiles = parsed.tiles;
 
-      const validated = GeneratedQuestionSchema.parse({
-        id: `q-${nonce}`,
-        type: chosenType,
-        topicSlug,
-        difficulty,
-        prompt: String(parsed.prompt),
-        instruction: String(parsed.instruction || 'Solve this challenge'),
-        options: Array.isArray(parsed.options) ? parsed.options.map(String) : undefined,
-        tiles: Array.isArray(parsed.tiles) ? parsed.tiles.map(String) : undefined,
-        correctAnswer: String(parsed.correctAnswer),
-        explanation: String(parsed.explanation),
-        funFact: parsed.funFact ? String(parsed.funFact) : undefined,
-        aiPowered: true,
-      });
+        if (chosenType === 'multiple_choice') {
+          if (!options || new Set(options).size !== 4 || !options.includes(parsed.correctAnswer)) {
+            throw Error('Invalid options');
+          }
+          options = shuffled(options);
+        } else if (chosenType === 'tile_builder') {
+          if (!tiles?.length) throw Error('Missing tiles');
+          const expectedWords = parsed.correctAnswer.trim().split(/\s+/);
+          const remaining = [...tiles];
+          for (const w of expectedWords) {
+            const idx = remaining.indexOf(w);
+            if (idx === -1) throw Error('Tile mismatch');
+            remaining.splice(idx, 1);
+          }
+          tiles = shuffled(tiles);
+          if (tiles.join(' ') === parsed.correctAnswer.trim() && tiles.length > 1) {
+            tiles = [...tiles.slice(1), tiles[0]];
+          }
+        }
 
-      if (
-        !parsed.prompt ||
-        !parsed.correctAnswer ||
-        !parsed.explanation ||
-        (chosenType === 'multiple_choice' &&
-          !validated.options?.includes(validated.correctAnswer)) ||
-        (chosenType === 'tile_builder' && !validated.tiles?.length)
-      )
-        throw Error('Incomplete question');
-      return validated;
-    } catch {
-      console.warn('Question fallback');
+        return GeneratedQuestionSchema.parse({
+          id: `q-${attemptNonce}`,
+          type: chosenType,
+          topicSlug,
+          difficulty,
+          prompt: parsed.prompt,
+          instruction: parsed.instruction || 'Solve this challenge',
+          options,
+          tiles,
+          correctAnswer: parsed.correctAnswer,
+          explanation: parsed.explanation,
+          funFact: parsed.funFact || undefined,
+          aiPowered: true,
+        });
+      } catch {
+        if (attempt === 1) console.warn('Question fallback');
+      }
     }
   }
 

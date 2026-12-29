@@ -1,7 +1,8 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Loader2, MessageSquare, Mic, MicOff, Send, Sparkles, Volume2 } from 'lucide-react';
+import { speakRealistic, stopSpeaking } from '@/lib/speech';
 
 interface SpeakingStudioTabProps {
   age: number;
@@ -75,13 +76,14 @@ export function SpeakingStudioTab({ age, onStatsUpdate }: SpeakingStudioTabProps
   const [sending, setSending] = useState(false);
   const [autoSpeak, setAutoSpeak] = useState(false);
 
+  useEffect(() => () => stopSpeaking(), []);
+
   const speakText = (text: string, rate = 1.0) => {
-    if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
-    window.speechSynthesis.cancel();
-    const utter = new SpeechSynthesisUtterance(text);
-    utter.lang = accent;
-    utter.rate = rate;
-    window.speechSynthesis.speak(utter);
+    void speakRealistic(text, {
+      accent,
+      rate,
+      allowAi: age >= 13,
+    });
   };
 
   const startVoiceCheck = () => {

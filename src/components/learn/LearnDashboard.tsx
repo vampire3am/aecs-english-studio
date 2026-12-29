@@ -143,6 +143,11 @@ export function LearnDashboard({
   const getMastery = (slug: string) =>
     grammarProg.find((g) => g.topicSlug === slug)?.masteryScore ?? 0;
 
+  const recommendedTopic =
+    GRAMMAR_TOPICS.filter((t) => !isKid || t.difficulty !== 'hard')
+      .slice()
+      .sort((a, b) => getMastery(a.slug) - getMastery(b.slug))[0] ?? GRAMMAR_TOPICS[0];
+
   const navItems = [
     { id: 'reading', label: 'Reading Studio', icon: BookOpen, group: 'Core Modules' },
     { id: 'writing', label: 'Writing Studio', icon: PenTool, group: 'Core Modules' },
@@ -312,6 +317,27 @@ export function LearnDashboard({
           {activeTab === 'exam' && <MockExamTab onStatsUpdate={handleStatsUpdate} />}
           {activeTab === 'arena' && (
             <div className="space-y-6">
+              <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-[#d8e4f0] bg-white p-5 folio-shadow">
+                <div>
+                  <p className="text-xs font-extrabold uppercase tracking-wider text-[#1754d8]">
+                    Recommended 5-Question Round
+                  </p>
+                  <h2 className="mt-1 text-lg font-extrabold text-[#141926]">
+                    {recommendedTopic.title}
+                  </h2>
+                  <p className="text-xs text-slate-500">
+                    Lowest mastery ({getMastery(recommendedTopic.slug)}%) · Unlimited AI questions checked server-side
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setActiveTopic(recommendedTopic)}
+                  className="inline-flex items-center gap-2 rounded-xl bg-[#1754d8] px-5 py-2.5 text-xs font-extrabold text-white hover:bg-[#11399d] transition"
+                >
+                  <Play className="h-3.5 w-3.5 fill-white" />
+                  Quick Start Round
+                </button>
+              </div>
               <div className="flex flex-wrap items-center justify-between gap-4">
                 <div className="flex flex-wrap gap-2">
                   {[

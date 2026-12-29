@@ -117,3 +117,29 @@ a {
   border-color: #2546b0;
   background-color: #eff6ff;
 }
+
+/* Modal scroll containment (modern-web-guidance) */
+dialog:modal {
+  overscroll-behavior: contain;
+}
+dialog::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
+@keyframes pop-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.challenge-enter {
+  @media (prefers-reduced-motion: no-preference) {
+    animation: pop-in 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+}

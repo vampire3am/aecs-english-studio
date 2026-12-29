@@ -11,6 +11,7 @@ import { post } from './request';
 import { Tasks, destination } from './Overview';
 import { AudioResult } from './AudioResult';
 import { Feedback } from './Centre';
+import { speakBrowser } from '@/lib/speech';
 function useSave() {
   const router = useRouter(),
     [busy, wait] = useState(false),
@@ -715,13 +716,11 @@ export function Words({
                   <button
                     className="quiet"
                     onClick={() => {
-                      if (!('speechSynthesis' in window)) {
-                        alert('Speech playback unavailable.');
-                        return;
-                      }
-                      const u = new SpeechSynthesisUtterance(c.word);
-                      u.lang = 'en-US';
-                      speechSynthesis.speak(u);
+                      speakBrowser(c.word, {
+                        accent: 'en-US',
+                        rate: 0.92,
+                        onError: () => alert('Speech playback unavailable.'),
+                      });
                     }}
                   >
                     Listen
