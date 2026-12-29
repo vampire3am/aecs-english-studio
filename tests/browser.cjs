@@ -296,13 +296,22 @@ async function main() {
             await p.screenshot({ path: process.env.AECS_SHOTS + '/plan-new.png', fullPage: true });
             await p.setViewportSize({ width, height: 850 });
           }
+          await p.locator('[name=level]').selectOption('A2');
+          await p.locator('[name=target]').fill('IELTS 7');
           await p.getByText('Continue →').click();
+          await p.locator('[name=strong]').selectOption('Listening');
+          await p.locator('[name=weak]').selectOption('All skills');
           await p.locator('[name=minutes]').fill('20');
           await p.locator('[name=days]').fill('5');
           await p.getByText('100 minutes per week').waitFor();
           await p.getByText('Generate week').click();
           await p.getByText('Weekly plan saved.').waitFor();
           await p.locator('.weekMeter a').first().waitFor();
+          assert.equal(await p.locator('.weekMeter a').count(), 5);
+          await p.locator('.weekMeter a').last().click();
+          assert.equal(await p.locator('.daySheet').count(), 1);
+          await p.locator('.weekMeter a').first().click();
+          await p.locator('.daySheet summary').first().click();
           await p.getByText('Skip', { exact: true }).first().click();
           await p.getByText('Calendar updated.').waitFor();
         }
@@ -329,6 +338,7 @@ async function main() {
         if (path === '/learn/practice') {
           await p.locator('.quickSkills button').first().click();
           await p.locator('.resetSet').click();
+          await p.locator('.tuning summary').click();
           assert.equal(await p.locator('select').nth(1).inputValue(), '');
           await p.locator('select').nth(1).selectOption('Reading');
           assert.equal(await p.locator('.practiceBuilder select').last().inputValue(), '10');
@@ -365,15 +375,18 @@ async function main() {
     await p.getByText('Start set', { exact: false }).click();
     await p.getByText('Retry this task.').waitFor();
     await p.getByText('Start set', { exact: false }).click();
-    await p.getByLabel('My sister').check();
+    await p.locator('input[type=radio]').first().check();
     await p.getByText('Submit answer').click();
-    await p.getByText('See progress').waitFor();
+    await p.getByRole('button', { name: 'Next question' }).click();
+    await p.getByText(/Question 2 of 5/).waitFor();
+    assert.equal(await p.getByText('See progress').count(), 0);
     await p.goto(url + '/learn');
     await p
       .getByText(/Accuracy ·/)
       .first()
       .waitFor();
     await p.goto(url + '/learn/practice');
+    await p.locator('.tuning summary').click();
     const openings = [];
     const record = (r) => {
       if (
@@ -396,11 +409,11 @@ async function main() {
     await p.locator('.nextReady').waitFor();
     assert.equal(openings.length, 2);
     assert.ok(openings[1].after);
-    await p.getByLabel('My sister').check();
+    await p.locator('input[type=radio]').first().check();
     await p.getByText('Submit answer').click();
     await p.getByRole('button', { name: 'Next question', exact: true }).click();
     await p.getByText(/Question 2 of 2/).waitFor();
-    await p.getByLabel('My sister').check();
+    await p.locator('input[type=radio]').first().check();
     await p.getByText('Submit answer').click();
     await p.getByText('See progress').waitFor();
     await pause(800);

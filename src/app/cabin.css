@@ -1202,3 +1202,269 @@
     max-width: 65%;
   }
 }
+
+/* Compact navigation and daily agenda */
+.cabin nav .navItem a[aria-current='page'],
+.cabin .pocket a[aria-current='page'] {
+  color: var(--mark);
+  background: var(--pale);
+  font-weight: 800;
+}
+.cabin .pocket a {
+  border-radius: 12px;
+}
+.cabin nav .navItem a[aria-current='page']:after {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  margin-left: auto;
+}
+.cabin nav .navGroup {
+  letter-spacing: 0.14em;
+  font-size: 10px;
+}
+.cabin nav .navItem a:last-child {
+  min-height: 40px;
+  padding-inline: 13px;
+}
+.cabin .work .planIntro {
+  margin: 0 0 16px;
+  padding: 0;
+  background: none;
+  color: var(--ink);
+  border: none;
+  box-shadow: none;
+}
+.cabin .work .planIntro p {
+  color: var(--grey);
+}
+.cabin .work .planner,
+.cabin .work .daySheet {
+  padding: 16px 20px;
+}
+.cabin .work .planner summary,
+.cabin .work .tuning summary {
+  color: var(--mark);
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.cabin .work .planner :is(select, input:not([type='radio'], [type='checkbox'])) {
+  min-height: 38px;
+  padding: 8px 12px;
+  font-size: 15px;
+}
+.cabin .work .agenda {
+  margin-block: 22px 12px;
+}
+.cabin .work :is(.agenda, .daySheet) h2 {
+  font-size: 17px;
+  margin: 0 0 10px;
+}
+.cabin .work .agenda > div {
+  gap: 6px;
+}
+.cabin .work .agenda a {
+  background: var(--paper);
+  border: 1px solid var(--edge);
+  border-radius: 12px;
+  color: var(--ink);
+  font-size: 13px;
+  flex: 1 0 65px;
+  padding: 10px 4px;
+}
+.cabin .work .agenda a[aria-current='true'] {
+  background: #4944cd;
+  color: white;
+  border-color: #4944cd;
+}
+.cabin .work .agenda a[aria-current='true'] small {
+  color: white;
+}
+.cabin .work .daySheet h2 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.agendaTask {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  border-top: 1px solid var(--edge);
+}
+.cabin .agendaTask .routeStop {
+  border: 0;
+  margin: 0;
+  padding: 12px 0;
+}
+.agendaTask summary {
+  list-style: none;
+  cursor: pointer;
+  color: var(--grey);
+  padding: 12px;
+}
+.agendaTask details[open] {
+  grid-column: 1/-1;
+  background: var(--pale);
+  padding: 0 14px 12px;
+  border-radius: 12px;
+}
+.cabin .work .tuning {
+  margin: 18px 0;
+  padding: 13px 0;
+  border-block: 1px solid var(--edge);
+}
+.cabin .work .tuning[open] summary {
+  margin-bottom: 14px;
+}
+.cabin .work .practiceBuilder .quickSkills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.cabin .work .practiceBuilder .quickSkills button {
+  padding: 12px;
+  min-height: 42px;
+  flex: auto;
+  flex-direction: row;
+  justify-content: center;
+  font-size: 14px;
+}
+.cabin .work .practiceBuilder .quickSkills button svg {
+  width: 19px;
+  height: 19px;
+}
+.cabin .work .actionStrip {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+  font-size: 14px;
+  margin: 18px 0;
+}
+.cabin .work .actionStrip a,
+.cabin .work .actionStrip [aria-pressed='true'] {
+  background: var(--pale);
+  color: var(--mark);
+  border-radius: 10px;
+  padding: 10px 14px;
+  font-weight: 700;
+}
+.cabin .work .correction {
+  padding: 16px 20px;
+  margin-block: 8px;
+}
+.correction summary small,
+.identity b {
+  display: block;
+}
+.cabin .work .resourceLinks {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+  gap: 8px;
+}
+.cabin .work .resourceLinks a.box {
+  margin: 0;
+  padding: 10px 14px;
+  min-height: 60px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.cabin .work .resourceLinks a.box :is(h2, h3) {
+  margin: 0;
+  font-size: 15px;
+}
+.cabin .work .examGrid {
+  gap: 14px;
+}
+.cabin .work .examPath {
+  margin: 0;
+  padding: 20px;
+}
+.cabin .work .examPath .en-row a:first-child {
+  padding: 10px 14px;
+  background: #4944cd;
+  color: white;
+  border-radius: 10px;
+  font-weight: 700;
+}
+.cabin .work .profilePage .auth {
+  max-width: 690px;
+  margin: auto;
+  background: var(--paper);
+  border: 1px solid var(--edge);
+  padding: clamp(18px, 4vw, 36px);
+  border-radius: 20px;
+}
+.cabin .work .profilePage .identity {
+  background: var(--pale);
+  padding: 16px;
+  border-radius: 12px;
+  overflow-wrap: anywhere;
+}
+.cabin .work .profilePage .identity b {
+  font-size: 18px;
+}
+.cabin .work .profilePage .danger {
+  border-top: 1px solid var(--edge);
+  padding-top: 16px;
+}
+.cabin .work .profilePage .danger summary {
+  cursor: pointer;
+  color: #b63443;
+}
+.cabin[data-night='true'] .work .profilePage .danger summary {
+  color: #ffabb2;
+}
+@media (max-width: 600px) {
+  .cabin .work .daySheet {
+    padding: 14px 10px;
+  }
+  .cabin .work .agenda a {
+    flex-basis: 52px;
+    font-size: 12px;
+  }
+  .cabin .work .agenda small {
+    font-size: 10px;
+  }
+  .cabin .agendaTask summary {
+    padding: 12px 5px;
+  }
+  .cabin .work .agendaTask .routeStop {
+    display: grid;
+    grid-template-columns: 1fr auto;
+  }
+  .agendaTask .routeStop > span:first-child {
+    display: none;
+  }
+  .cabin .work .agendaTask .routeStop h3 {
+    font-size: 14px;
+  }
+}
+
+.cabin .work .launchRound {
+  margin: 12px 0;
+  gap: 10px;
+}
+.cabin .work .launchRound span {
+  font-size: 13px;
+  color: var(--grey);
+}
+.cabin .work .examPath p .go {
+  color: var(--mark);
+  background: var(--pale);
+}
+@media (max-width: 600px) {
+  .cabin .work .launchRound .btn {
+    width: 100%;
+  }
+  .cabin .work .launchRound > span {
+    display: none;
+  }
+  .cabin .work .practiceBuilder .quickSkills {
+    margin: 10px 0;
+  }
+}

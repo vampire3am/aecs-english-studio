@@ -68,6 +68,23 @@ function Navigation({ path }: { path?: string }) {
     </>
   );
 }
+function Pocket() {
+  const path = usePathname();
+  return (
+    <div className="pocket">
+      {[links[0], links[2], links[5], links[6]].map(([to, , Icon], i) => (
+        <Link
+          key={to}
+          aria-current={path === '/learn' + to ? 'page' : undefined}
+          href={'/learn' + to}
+        >
+          <Icon />
+          {['Home', 'Practice', 'Tutor', 'Progress'][i]}
+        </Link>
+      ))}
+    </div>
+  );
+}
 function ActiveNavigation() {
   return <Navigation path={usePathname()} />;
 }
@@ -129,14 +146,9 @@ export default function Workspace({ children }: { children: React.ReactNode }) {
         </nav>
       </aside>
       <main className="work">{children}</main>
-      <div className="pocket">
-        {[links[0], links[2], links[5], links[6]].map(([to, , Icon], i) => (
-          <Link href={'/learn' + to} key={to}>
-            <Icon />
-            {['Home', 'Practice', 'Tutor', 'Progress'][i]}
-          </Link>
-        ))}
-      </div>
+      <Suspense fallback={null}>
+        <Pocket />
+      </Suspense>
     </div>
   );
 }

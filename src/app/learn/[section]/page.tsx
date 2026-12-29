@@ -72,10 +72,11 @@ async function renderPage({ params, searchParams }: Props) {
         <StudioHeader label="Study library" title="Resources">
           Choose a workshop, look up a rule or revisit your previous work.
         </StudioHeader>
-        <p>
-          Use these workshops to review a topic, then{' '}
-          <Link href="/learn/plan">return to your plan →</Link>
-        </p>
+        <div className="actionStrip">
+          <Link href="/learn/tutor">Ask about a topic →</Link>
+          <Link href="/learn/notebook">Review mistakes →</Link>
+          <Link href="/learn/plan">Today’s plan →</Link>
+        </div>
         <div className="en-split resourceLinks">
           {[
             ['Reading workshop', '/learn?tab=reading'],
@@ -152,16 +153,16 @@ async function renderPage({ params, searchParams }: Props) {
     return (
       <>
         <StudioHeader label="Exam pathways" title="Exam preparation">
-          Choose a focused exercise or try a timed rehearsal. Practice results are unofficial.
+          Get fresh Gemini questions each round or rehearse under exam conditions. Scores are
+          unofficial.
         </StudioHeader>
         <Link href="/learn/rehearsal">Resume or review timed rehearsals →</Link>
         <div className="en-split examGrid">
           {exams.slice(1).map((e, i) => (
-            <section className="box" key={e}>
+            <section className="box examPath" key={e}>
               <div className="bar">
                 <span className="levelTag">{e.split(' ')[0]}</span>
                 <small>
-                  {listings.filter((t) => t.path === e).length} task templates ·{' '}
                   {String(history.rows.find((r) => r.path === e)?.n || 0)} submitted activities
                 </small>
               </div>
@@ -174,7 +175,9 @@ async function renderPage({ params, searchParams }: Props) {
                 </Link>
               </p>
               <div className="en-row">
-                <Link href={'/learn/practice?path=' + encodeURIComponent(e)}>Choose a task →</Link>
+                <Link href={'/learn/practice?path=' + encodeURIComponent(e)}>
+                  Start adaptive practice →
+                </Link>
                 {(i === 2 || i === 3) && (
                   <Link
                     href={
@@ -186,7 +189,7 @@ async function renderPage({ params, searchParams }: Props) {
                 )}
               </div>
               <details>
-                <summary>Task menu</summary>
+                <summary>Focus on a specific task</summary>
                 {Array.from(new Set(listings.filter((t) => t.path === e).map((t) => t.type))).map(
                   (type) => (
                     <p key={type}>

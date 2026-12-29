@@ -118,7 +118,8 @@ export default function Access({
       {(login || signup) && <span className="stamp">Student access</span>}
       <h1>{titles[mode]}</h1>
       {profile && (
-        <p>
+        <p className="identity">
+          <b>{profile.fullName}</b>
           {profile.email} · {profile.verified ? 'Verified' : 'Unverified'}
         </p>
       )}
@@ -240,9 +241,14 @@ export default function Access({
             <button type="button" className="quiet" disabled={busy} onClick={() => run('logout')}>
               Sign out
             </button>
-            <Link href="/learn">Return to studio</Link>
+            <Link href="/recover">Reset password</Link>
           </p>
-          <details className="mt-6">
+          <div className="actionStrip">
+            <Link href="/learn/plan">Learning goals →</Link>
+            <Link href="/privacy">Privacy →</Link>
+            <Link href="/guardian">Guardian consent →</Link>
+          </div>
+          <details className="mt-6 danger">
             <summary>Delete account</summary>
             <p>This permanently removes your account and saved work.</p>
             <form

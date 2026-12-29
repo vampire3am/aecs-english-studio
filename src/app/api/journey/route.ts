@@ -24,7 +24,7 @@ const input = z.discriminatedUnion('action', [
     days: z.coerce.number().int().min(1).max(7),
     words: z.coerce.number().int().min(1).max(50),
     strong: z.enum(skills),
-    weak: z.enum(skills),
+    weak: z.enum([...skills, 'All skills']),
   }),
   z.object({
     action: z.literal('change'),

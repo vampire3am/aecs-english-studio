@@ -62,6 +62,29 @@ test('new catalogue keys, plan and student projections', () => {
     './catalog': catalog,
     './rehearsal': rehearsal,
   });
+  const balanced = schedule(
+    {
+      path: 'General English',
+      level: 'A2',
+      target: 'IELTS 7',
+      date: '',
+      strong: 'Listening',
+      weak: 'All skills',
+      minutes: 20,
+      days: 5,
+    },
+    '',
+    0,
+    0,
+  );
+  assert.equal(new Set(balanced.map((t) => t.day)).size, 5);
+  for (const skill of journey.skills)
+    assert.ok(
+      balanced.some((t) => t.skill.endsWith(skill)),
+      skill,
+    );
+  for (const day of new Set(balanced.map((t) => t.day)))
+    assert.ok(balanced.filter((t) => t.day === day).reduce((sum, t) => sum + t.minutes, 0) <= 20);
   for (const path of journey.exams)
     for (const level of journey.bands) {
       const plan = schedule(

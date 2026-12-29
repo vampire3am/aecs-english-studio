@@ -51,11 +51,16 @@ export function schedule(g: Goal, weak: string, errors: number, due: number, don
       left -= 5;
     }
     const seen = new Set<string>();
-    for (let n = 0; n < Math.min(3, ordered.length); n++) {
-      const fits = ordered.filter((q) => q.minutes <= left && !seen.has(q.skill));
+    const daily = new Set<string>();
+    for (let n = 0; n < ordered.length; n++) {
+      const options = ordered.filter((q) => q.minutes <= left && !daily.has(q.id));
+      if (!options.some((q) => !seen.has(q.skill))) seen.clear();
+      const fits = options.filter((q) => !seen.has(q.skill));
       const q =
         fits.sort(
           (a, b) =>
+            Number(g.weak === 'All skills' && !skills.some((s) => s === a.skill)) -
+              Number(g.weak === 'All skills' && !skills.some((s) => s === b.skill)) ||
             (counts.get(a.skill) || 0) - (counts.get(b.skill) || 0) ||
             Number(!skills.some((s) => s === a.skill)) -
               Number(!skills.some((s) => s === b.skill)) ||
@@ -63,6 +68,7 @@ export function schedule(g: Goal, weak: string, errors: number, due: number, don
         )[0] || (left === g.minutes ? ordered[0] : undefined);
       if (!q) break;
       seen.add(q.skill);
+      daily.add(q.id);
       used.add(q.id);
       counts.set(q.skill, (counts.get(q.skill) || 0) + 1);
       add(
@@ -108,7 +114,7 @@ select (select jsonb_build_object('ref',a.spec->>'id','report',a.result->'acoust
           minutes: 15,
           days: 5,
           strong: 'Speaking',
-          weak: 'Reading',
+          weak: 'All skills',
           words: 5,
         };
   const metrics = stats.rows.map((r) => ({

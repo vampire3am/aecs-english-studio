@@ -36,7 +36,7 @@ export function Feedback({ r }: { r: Mark }) {
         {r.total
           ? r.correct === r.total
             ? 'Correct'
-            : 'Review this answer'
+            : 'Let’s correct this'
           : r.review
             ? 'Language feedback'
             : 'Response saved'}
@@ -95,9 +95,8 @@ export default function Centre({
       level,
     }),
     [term, find] = useState(''),
-    [page, jump] = useState(0),
     [timed, time] = useState(preset),
-    [count, size] = useState(preset ? 2 : 10),
+    [count, size] = useState(preset ? 2 : chosen ? 5 : 10),
     [guided, guide] = useState(!preset);
   const [queue, setQueue] = useState<Listing[]>([]),
     [steps, save] = useState<Step[]>([]),
@@ -188,7 +187,7 @@ export default function Centre({
         .catch(() => null);
       ahead.current = { after: activeKey, task };
     };
-    const timer = setTimeout(prepare, 650);
+    const timer = setTimeout(prepare, 90);
     document.addEventListener('visibilitychange', prepare);
     return () => {
       clearTimeout(timer);
@@ -267,7 +266,7 @@ export default function Centre({
         setFirstReady({ id: item.id, timed });
       });
     };
-    const timer = setTimeout(prepare, 850);
+    const timer = setTimeout(prepare, chosen ? 180 : 650);
     document.addEventListener('visibilitychange', prepare);
     return () => {
       clearTimeout(timer);
@@ -275,7 +274,7 @@ export default function Centre({
     };
   }, [q, series, busy, intent, chosen, preset, list, timed]);
   function buildSet() {
-    if (preset) return begin(list.slice(0, count));
+    if (preset) return begin(Array.from({ length: count }, (_, i) => list[i % list.length]));
     const pool = [...list];
     for (let i = pool.length - 1; i > 0; i--) {
       const j = Math.floor(Math.random() * (i + 1));
@@ -367,7 +366,7 @@ export default function Centre({
   const message = busy ? (
     <div className="aiPending" role="status">
       <div className="flight-track" />
-      {q && !step.result ? 'Checking your answer…' : 'Gemini is preparing your next question…'}
+      {q && !step.result ? 'Checking your answer…' : 'Preparing your exercise…'}
     </div>
   ) : error ? (
     <p role="alert">{error}</p>
@@ -561,11 +560,7 @@ export default function Centre({
             </small>
           )}
           {message}
-          {step.result && !series && index === queue.length - 1 && (
-            <button disabled={busy} className="quiet" onClick={() => begin([queue[index]])}>
-              New question · Same skill
-            </button>
-          )}
+
           <div className="bar">
             {index > 0 && (
               <button className="quiet" disabled={busy || active} onClick={() => move(index - 1)}>
@@ -586,22 +581,26 @@ export default function Centre({
                     ? 'Time expired'
                     : 'Submit answer'}
               </button>
-            ) : index + 1 < queue.length ? (
+            ) : !series ? (
               <button
                 className="btn"
                 disabled={busy}
-                onClick={() => (steps[index + 1] ? move(index + 1) : begin(queue, index + 1))}
+                onClick={() => {
+                  if (steps[index + 1]) move(index + 1);
+                  else if (index + 1 < queue.length) void begin(queue, index + 1);
+                  else void begin(queue);
+                }}
               >
                 Next question
               </button>
             ) : (
-              <Link
-                className="go"
-                href={
-                  series ? '/learn/rehearsal?key=' + series + '&after=' + q.key : '/learn/progress'
-                }
-              >
-                {series ? 'Continue rehearsal' : 'See progress'}
+              <Link className="go" href={'/learn/rehearsal?key=' + series + '&after=' + q.key}>
+                Continue rehearsal
+              </Link>
+            )}
+            {step.result && !series && index === queue.length - 1 && (
+              <Link className="quiet" href="/learn/progress">
+                See progress
               </Link>
             )}
           </div>
@@ -623,18 +622,31 @@ export default function Centre({
             {chosen.type} · {chosen.name}
           </h2>
           <p>
-            Gemini will create a new question for this task. Allow {chosen.minutes} minutes, then
-            submit for feedback.
+            Fresh questions with feedback after each answer. The first submission counts towards a
+            matching task due today. Keep going or stop at any time.
           </p>
           <div className="en-row">
             <label>
+              Questions
+              <select value={count} onChange={(e) => size(Number(e.target.value))}>
+                {[2, 5, 10, 15, 20].map((n) => (
+                  <option key={n}>{n}</option>
+                ))}
+              </select>
+            </label>
+            <label>
               <input type="checkbox" checked={timed} onChange={() => time(!timed)} /> Timed
             </label>
-            <button {...signal} className="btn" disabled={busy} onClick={() => begin([chosen])}>
-              Start set · 1
+            <button
+              {...signal}
+              className="btn"
+              disabled={busy}
+              onClick={() => begin(Array.from({ length: count }, () => chosen))}
+            >
+              Start set · {count}
             </button>
             {!busy && firstStatus}
-            <Link href="/learn/practice">Browse all tasks</Link>
+            <Link href="/learn/practice">Change skill</Link>
           </div>
           {message}
         </section>
@@ -656,7 +668,7 @@ export default function Centre({
   return (
     <>
       <StudioHeader title="Practice Centre" label="Gemini · Adaptive practice">
-        Choose a skill. Each new question uses your level and recent results.
+        Start with {path} or pick a skill. Gemini adapts each round to your recent answers.
       </StudioHeader>
       {initial && <p role="alert">This task is unavailable. Choose another below.</p>}
 
@@ -667,19 +679,21 @@ export default function Centre({
       )}
       <section className="box practiceBuilder" onChangeCapture={() => setIntent(true)}>
         <div className="bar">
-          <h2>Build a practice set</h2>
+          <h2>
+            {filters.skill || 'Mixed practice'} · {filters.level || filters.path}
+          </h2>
           <button
             className="resetSet"
             onClick={() => {
               find('');
               change({ path });
-              jump(0);
+
               size(10);
               time(false);
               guide(true);
             }}
           >
-            Reset filters
+            Reset
           </button>
         </div>
         <div className="quickSkills">
@@ -701,7 +715,6 @@ export default function Centre({
                     : '',
                 });
                 find('');
-                jump(0);
               }}
             >
               <SkillIcon name={s} />
@@ -709,47 +722,60 @@ export default function Centre({
             </button>
           ))}
         </div>
-        <label>
-          Search questions
-          <input
-            type="search"
-            value={term}
-            onChange={(e) => {
-              find(e.target.value);
-              jump(0);
-            }}
-          />
-        </label>
-        <div className="stats criteria">
-          {['path', 'skill', 'type', 'level'].map((k, i) => (
-            <label key={k}>
-              {['Pathway', 'Skill', 'Task type', 'Difficulty'][i]}
-              <select
-                value={filters[k] || ''}
-                onChange={(e) => {
-                  change(
-                    k === 'path' ? { path: e.target.value } : { ...filters, [k]: e.target.value },
-                  );
-                  jump(0);
-                }}
-              >
-                {i !== 0 && <option value="">All</option>}
-                {(i === 0
-                  ? exams
-                  : [
-                      ...new Set(
-                        catalog
-                          .filter((q) => q.path === filters.path)
-                          .map((q) => q[k as keyof Listing]),
-                      ),
-                    ]
-                ).map((v) => (
-                  <option key={v}>{v}</option>
-                ))}
-              </select>
-            </label>
-          ))}
+        {message}
+        <div className="bar launchRound">
+          <span>
+            {list.length
+              ? 'New questions · Feedback after every answer'
+              : 'No match. Change your preferences or reset.'}
+          </span>
+          {!busy && firstStatus}
+          <button {...signal} className="btn" disabled={busy || !list.length} onClick={buildSet}>
+            Start set · {count}
+          </button>
         </div>
+        <details className="tuning">
+          <summary>Customise pathway, level or task</summary>
+          <label>
+            Search questions
+            <input
+              type="search"
+              value={term}
+              onChange={(e) => {
+                find(e.target.value);
+              }}
+            />
+          </label>
+          <div className="stats criteria">
+            {['path', 'skill', 'type', 'level'].map((k, i) => (
+              <label key={k}>
+                {['Pathway', 'Skill', 'Task type', 'Difficulty'][i]}
+                <select
+                  value={filters[k] || ''}
+                  onChange={(e) => {
+                    change(
+                      k === 'path' ? { path: e.target.value } : { ...filters, [k]: e.target.value },
+                    );
+                  }}
+                >
+                  {i !== 0 && <option value="">All</option>}
+                  {(i === 0
+                    ? exams
+                    : [
+                        ...new Set(
+                          catalog
+                            .filter((q) => q.path === filters.path)
+                            .map((q) => q[k as keyof Listing]),
+                        ),
+                      ]
+                  ).map((v) => (
+                    <option key={v}>{v}</option>
+                  ))}
+                </select>
+              </label>
+            ))}
+          </div>
+        </details>{' '}
         <div className="en-row">
           <label>
             Questions
@@ -765,49 +791,6 @@ export default function Centre({
           <label>
             <input type="checkbox" checked={timed} onChange={() => time(!timed)} /> Timed
           </label>
-        </div>
-        {message}
-        <div className="bar">
-          <span>{list.length} matching task formats</span>
-          {!busy && firstStatus}
-          <button {...signal} className="btn" disabled={busy || !list.length} onClick={buildSet}>
-            Start set · {preset ? Math.min(count, list.length) : count}
-          </button>
-        </div>
-      </section>
-      <section className="box taskShelf">
-        <h2>Choose a task format</h2>
-        <p>
-          Every attempt generates a fresh question. Listening and detailed feedback use extra AI
-          calls.
-        </p>
-        {!list.length && <p>No match. Clear your search or change the pathway.</p>}
-        {list.slice(page * 8, page * 8 + 8).map((v) => (
-          <div className="line bar" key={v.id}>
-            <div>
-              <h3>
-                {v.type} · {v.name}
-              </h3>
-              <small>
-                {v.level} · {v.skill} · {v.minutes} min
-              </small>
-            </div>
-            <button disabled={busy} className="quiet" onClick={() => begin([v])}>
-              Practise
-            </button>
-          </div>
-        ))}
-        <div className="bar">
-          {page > 0 && (
-            <button className="quiet" onClick={() => jump(page - 1)}>
-              Back
-            </button>
-          )}
-          {(page + 1) * 8 < list.length && (
-            <button className="quiet" onClick={() => jump(page + 1)}>
-              More tasks
-            </button>
-          )}
         </div>
       </section>
     </>

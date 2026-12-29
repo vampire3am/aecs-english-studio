@@ -206,6 +206,11 @@ export function Plan({ data: d }: { data: Panel }) {
     [stage, set] = useState(0),
     [minutes, changeMinutes] = useState(g.minutes),
     [days, changeDays] = useState(g.days);
+  const [chosenDay, pickDay] = useState('');
+  const dates = [...new Set(d.plan.map((t) => t.day))].sort();
+  const selected = dates.includes(chosenDay)
+    ? chosenDay
+    : dates.find((day) => day >= today()) || dates.at(-1);
   const done = d.plan.filter((t) => t.state === 'Done').length;
   const select = (name: keyof typeof g, label: string, options: readonly string[]) => (
     <label>
@@ -219,12 +224,22 @@ export function Plan({ data: d }: { data: Panel }) {
   );
   return (
     <>
-      <section className="skyPanel">
+      <section className="skyPanel planIntro">
         <span className="sr-only">Weekly routine</span>
         <h1>My Study Plan</h1>
         <p>
           {d.configured
-            ? g.path + ' · ' + g.minutes + ' min a day · ' + g.days + ' days a week'
+            ? g.path +
+              ' · ' +
+              g.level +
+              (g.target ? ' → ' + g.target : '') +
+              ' · ' +
+              g.weak +
+              ' · ' +
+              g.minutes +
+              ' min a day · ' +
+              g.days +
+              ' days a week'
             : 'Choose your goal and the time you have. We’ll organise your week.'}
         </p>
       </section>
@@ -240,7 +255,7 @@ export function Plan({ data: d }: { data: Panel }) {
         </section>
       )}
       <details className="box planner" open={!d.configured}>
-        <summary>{d.configured ? 'Change goals or regenerate' : 'Build your first week'}</summary>
+        <summary>{d.configured ? 'Edit plan' : 'Build your first week'}</summary>
         <form
           onSubmit={(e) => {
             e.preventDefault();
@@ -268,7 +283,7 @@ export function Plan({ data: d }: { data: Panel }) {
               />
             </label>
             <label>
-              Exam date, if known
+              Exam date (optional)
               <input
                 type="date"
                 name="date"
@@ -289,7 +304,7 @@ export function Plan({ data: d }: { data: Panel }) {
           <div hidden={!stage} className="paceGrid">
             <div className="en-split">
               {select('strong', 'Strongest skill', skills)}
-              {select('weak', 'Focus skill', skills)}
+              {select('weak', 'Focus', ['All skills', ...skills])}
             </div>
             {(
               [
@@ -339,7 +354,7 @@ export function Plan({ data: d }: { data: Panel }) {
       {status}
       {d.configured && (
         <>
-          <div className="weekMeter">
+          <div className="weekMeter agenda">
             <h2>
               {done} of {d.plan.length} activities completed
             </h2>
@@ -349,13 +364,17 @@ export function Plan({ data: d }: { data: Panel }) {
               aria-label="Weekly activities completed"
             />
             <div>
-              {[...new Set(d.plan.map((t) => t.day))].sort().map((day) => {
+              {dates.map((day) => {
                 const tasks = d.plan.filter((t) => t.day === day);
                 return (
                   <a
                     key={day}
                     href={'#day-' + day}
-                    aria-current={day === today() ? 'date' : undefined}
+                    onClick={(e) => {
+                      e.preventDefault();
+                      pickDay(day);
+                    }}
+                    aria-current={day === selected ? 'true' : undefined}
                   >
                     <b>
                       {new Date(day + 'T00:00:00Z').toLocaleDateString('en-GB', {
@@ -372,61 +391,77 @@ export function Plan({ data: d }: { data: Panel }) {
               })}
             </div>
           </div>
-          {[...new Set(d.plan.map((t) => t.day))].sort().map((day) => (
-            <section className="box calendarDay" id={'day-' + day} key={day}>
-              <h2>
-                {day === today() ? 'Today · ' : ''}
-                {day}
-              </h2>
-              {d.plan
-                .filter((t) => t.day === day)
-                .map((t) => (
-                  <div key={t.uid}>
-                    <Tasks tasks={[t]} />
-                    {t.state !== 'Done' && (
-                      <form
-                        className="en-row"
-                        onSubmit={(e) => {
-                          e.preventDefault();
-                          run({
-                            action: 'change',
-                            uid: t.uid,
-                            state: 'Planned',
-                            day: new FormData(e.currentTarget).get('day'),
-                          });
-                        }}
-                      >
-                        <label>
-                          Move to
-                          <input
-                            name="day"
-                            type="date"
-                            min={today()}
-                            defaultValue={day < today() ? today() : day}
-                            required
-                          />
-                        </label>
-                        <button disabled={busy} className="quiet">
-                          Reschedule
-                        </button>
-                        {t.state === 'Planned' && (
-                          <button
-                            disabled={busy}
-                            type="button"
-                            className="quiet"
-                            onClick={() =>
-                              run({ action: 'change', uid: t.uid, day, state: 'Skipped' })
-                            }
+          {dates
+            .filter((day) => day === selected)
+            .map((day) => (
+              <section className="box calendarDay daySheet" id={'day-' + day} key={day}>
+                <h2>
+                  {day === today() ? 'Today · ' : ''}
+                  {new Date(day + 'T00:00:00Z').toLocaleDateString('en-GB', {
+                    weekday: 'long',
+                    day: 'numeric',
+                    month: 'short',
+                    timeZone: 'UTC',
+                  })}{' '}
+                  <small>
+                    {d.plan
+                      .filter((t) => t.day === day && t.state !== 'Skipped')
+                      .reduce((sum, t) => sum + t.minutes, 0)}{' '}
+                    min
+                  </small>
+                </h2>
+                {d.plan
+                  .filter((t) => t.day === day)
+                  .map((t) => (
+                    <div className="agendaTask" key={t.uid}>
+                      <Tasks tasks={[t]} />
+                      {t.state !== 'Done' && (
+                        <details>
+                          <summary aria-label={'Manage ' + t.name}>•••</summary>
+                          <form
+                            className="en-row"
+                            onSubmit={(e) => {
+                              e.preventDefault();
+                              run({
+                                action: 'change',
+                                uid: t.uid,
+                                state: 'Planned',
+                                day: new FormData(e.currentTarget).get('day'),
+                              });
+                            }}
                           >
-                            Skip
-                          </button>
-                        )}
-                      </form>
-                    )}
-                  </div>
-                ))}
-            </section>
-          ))}
+                            <label>
+                              Move to
+                              <input
+                                name="day"
+                                type="date"
+                                min={today()}
+                                defaultValue={day < today() ? today() : day}
+                                required
+                              />
+                            </label>
+                            <button disabled={busy} className="quiet">
+                              Reschedule
+                            </button>
+                            {t.state === 'Planned' && (
+                              <button
+                                disabled={busy}
+                                type="button"
+                                className="quiet"
+                                onClick={() =>
+                                  run({ action: 'change', uid: t.uid, day, state: 'Skipped' })
+                                }
+                              >
+                                Skip
+                              </button>
+                            )}
+                          </form>
+                        </details>
+                      )}
+                    </div>
+                  ))}
+              </section>
+            ))}
         </>
       )}
     </>
@@ -445,12 +480,18 @@ export function Notebook({
         Your most repeated open items come first.
       </StudioHeader>
       {status}
-      {!notes.length && <Link href="/learn/practice">Start a practice set →</Link>}
+      <div className="actionStrip">
+        <b>{notes.filter((n) => !n.resolved).length} to review on this page</b>
+        <Link href="/learn/practice">Start a practice set →</Link>
+      </div>
       {notes.map(({ id, entry: r, misses, day, resolved }) => (
-        <details className="box" key={id}>
+        <details className="box correction" key={id}>
           <summary>
-            {r.skill} · {r.name} · {misses} {misses === 1 ? 'entry' : 'entries'} · {day} ·{' '}
-            {resolved ? 'Reviewed' : 'Due'}
+            <b>{r.name}</b>
+            <small>
+              {r.skill} · {misses} {misses === 1 ? 'attempt' : 'attempts'} · {day} ·{' '}
+              {resolved ? 'Reviewed' : 'Due'}
+            </small>
           </summary>
           <p>{r.prompt}</p>
           <Feedback r={r} />
@@ -483,6 +524,7 @@ export function Words({
   seen: number;
 }) {
   const { run, busy, status } = useSave(),
+    [dueOnly, toggleDue] = useState(false),
     [filter, set] = useState(''),
     [edit, choose] = useState<Word>();
   return (
@@ -548,12 +590,19 @@ export function Words({
           </button>
         </form>
       </details>
-      <label>
-        Filter by word or collection
-        <input type="search" value={filter} onChange={(e) => set(e.target.value)} />
-      </label>
+      <div className="actionStrip">
+        <button className="quiet" aria-pressed={dueOnly} onClick={() => toggleDue(!dueOnly)}>
+          {dueOnly ? 'Show all words' : 'Due only'}
+        </button>
+        <label>
+          Filter by word or collection
+          <input type="search" value={filter} onChange={(e) => set(e.target.value)} />
+        </label>
+      </div>
+      {dueOnly && !cards.some((c) => c.due) && <p>No reviews due on this page.</p>}
       {status}
       {cards
+        .filter((t) => !dueOnly || t.due)
         .filter((t) =>
           (t.card.word + ' ' + t.card.collection).toLowerCase().includes(filter.toLowerCase()),
         )

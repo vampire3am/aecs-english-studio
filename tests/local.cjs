@@ -32,6 +32,7 @@ process.on('message', async (m) => {
     process.send({ changed: true });
   }
 });
+const orderedTasks = new Set();
 let outage = true;
 const real = global.fetch;
 global.fetch = async (url, options) => {
@@ -64,13 +65,21 @@ global.fetch = async (url, options) => {
     if (input.includes('Design ONE new English learning activity.')) {
       const meta = JSON.parse(JSON.parse(input).contents[0].parts[0].text.split('\n').at(-1));
       const q = require('./fixtures.cjs').find((item) => item.id === meta.task.id);
+      // Sentence ordering fingerprints the ordered fragments, not the prompt.
+      let choices = q.options;
+      if (meta.task.mode === 'order') {
+        if (orderedTasks.has(q.id)) {
+          choices = q.options.map((v,i) => i ? v : 'Exercise '+meta.variation.slice(0,8)+' · '+v);
+        }
+        orderedTasks.add(q.id);
+      }
       generated = {
         word: q.prompt.split('\n').at(-1),
         real: q.answer === 'Yes',
         prompt: q.prompt + ' · ' + meta.variation.slice(0, 8),
         tip: q.tip,
-        choices: q.options,
-        answers: q.answer?.split('|'),
+        choices,
+        answers: meta.task.mode === 'order' ? choices : q.answer?.split('|'),
         explanation: q.why,
         table: q.table,
         script:
