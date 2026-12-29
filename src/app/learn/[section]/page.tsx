@@ -1,4 +1,5 @@
 import { PageReady } from '@/components/LearningSession';
+import ExamRoom from '@/components/ExamRoom';
 import CourseMap from '@/components/CourseMap';
 import { ResourceIcon } from '@/components/SkillIcon';
 import StudioHeader from '@/components/StudioHeader';
@@ -147,6 +148,7 @@ async function renderPage({ params, searchParams }: Props) {
   }
   if (section === 'rehearsal') return <Rehearsal id={id} mic={u.age >= threshold} query={q} />;
   if (section === 'exams') {
+    if (q.path) return <ExamRoom query={q} mic={u.age >= threshold} />;
     const history = await db.execute(
       sql`select spec->>'path' path,count(*) n from assessments where student_id=${id} and submitted is not null group by spec->>'path'`,
     );
@@ -169,42 +171,14 @@ async function renderPage({ params, searchParams }: Props) {
               <h2>{e}</h2>
 
               <p>{guides[i + 1]}</p>
-              <p>
-                <Link className="go" href={'/learn/rehearsal?path=' + encodeURIComponent(e)}>
+              <div className="examActions">
+                <Link className="btn" href={'/learn/exams?path=' + encodeURIComponent(e)}>
+                  Choose module →
+                </Link>
+                <Link href={'/learn/rehearsal?path=' + encodeURIComponent(e)}>
                   Timed rehearsal →
                 </Link>
-              </p>
-              <div className="en-row">
-                <Link href={'/learn/practice?path=' + encodeURIComponent(e)}>
-                  Start adaptive practice →
-                </Link>
-                {(i === 2 || i === 3) && (
-                  <Link
-                    href={
-                      '/learn/practice?skill=Writing&preset=timed&path=' + encodeURIComponent(e)
-                    }
-                  >
-                    Timed writing pair · 20 + 40 min →
-                  </Link>
-                )}
               </div>
-              <details>
-                <summary>Focus on a specific task</summary>
-                {Array.from(new Set(listings.filter((t) => t.path === e).map((t) => t.type))).map(
-                  (type) => (
-                    <p key={type}>
-                      <Link
-                        href={
-                          '/learn/practice?item=' +
-                          listings.find((t) => t.path === e && t.type === type)?.id
-                        }
-                      >
-                        {type} →
-                      </Link>
-                    </p>
-                  ),
-                )}
-              </details>
             </section>
           ))}
         </div>
@@ -324,7 +298,7 @@ async function renderPage({ params, searchParams }: Props) {
           <p>All practice milestones from your starting level are complete.</p>
         )}
         <Link href="/lab">Check your starting level →</Link>
-        <CourseMap next={next?.level} />
+        <CourseMap />
         {lessons.map((l) => {
           const group = all.filter((q) => q.level === l.level);
           return (
@@ -332,7 +306,7 @@ async function renderPage({ params, searchParams }: Props) {
               id={'course-' + l.level}
               key={l.level}
               className="box courseLevel"
-              open={next?.level === l.level}
+              name="cefr-course"
             >
               <summary>
                 <span className="levelTag">{l.level}</span> {l.title} ·{' '}

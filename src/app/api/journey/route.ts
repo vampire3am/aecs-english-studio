@@ -187,14 +187,14 @@ select word,run from checked`);
   try {
     const answer = await structured(
       'tutor',
-      'Act as a supportive English teacher. Use the chosen level, latest question, previous turns, available tasks and mistakes. Give one worked example, explain a correction, propose targeted practice and ask one follow-up. For next activity explain the strongest evidence or say there is none. Return JSON with strings lesson, exercise, followUp. ' +
+      'Act as a supportive English teacher. Answer directly in the first sentence. For simple questions keep the lesson under 90 words. Use the chosen level, latest question, previous turns, available tasks and mistakes. Give one worked example, explain a correction, propose targeted practice and ask one follow-up. For next activity explain the strongest evidence or say there is none. Return JSON with strings lesson, exercise, followUp. ' +
         JSON.stringify({
           goal: p.goal,
           stats: p.stats,
           recent: p.recent,
           plan: p.plan.filter((t) => t.state === 'Planned' && t.day <= today()).slice(0, 4),
           notes: notes.rows,
-          history: history.reverse(),
+          history: history.reverse().map(({ question, answer }) => ({ question, answer })),
           question: d.question,
         }),
       z.object({

@@ -325,6 +325,7 @@ async function main() {
         }
         if (path === '/learn/course') {
           assert.equal(await p.locator('.courseLevel').count(), 6);
+          assert.equal(await p.locator('.courseLevel[open]').count(), 0);
           await p.locator('.courseLevel summary').last().click();
           await p.locator('.courseLevel').last().locator('article').first().waitFor();
           await p.locator('.courseMap button').nth(1).click();
@@ -332,8 +333,10 @@ async function main() {
         }
         if (path === '/learn/exams') {
           assert.equal(await p.locator('.examGrid section').count(), 6);
-          await p.locator('.examGrid summary').first().click();
-          await p.locator('.examGrid details a').first().waitFor();
+          await p.locator('.examGrid .examActions .btn').nth(2).click();
+          await p.locator('.moduleChoices').waitFor();
+          assert.equal(await p.locator('.moduleChoices section').count(), 4);
+          assert.equal(new URL(p.url()).pathname, '/learn/exams');
         }
         if (path === '/learn/practice') {
           await p.locator('.quickSkills button').first().click();
@@ -436,7 +439,9 @@ async function main() {
     await p.getByRole('heading', { name: 'Correct', exact: true }).waitFor();
     await p.goto(url + '/learn/tutor');
     await p.getByLabel('Your question').fill('Explain my previous mistakes.');
-    await p.getByText('Send question').click();
+    await p.getByLabel('Your question').press('Shift+Enter');
+    assert.match(await p.getByLabel('Your question').inputValue(), /\n/);
+    await p.getByLabel('Your question').press('Enter');
     await p.getByText('Choose the subject').waitFor();
     await p.goto(url + '/learn/words');
     await p.fill('[name=word]', 'ferry');
@@ -476,7 +481,7 @@ async function main() {
     }
     await p.getByText('Rehearsal complete').waitFor();
     console.log('Gemini audio mock and resumed CEFR rehearsal passed');
-    await p.goto(url + '/learn/exams');
+    await p.goto(url + '/learn/exams?path=IELTS%20Academic');
     await p
       .getByText(/Timed writing pair/)
       .first()

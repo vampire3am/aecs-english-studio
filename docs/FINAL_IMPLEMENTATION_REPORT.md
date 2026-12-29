@@ -31,7 +31,7 @@ Drizzle migration **0002_learning_safety.sql** extends students, events, writing
 
 ## AI and operations
 
-The tutor uses profile, due count and recent error evidence for plans, explanations, practice, passages, vocabulary and scripts. Inputs are length limited, with basic identifier redaction. Text uses JSON mode and application validation. The shared provider sets an 18-second per-call timeout, one retry for eligible server errors, a rolling per-user quota and usage telemetry. AI_DAILY_CALLS defaults to 40 when unset. Pricing variables are optional blended estimates per million tokens. Unknown cost stays unavailable. Provider success does not guarantee a usable grade. Missing grading returns an unavailable state, while some practice routes offer local content. No live billing or instructional quality was tested.
+The tutor uses profile, due count and recent error evidence for plans, explanations, practice, passages, vocabulary and scripts. Inputs are length limited, with basic identifier redaction. Text uses JSON mode and application validation. The shared provider sets an 18-second per-call timeout, one retry for eligible server errors, a rolling per-user quota and usage telemetry. The per-student daily cap is optional. Set AI_DAILY_CALLS to a positive integer to enforce it. Provider quotas and route rate limits still apply. Pricing variables are optional blended estimates per million tokens. Unknown cost stays unavailable. Provider success does not guarantee a usable grade. Missing grading returns an unavailable state, while some practice routes offer local content. No live billing or instructional quality was tested.
 
 ## Verification evidence
 

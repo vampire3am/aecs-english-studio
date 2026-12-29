@@ -118,7 +118,7 @@ export const POST = guarded('session', async (req) => {
         warm &&
         (slot.cached ||
           Number(slot.used || 0) + (template.script ? 2 : 1) + 3 >
-            Number(process.env.AI_DAILY_CALLS || 40))
+            Number(process.env.AI_DAILY_CALLS || Infinity))
       )
         return Response.json({ deferred: true });
       if (warm && !(await consume(lock, 1, 180))) return Response.json({ deferred: true });
@@ -144,7 +144,7 @@ export const POST = guarded('session', async (req) => {
       if (
         !prior.submitted &&
         Number(prior.used || 0) + (template.script ? 2 : 1) + 3 >
-          Number(process.env.AI_DAILY_CALLS || 40)
+          Number(process.env.AI_DAILY_CALLS || Infinity)
       )
         return Response.json({ deferred: true });
       if (!(await consume(lock, 1, 180)))

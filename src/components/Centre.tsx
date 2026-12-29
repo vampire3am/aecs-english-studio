@@ -68,6 +68,7 @@ export function Feedback({ r }: { r: Mark }) {
   );
 }
 export default function Centre({
+  examRoom,
   pronunciation = false,
   catalog,
   initial,
@@ -78,6 +79,7 @@ export default function Centre({
   series,
   preset = false,
 }: {
+  examRoom?: string;
   pronunciation?: boolean;
   catalog: Listing[];
   initial?: string;
@@ -96,7 +98,7 @@ export default function Centre({
     }),
     [term, find] = useState(''),
     [timed, time] = useState(preset),
-    [count, size] = useState(preset ? 2 : chosen ? 5 : 10),
+    [count, size] = useState(preset ? 2 : chosen || examRoom ? 5 : 10),
     [guided, guide] = useState(!preset);
   const [queue, setQueue] = useState<Listing[]>([]),
     [steps, save] = useState<Step[]>([]),
@@ -114,7 +116,7 @@ export default function Centre({
     task: Promise<Ticket | null>;
   } | null>(null);
   const [firstReady, setFirstReady] = useState<{ id: string; timed: boolean } | null>(null);
-  const [intent, setIntent] = useState(Boolean(chosen || preset || skill));
+  const [intent, setIntent] = useState(Boolean(chosen || preset || skill || examRoom));
   const activation = useRef<{ key: string; task: Promise<boolean> } | null>(null);
   function claim(key: string) {
     const task = post({ action: 'activate', key }, 'session').then(
@@ -608,6 +610,49 @@ export default function Centre({
       </>
     );
   }
+  if (examRoom && !series)
+    return (
+      <section className="box examSetup">
+        <h2>{preset ? 'Timed writing pair' : chosen?.type || skill + ' practice'}</h2>
+        <p>
+          {preset
+            ? 'Task 1 · 20 min, then Task 2 · 40 min'
+            : Array.from(new Set((chosen ? [chosen] : list).map((t) => t.type))).join(' · ')}
+        </p>
+        {!preset && (
+          <div className="roundOptions">
+            <label>
+              Questions
+              <select value={count} onChange={(e) => size(Number(e.target.value))}>
+                {[1, 2, 5, 10, 15, 20].map((n) => (
+                  <option key={n}>{n}</option>
+                ))}
+              </select>
+            </label>
+            <label>
+              <input type="checkbox" checked={timed} onChange={() => time(!timed)} /> Timed
+            </label>
+            <label>
+              <input type="checkbox" checked={guided} onChange={() => guide(!guided)} /> Guided tips
+            </label>
+          </div>
+        )}
+        <div className="bar">
+          <button
+            className="btn"
+            disabled={busy || !list.length}
+            onClick={() =>
+              chosen ? begin(Array.from({ length: count }, () => chosen)) : buildSet()
+            }
+          >
+            Start set · {count}
+          </button>
+          {!busy && firstStatus}
+          <Link href={examRoom}>Switch module →</Link>
+        </div>
+        {message}
+      </section>
+    );
   if (chosen && !series)
     return (
       <>
@@ -693,7 +738,7 @@ export default function Centre({
               guide(true);
             }}
           >
-            Reset
+            Reset choices
           </button>
         </div>
         <div className="quickSkills">
@@ -776,7 +821,7 @@ export default function Centre({
             ))}
           </div>
         </details>{' '}
-        <div className="en-row">
+        <div className="roundOptions">
           <label>
             Questions
             <select value={count} onChange={(e) => size(Number(e.target.value))}>

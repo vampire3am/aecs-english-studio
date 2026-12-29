@@ -1468,3 +1468,181 @@
     margin: 10px 0;
   }
 }
+
+/* Shared alignment for student forms and module actions */
+.cabin .work :is(.examGrid, .moduleChoices) {
+  display: grid;
+  align-items: stretch;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  margin-block: 20px;
+}
+.cabin .work .moduleChoices {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.cabin .work :is(.examGrid, .moduleChoices) .box {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin: 0;
+  padding: 22px;
+  min-width: 0;
+}
+.cabin .work :is(.examGrid, .moduleChoices) :is(h2, p) {
+  margin: 0;
+}
+.cabin .work .moduleChoices h2,
+.examTrail,
+.examActions,
+.roundOptions,
+.cabin .work .roundOptions label:has(input) {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.cabin .work .moduleChoices svg {
+  width: 22px;
+  height: 22px;
+  color: var(--mark);
+}
+.cabin .work :is(.examActions, .moduleChoices .btn) {
+  margin-top: auto;
+}
+.cabin .work .examActions {
+  flex-direction: column;
+  align-items: stretch;
+  text-align: center;
+  font-size: 14px;
+}
+.cabin .work :is(.examActions, .moduleChoices) .btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--accent);
+  color: white;
+  border-radius: 11px;
+  min-height: 44px;
+}
+.cabin .work .moduleChoices details a {
+  display: block;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--edge);
+}
+.examTrail {
+  margin-bottom: 18px;
+  font-size: 14px;
+  gap: 22px;
+}
+.cabin .work .actionStrip a[aria-current='page'] {
+  color: white;
+  background: var(--accent);
+}
+.cabin .work .roundOptions {
+  gap: 12px 22px;
+  margin: 16px 0;
+  padding: 12px 0;
+  align-items: center;
+}
+.cabin .work .roundOptions label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  font-size: 14px;
+  flex-direction: row;
+}
+.cabin .work .roundOptions label select {
+  width: 76px;
+  min-height: 40px;
+  margin: 0;
+}
+.cabin .work .roundOptions input {
+  width: 17px;
+  height: 17px;
+  margin: 0;
+}
+.cabin .work .resetSet {
+  color: var(--mark);
+  background: var(--pale);
+  padding: 8px 12px;
+  border-radius: 10px;
+  font-weight: 650;
+  cursor: pointer;
+}
+.cabin .work .practiceBuilder .quickSkills {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+}
+.cabin .work .practiceBuilder .launchRound {
+  border-block: 1px solid var(--edge);
+  padding: 16px 0;
+}
+.cabin .work .practiceBuilder .tuning {
+  border: 0;
+  margin: 0;
+  padding: 8px 0;
+}
+.cabin .work .courseLevel {
+  padding: 14px 20px;
+  margin: 10px 0;
+  scroll-margin-top: 90px;
+}
+.cabin .work .courseLevel summary {
+  padding: 0;
+  font-size: 15px;
+}
+.cabin .work .courseLevel progress {
+  height: 5px;
+  margin: 10px 0 0;
+}
+.cabin .work .courseLevel[open] {
+  border-color: var(--mark);
+}
+.cabin .work .wordBuilder details {
+  margin: 16px 0;
+}
+.cabin .work .wordBuilder summary {
+  font-weight: 700;
+  cursor: pointer;
+  color: var(--mark);
+}
+.cabin .work .wordBuilder .en-split {
+  margin-block: 14px;
+  align-items: end;
+}
+.cabin .work :is(.wordBuilder, .examSetup, .practiceBuilder) :is(input, select) {
+  min-width: 0;
+  max-width: 100%;
+}
+.cabin .work .tutorDesk [role='status'] {
+  display: block;
+  margin-top: 12px;
+  color: var(--grey);
+}
+@media (max-width: 1150px) {
+  .cabin .work .examGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 680px) {
+  .cabin .work :is(.examGrid, .moduleChoices) {
+    grid-template-columns: 1fr;
+  }
+  .cabin .work .courseLevel {
+    padding: 14px;
+  }
+  .cabin .work .practiceBuilder .quickSkills {
+    grid-template-columns: 1fr 1fr;
+  }
+  .cabin .work .roundOptions {
+    gap: 12px;
+  }
+  .cabin .work .roundOptions label:first-child {
+    width: 100%;
+  }
+  .cabin .work .practiceBuilder .quickSkills button {
+    padding: 9px;
+    font-size: 13px;
+  }
+}

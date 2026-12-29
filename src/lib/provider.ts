@@ -50,11 +50,8 @@ export async function generate(
   ].map((category) => ({ category, threshold: HarmBlockThreshold.BLOCK_MEDIUM_AND_ABOVE }));
   for (let n = 0; n < 2; n++) {
     if (
-      !(await consume(
-        'provider:' + user.studentId,
-        Number(process.env.AI_DAILY_CALLS || 40),
-        86400,
-      ))
+      process.env.AI_DAILY_CALLS &&
+      !(await consume('provider:' + user.studentId, Number(process.env.AI_DAILY_CALLS), 86400))
     )
       throw Error('Daily allowance reached');
     const [log] = await getDb()

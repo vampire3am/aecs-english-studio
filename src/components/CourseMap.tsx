@@ -1,13 +1,13 @@
 'use client';
 import { bands } from '@/data/journey';
-export default function CourseMap({ next }: { next?: string }) {
+export default function CourseMap() {
   return (
     <div role="group" aria-label="Jump to CEFR level" className="courseMap">
       {bands.map((b) => (
         <button
           type="button"
           key={b}
-          aria-current={b === next ? 'step' : undefined}
+
           aria-controls={'course-' + b}
           onClick={() => {
             const target = document.getElementById('course-' + b);

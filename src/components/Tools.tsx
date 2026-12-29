@@ -34,7 +34,7 @@ function useSave() {
 export function Tutor({
   voice,
   next,
-  turns,
+  turns: history,
   prompt,
 }: {
   voice: boolean;
@@ -42,7 +42,9 @@ export function Tutor({
   turns: { question: string; answer: { lesson: string; exercise: string; followUp: string } }[];
   prompt: string;
 }) {
-  const { run, status, busy } = useSave(),
+  const [turns, updateTurns] = useState(history),
+    [busy, wait] = useState(false),
+    [issue, setIssue] = useState(''),
     key = useRef(''),
     fieldRef = useRef<HTMLTextAreaElement>(null);
   return (
@@ -73,19 +75,33 @@ export function Tutor({
       </div>{' '}
       <form
         className="box tutorDesk"
-        onSubmit={(e) => {
+        onSubmit={async (e) => {
           e.preventDefault();
-          const form = e.currentTarget;
+          if (busy) return;
+          const field = fieldRef.current;
+          const question = field?.value.trim();
+          if (!field || !question || question.length < 2) {
+            setIssue('Write a question first.');
+            return;
+          }
           key.current ||= crypto.randomUUID();
-          run(
-            { question: new FormData(form).get('question'), action: 'ask', key: key.current },
-            () => {
-              key.current = '';
-              form.reset();
-              const field = form.querySelector('textarea');
-              if (field) field.value = '';
-            },
-          );
+          wait(true);
+          setIssue('');
+          try {
+            const answer = await post<(typeof history)[number]['answer']>({
+              question,
+              action: 'ask',
+              key: key.current,
+            });
+            updateTurns((prev) => [...prev, { question, answer }]);
+            key.current = '';
+            field.value = '';
+            field.focus();
+          } catch (err) {
+            setIssue((err as Error).message);
+          } finally {
+            wait(false);
+          }
         }}
       >
         {!turns.length && (
@@ -133,6 +149,17 @@ export function Tutor({
             ref={fieldRef}
             readOnly={busy}
             name="question"
+            onKeyDown={(e) => {
+              if (
+                e.key === 'Enter' &&
+                !e.shiftKey &&
+                !e.nativeEvent.isComposing &&
+                e.keyCode !== 229
+              ) {
+                e.preventDefault();
+                if (!busy && !e.repeat) e.currentTarget.form?.requestSubmit();
+              }
+            }}
             required
             minLength={2}
             maxLength={1200}
@@ -160,7 +187,13 @@ export function Tutor({
             {busy ? 'Thinking…' : 'Send question'}
           </button>
         </div>
-        {status}
+        {issue ? (
+          <p role="alert">{issue}</p>
+        ) : (
+          <small role="status">
+            {busy ? 'Preparing your explanation…' : 'Enter to send · Shift + Enter for a new line'}
+          </small>
+        )}
       </form>
       {turns.length > 0 && (
         <section className="box">
@@ -530,17 +563,24 @@ export function Words({
   return (
     <>
       <StudioHeader title="Vocabulary" label="Daily revision">
-        {seen} of {target} words practised today · {cards.filter((t) => t.due).length} due on this
-        page
+        Save a word and its meaning. Read the meaning on the card, then type the word from memory.
       </StudioHeader>
+      <div className="bar">
+        <b>
+          {seen} of {target} words practised today
+        </b>
+        <span>{cards.filter((t) => t.due).length} ready to review on this page</span>
+      </div>
       <progress
         className="wordMeter"
         aria-label="Daily words"
         max={target}
         value={Math.min(target, seen)}
       />
-      <details className="box" open={!!edit || !cards.length}>
-        <summary>Save a word or edit notes</summary>
+      <details className="box wordBuilder" open={!!edit || !cards.length}>
+        <summary>
+          {edit ? 'Edit your card' : cards.length ? 'Add a word' : 'Create your first flashcard'}
+        </summary>
         <form
           key={edit?.word}
           onSubmit={(e) => {
@@ -553,52 +593,72 @@ export function Words({
           }}
         >
           <div className="en-split">
-            {(
-              [
-                ['word', 'Word'],
-                ['meaning', 'Definition'],
-                ['pos', 'Part of speech'],
-                ['synonyms', 'Synonyms'],
-                ['opposites', 'Antonyms'],
-                ['phrase', 'Collocation'],
-                ['example', 'Example in context'],
-                ['collection', 'Collection'],
-                ['notes', 'My notes'],
-              ] as const
-            ).map(([name, label]) => (
-              <label key={name}>
-                {label}
-                <input
-                  name={name}
-                  required={name === 'word' || name === 'meaning'}
-                  maxLength={name === 'word' ? 70 : 200}
-                  defaultValue={edit?.[name]}
-                />
-              </label>
-            ))}
             <label>
-              Level
-              <select name="level" defaultValue={edit?.level}>
-                {bands.map((v) => (
-                  <option key={v}>{v}</option>
-                ))}
-              </select>
+              Word
+              <input
+                placeholder="e.g. borrow"
+                required
+                name="word"
+                maxLength={70}
+                defaultValue={edit?.word}
+              />
+            </label>
+            <label>
+              Meaning in your own words
+              <input
+                name="meaning"
+                required
+                maxLength={200}
+                placeholder="Take something and return it later"
+                defaultValue={edit?.meaning}
+              />
             </label>
           </div>
+          <details>
+            <summary>Optional examples and notes</summary>
+            <div className="en-split">
+              {(
+                [
+                  ['pos', 'Part of speech'],
+                  ['synonyms', 'Synonyms'],
+                  ['opposites', 'Antonyms'],
+                  ['phrase', 'Collocation'],
+                  ['example', 'Example in context'],
+                  ['collection', 'Collection'],
+                  ['notes', 'My notes'],
+                ] as const
+              ).map(([name, label]) => (
+                <label key={name}>
+                  {label}
+                  <input name={name} maxLength={200} defaultValue={edit?.[name]} />
+                </label>
+              ))}
+              <label>
+                Level
+                <select name="level" defaultValue={edit?.level}>
+                  {bands.map((v) => (
+                    <option key={v}>{v}</option>
+                  ))}
+                </select>
+              </label>
+            </div>
+          </details>
           <button disabled={busy} className="btn">
             Save word
           </button>
         </form>
       </details>
-      <div className="actionStrip">
-        <button className="quiet" aria-pressed={dueOnly} onClick={() => toggleDue(!dueOnly)}>
-          {dueOnly ? 'Show all words' : 'Due only'}
-        </button>
-        <label>
-          Filter by word or collection
-          <input type="search" value={filter} onChange={(e) => set(e.target.value)} />
-        </label>
-      </div>
+      {!!cards.length && (
+        <div className="actionStrip">
+          <button className="quiet" aria-pressed={dueOnly} onClick={() => toggleDue(!dueOnly)}>
+            {dueOnly ? 'Show all words' : 'Due only'}
+          </button>
+          <label>
+            Filter by word or collection
+            <input type="search" value={filter} onChange={(e) => set(e.target.value)} />
+          </label>
+        </div>
+      )}
       {dueOnly && !cards.some((c) => c.due) && <p>No reviews due on this page.</p>}
       {status}
       {cards
@@ -609,8 +669,8 @@ export function Words({
         .map(({ card: c, id, due, run: series, next }) => (
           <section key={id} className="box">
             <small>
-              {c.level} · {c.collection} · {series} consecutive recalls ·{' '}
-              {due ? 'Due now' : 'Next ' + next}
+              {c.level} · {c.collection && c.collection + ' · '}
+              {series} correct in a row · {due ? 'Due now' : 'Next ' + next}
             </small>
             <h2>{c.meaning}</h2>
             {due && (
@@ -635,7 +695,7 @@ export function Words({
               </form>
             )}
             <details>
-              <summary>Flip card</summary>
+              <summary>Show word and notes</summary>
               <h3>
                 {c.word} · {c.pos}
               </h3>
