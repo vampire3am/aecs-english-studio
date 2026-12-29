@@ -68,6 +68,7 @@ export function Feedback({ r }: { r: Mark }) {
   );
 }
 export default function Centre({
+  course = false,
   examRoom,
   pronunciation = false,
   catalog,
@@ -79,6 +80,7 @@ export default function Centre({
   series,
   preset = false,
 }: {
+  course?: boolean;
   examRoom?: string;
   pronunciation?: boolean;
   catalog: Listing[];
@@ -98,7 +100,7 @@ export default function Centre({
     }),
     [term, find] = useState(''),
     [timed, time] = useState(preset),
-    [count, size] = useState(preset ? 2 : chosen || examRoom ? 5 : 10),
+    [count, size] = useState(course && !skill ? 4 : preset ? 2 : chosen || examRoom ? 5 : 10),
     [guided, guide] = useState(!preset);
   const [queue, setQueue] = useState<Listing[]>([]),
     [steps, save] = useState<Step[]>([]),
@@ -108,15 +110,13 @@ export default function Centre({
     [left, tick] = useState(0);
   const router = useRouter();
   const ahead = useRef<{ after: string; task: Promise<Ticket | null> } | null>(null);
-  const [readyFor, markReady] = useState('');
   const first = useRef<{
     id: string;
     timed: boolean;
     expires: number;
     task: Promise<Ticket | null>;
   } | null>(null);
-  const [firstReady, setFirstReady] = useState<{ id: string; timed: boolean } | null>(null);
-  const [intent, setIntent] = useState(Boolean(chosen || preset || skill || examRoom));
+  const [intent, setIntent] = useState(Boolean(!course && (chosen || preset || skill || examRoom)));
   const activation = useRef<{ key: string; task: Promise<boolean> } | null>(null);
   function claim(key: string) {
     const task = post({ action: 'activate', key }, 'session').then(
@@ -183,7 +183,6 @@ export default function Centre({
         )
         .then((ticket) => {
           if (!ticket) return null;
-          if (!('deferred' in ticket) && ahead.current?.after === activeKey) markReady(activeKey);
           return ticket;
         })
         .catch(() => null);
@@ -238,21 +237,14 @@ export default function Centre({
         .sort((a, b) => Number(b.id === initial) - Number(a.id === initial)),
     [catalog, initial, filters, term],
   );
-  const matchesFirst = (id: string) =>
-    chosen ? chosen.id === id : preset ? list[0]?.id === id : list.some((t) => t.id === id);
-  const firstStatus =
-    firstReady?.timed === timed && matchesFirst(firstReady.id) ? (
-      <small className="starterReady" role="status">
-        ✓ First question ready
-      </small>
-    ) : null;
   const signal = { onPointerEnter: () => setIntent(true), onFocus: () => setIntent(true) };
   useEffect(() => {
     if (q || series || busy || !intent || (!chosen && !list.length)) return;
     const prepare = () => {
       if (document.hidden) return;
       if (first.current && first.current.expires > Date.now()) return;
-      const item = chosen || list[preset ? 0 : Math.floor(Math.random() * list.length)];
+      const item =
+        chosen || list[preset || (course && !skill) ? 0 : Math.floor(Math.random() * list.length)];
       const task = post<Ticket>(
         { action: 'begin', starter: 'warm', id: item.id, timed },
         'session',
@@ -265,7 +257,6 @@ export default function Centre({
           first.current = null;
           return;
         }
-        setFirstReady({ id: item.id, timed });
       });
     };
     const timer = setTimeout(prepare, chosen ? 180 : 650);
@@ -274,8 +265,10 @@ export default function Centre({
       clearTimeout(timer);
       document.removeEventListener('visibilitychange', prepare);
     };
-  }, [q, series, busy, intent, chosen, preset, list, timed]);
+  }, [q, series, busy, intent, chosen, preset, list, timed, course, skill]);
   function buildSet() {
+    if (course && !skill)
+      return begin(Array.from({ length: count }, (_, i) => list[i % list.length]));
     if (preset) return begin(Array.from({ length: count }, (_, i) => list[i % list.length]));
     const pool = [...list];
     for (let i = pool.length - 1; i > 0; i--) {
@@ -325,7 +318,6 @@ export default function Centre({
       if (opened.claim) void claim(opened.key);
       if (!i) {
         first.current = null;
-        setFirstReady(null);
         setIntent(false);
       }
       ahead.current = null;
@@ -556,11 +548,7 @@ export default function Centre({
               </>
             ))}
           {step.result && <Feedback r={step.result} />}
-          {upcoming && !alreadyOpened && readyFor === activeKey && (
-            <small className="nextReady" role="status">
-              ✓ Next question ready
-            </small>
-          )}
+
           {message}
 
           <div className="bar">
@@ -612,8 +600,10 @@ export default function Centre({
   }
   if (examRoom && !series)
     return (
-      <section className="box examSetup">
-        <h2>{preset ? 'Timed writing pair' : chosen?.type || skill + ' practice'}</h2>
+      <section className="box examSetup" onChangeCapture={() => setIntent(true)}>
+        <h2>
+          {preset ? 'Timed writing pair' : chosen?.type || (skill || 'All modules') + ' practice'}
+        </h2>
         <p>
           {preset
             ? 'Task 1 · 20 min, then Task 2 · 40 min'
@@ -624,7 +614,7 @@ export default function Centre({
             <label>
               Questions
               <select value={count} onChange={(e) => size(Number(e.target.value))}>
-                {[1, 2, 5, 10, 15, 20].map((n) => (
+                {(course && !skill ? [4, 8, 12, 16] : [1, 2, 5, 10, 15, 20]).map((n) => (
                   <option key={n}>{n}</option>
                 ))}
               </select>
@@ -640,6 +630,7 @@ export default function Centre({
         <div className="bar">
           <button
             className="btn"
+            {...signal}
             disabled={busy || !list.length}
             onClick={() =>
               chosen ? begin(Array.from({ length: count }, () => chosen)) : buildSet()
@@ -647,7 +638,6 @@ export default function Centre({
           >
             Start set · {count}
           </button>
-          {!busy && firstStatus}
           <Link href={examRoom}>Switch module →</Link>
         </div>
         {message}
@@ -690,7 +680,6 @@ export default function Centre({
             >
               Start set · {count}
             </button>
-            {!busy && firstStatus}
             <Link href="/learn/practice">Change skill</Link>
           </div>
           {message}
@@ -774,7 +763,6 @@ export default function Centre({
               ? 'New questions · Feedback after every answer'
               : 'No match. Change your preferences or reset.'}
           </span>
-          {!busy && firstStatus}
           <button {...signal} className="btn" disabled={busy || !list.length} onClick={buildSet}>
             Start set · {count}
           </button>

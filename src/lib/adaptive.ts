@@ -76,6 +76,14 @@ export async function newQuestion(student: number, q: Item) {
       ? { answers: z.array(option).length(mode === 'multiple' ? 2 : 1) }
       : {}),
   });
+  const difficulty: Record<string, string> = {
+    A1: 'Only familiar concrete words and short present-tense sentences. Reading 30–55 words. Test one explicit fact. Writing 2-4 sentences. Simple introductions for speaking.',
+    A2: 'Use simple connected exchanges, past and future plans. Reading 65–100 words. Test practical details.',
+    B1: 'Use connected everyday narrative. Reading 120–170 words. Test purpose and cause.',
+    B2: 'Use authentic viewpoint contrasts, paraphrase and inference. Reading 180–240 words.',
+    C1: 'Use nuanced argument and tacit assumptions. Reading 250–320 words. Ask about implicit stance or rhetorical purpose.',
+    C2: 'Use idiomatic, sophisticated but natural prose, ambiguity, irony and subtle shifts of register. For reading include an original 330–430 word passage and require inference across paragraphs about an implicit assumption or rhetorical effect. Plausible distractors must reflect close misreadings. Listening uses densely argued commentary of 120–150 words. Speaking requires a defended synthesis and rebuttal. Writing must reconcile competing viewpoints for a specific audience in 280–340 words. Never use trivial fact lookup or beginner vocabulary tasks.',
+  };
   const task = {
     id: q.id,
     skill: q.skill,
@@ -91,6 +99,9 @@ export async function newQuestion(student: number, q: Item) {
   for (let pass = 0; pass < 2; pass++) {
     const promptData =
       'Design ONE new English learning activity. Output JSON only. Never reuse a recent passage, scenario or question. Keep the selected topic, task format, exam pathway and CEFR level. No answer or revealing hint in prompt or tip. Check solvability and correctness. For personal topics explicitly require fictional details. Never ask for real names or contact information. ' +
+      (q.path === 'CEFR' || q.path === 'General English'
+        ? ' Difficulty constraints for this skill: ' + (difficulty[q.level] || '') + ' '
+        : '') +
       (q.type === 'Read and Select'
         ? 'Generate a single new real English word or a plausible invented nonword. Vary the classification. Output the word alone, a boolean real and the explanation.'
         : instructions) +

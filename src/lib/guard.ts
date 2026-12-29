@@ -30,7 +30,10 @@ export function guarded(name: string, handler: (req: Request) => Promise<Respons
     if (!secret || secret.length < 32) return deny('Service unavailable.', 503);
     const hash = (v: string) => createHmac('sha256', secret).update(v).digest('hex');
     try {
-      if (Number(req.headers.get('content-length')) > (name === 'pronunciation' ? 1280200 : 50000))
+      if (
+        Number(req.headers.get('content-length')) >
+        (name === 'academic' ? 4000000 : name === 'pronunciation' ? 1280200 : 50000)
+      )
         return deny('Request too large.', 413);
       const ip = hash(
         process.env.VERCEL
@@ -38,7 +41,7 @@ export function guarded(name: string, handler: (req: Request) => Promise<Respons
           : 'local',
       );
       const raw = await req.clone().text();
-      if (raw.length > (name === 'pronunciation' ? 1280200 : 50000))
+      if (raw.length > (name === 'academic' ? 4000000 : name === 'pronunciation' ? 1280200 : 50000))
         return deny('Request too large.', 413);
       let body;
       try {

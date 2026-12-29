@@ -87,7 +87,7 @@ export const POST = guarded('assessment', async (req) => {
   }
   const [row] = (
     await db.execute(
-      sql`select spec::text,result::text from assessments where student_id=${id} and key=${d.key} and not (spec ? 'id')`,
+      sql`select spec::text,result::text from assessments where student_id=${id} and key=${d.key} and kind <> 'Academic mock' and not (spec ? 'id')`,
     )
   ).rows;
   if (!row) return fail('Unknown assessment.', 404);

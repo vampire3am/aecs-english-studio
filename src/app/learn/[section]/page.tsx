@@ -1,6 +1,7 @@
 import { PageReady } from '@/components/LearningSession';
 import ExamRoom from '@/components/ExamRoom';
-import CourseMap from '@/components/CourseMap';
+import Mock from '@/components/Mock';
+import { SkillIcon } from '@/components/SkillIcon';
 import { ResourceIcon } from '@/components/SkillIcon';
 import StudioHeader from '@/components/StudioHeader';
 import { LearningLoader } from '@/components/LearningLoader';
@@ -10,14 +11,14 @@ import { getStudentSession } from '@/lib/auth';
 import { threshold } from '@/lib/consent';
 import { notFound, redirect } from 'next/navigation';
 import Workspace from '@/components/Workspace';
-import Overview, { destination } from '@/components/Overview';
+import Overview from '@/components/Overview';
 import { Plan, Words, Notebook, Tutor } from '@/components/Tools';
 import Centre from '@/components/Centre';
 import { panel } from '@/lib/activity';
 import { sql } from 'drizzle-orm';
 import { getDb } from '@/db';
-import { listings, lessons, modules } from '@/lib/catalog';
-import { exams } from '@/data/journey';
+import { listings } from '@/lib/catalog';
+import { exams, bands, skills } from '@/data/journey';
 import Link from 'next/link';
 type Props = {
   params: Promise<{ section: string }>;
@@ -148,6 +149,20 @@ async function renderPage({ params, searchParams }: Props) {
   }
   if (section === 'rehearsal') return <Rehearsal id={id} mic={u.age >= threshold} query={q} />;
   if (section === 'exams') {
+    if (q.path === 'IELTS Academic' && q.preset === 'full') {
+      const rows = await db.execute(
+        sql`select key,created_at::date::text as day,jsonb_array_length(spec->'reviews') as done from assessments where student_id=${id} and kind='Academic mock' order by created_at desc limit 20`,
+      );
+      return (
+        <Mock
+          attempts={rows.rows.map((r) => ({
+            key: String(r.key),
+            day: String(r.day),
+            done: Number(r.done),
+          }))}
+        />
+      );
+    }
     if (q.path) return <ExamRoom query={q} mic={u.age >= threshold} />;
     const history = await db.execute(
       sql`select spec->>'path' path,count(*) n from assessments where student_id=${id} and submitted is not null group by spec->>'path'`,
@@ -158,7 +173,12 @@ async function renderPage({ params, searchParams }: Props) {
           Get fresh Gemini questions each round or rehearse under exam conditions. Scores are
           unofficial.
         </StudioHeader>
-        <Link href="/learn/rehearsal">Resume or review timed rehearsals →</Link>
+        <div className="actionStrip">
+          <Link href="/learn/exams?path=IELTS%20Academic&preset=full">
+            IELTS Academic · Full mock →
+          </Link>
+          <Link href="/learn/rehearsal">Resume or review timed rehearsals →</Link>
+        </div>
         <div className="en-split examGrid">
           {exams.slice(1).map((e, i) => (
             <section className="box examPath" key={e}>
@@ -264,97 +284,84 @@ async function renderPage({ params, searchParams }: Props) {
       </>
     );
   if (section === 'course') {
-    const units = lessons.flatMap((l) => [
-      { name: l.title, meaning: '', ...l },
-      ...modules.filter((m) => m.level === l.level),
-    ]);
-    const all = units.flatMap((m) => listings.filter((q) => q.id.startsWith(m.prefix)));
-    const first = all.findIndex((t) => t.level === d.goal.level);
-    const next = all.slice(first).find((t) => !d.passed.includes(t.id));
+    const level = bands.find((b) => b === q.level);
+    const pool = listings.filter(
+      (t) =>
+        t.path === 'General English' &&
+        /^(unit\d|module\d)/.test(t.id) &&
+        skills.some((s) => s === t.skill),
+    );
+    const names = [
+      'First steps',
+      'Everyday exchanges',
+      'Independent communication',
+      'Arguments and viewpoints',
+      'Nuance and register',
+      'Precision and synthesis',
+    ];
+    if (!level)
+      return (
+        <>
+          <StudioHeader title="Learn English" label="CEFR">
+            Choose a starting level. You can switch at any time.
+          </StudioHeader>
+          <div className="levelGrid">
+            {bands.map((band, j) => {
+              const tasks = pool.filter((t) => t.level === band);
+              const done = tasks.filter((t) => d.passed.includes(t.id)).length;
+              return (
+                <Link key={band} className="box levelChoice" href={'/learn/course?level=' + band}>
+                  <b>{band}</b>
+                  <h2>{names[j]}</h2>
+                  <small>
+                    {done} of {tasks.length} task formats mastered
+                  </small>
+                  <progress
+                    aria-label={band + ' course progress'}
+                    value={done}
+                    max={tasks.length}
+                  />
+                  <span>Start {band} →</span>
+                </Link>
+              );
+            })}
+          </div>
+          <Link href="/lab">Check your starting level →</Link>
+        </>
+      );
+    const url = '/learn/course?level=' + level;
+    const skill = skills.find((s) => s === q.skill);
+    const group = pool.filter((t) => t.level === level && (!skill || t.skill === skill));
     return (
       <>
-        <StudioHeader label="CEFR course · Gemini practice" title="Learn English">
-          {units.length} lessons across {lessons.length} levels ·{' '}
-          {all.filter((t) => d.passed.includes(t.id)).length} of {all.length} milestones met
+        <Link href="/learn/course">← All levels</Link>
+        <StudioHeader title={level + ' · ' + names[bands.indexOf(level)]} label="Learn English">
+          {skill || q.skill === 'All'
+            ? 'Choose your session length and timing.'
+            : 'Choose one skill or practise all four in rotation.'}
         </StudioHeader>
-        <details className="courseHelp">
-          <summary>How milestones work</summary>
-          <p>
-            Each objective question needs a correct response. For speaking and writing, aim for at
-            least 2 out of 4 in each language criterion. Ungraded responses remain available for
-            review. These are internal practice milestones.
-          </p>
-        </details>
-        {next ? (
-          <section className="spot dailyPick">
-            <h2>
-              Continue · {next.level} · {next.name}
-            </h2>
-            <Link className="go" href={destination(next.id)}>
-              {next.type} →
-            </Link>
-          </section>
+        {skill || q.skill === 'All' ? (
+          <Centre
+            key={url + q.skill}
+            examRoom={url}
+            course
+            path="General English"
+            level={level}
+            skill={skill}
+            catalog={group}
+            mic={u.age >= threshold}
+          />
         ) : (
-          <p>All practice milestones from your starting level are complete.</p>
-        )}
-        <Link href="/lab">Check your starting level →</Link>
-        <CourseMap />
-        {lessons.map((l) => {
-          const group = all.filter((q) => q.level === l.level);
-          return (
-            <details
-              id={'course-' + l.level}
-              key={l.level}
-              className="box courseLevel"
-              name="cefr-course"
-            >
-              <summary>
-                <span className="levelTag">{l.level}</span> {l.title} ·{' '}
-                {group.filter((t) => d.passed.includes(t.id)).length}/{group.length} milestones{' '}
-                <progress
-                  aria-label={l.level + ' milestones'}
-                  value={group.filter((t) => d.passed.includes(t.id)).length}
-                  max={group.length}
-                />
-              </summary>
-              {units
-                .filter((m) => m.level === l.level)
-                .map((m, i) => (
-                  <article className="learnUnit" key={m.prefix}>
-                    <h2>
-                      Lesson {i + 1} · {m.name}
-                    </h2>
-                    <p>{m.objective}</p>
-                    <h3>Language focus</h3>
-                    <p>{m.tip}</p>
-                    <p>
-                      <b>{m.word}</b> {m.meaning}
-                    </p>
-                    {group
-                      .filter((q) => q.id.startsWith(m.prefix))
-                      .map((t) => (
-                        <div className="line bar" key={t.id}>
-                          <span>
-                            {t.skill} · {t.type}
-                          </span>
-                          <Link href={destination(t.id)}>
-                            {d.passed.includes(t.id)
-                              ? 'Met · retry'
-                              : d.completed.includes(t.id)
-                                ? 'Review and retry'
-                                : 'Start'}{' '}
-                            →
-                          </Link>
-                        </div>
-                      ))}
-                  </article>
-                ))}
-              <Link href={'/learn/rehearsal?path=CEFR&level=' + l.level}>
-                Four-skill checkpoint →
+          <div className="skillMenu">
+            {[...skills, 'All'].map((s) => (
+              <Link className="box" key={s} href={url + '&skill=' + s}>
+                <SkillIcon name={s} />
+                <b>{s === 'All' ? 'All modules' : s}</b>
+                <span>→</span>
               </Link>
-            </details>
-          );
-        })}
+            ))}
+          </div>
+        )}
       </>
     );
   }

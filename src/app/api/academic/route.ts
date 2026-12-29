@@ -1,0 +1,122 @@
+import { z } from 'zod';
+import { sql } from 'drizzle-orm';
+import { getDb } from '@/db';
+import { getStudentSession } from '@/lib/auth';
+import { guarded } from '@/lib/guard';
+import { threshold } from '@/lib/consent';
+import { fail } from '@/lib/practice';
+import { grade, generateBlock } from '@/lib/academic';
+import { boundaries, sections, durations, left, visible, type Paper } from '@/data/mock';
+export const maxDuration = 120;
+const input = z
+  .object({
+    action: z.enum(['create', 'load', 'prepare', 'start', 'audio', 'save', 'submit']),
+    key: z.string().uuid().optional(),
+    revision: z.number().int().nonnegative().optional(),
+    answers: z.array(z.string().max(8000)).max(40).optional(),
+    part: z.number().int().min(0).max(3).optional(),
+    audio: z
+      .string()
+      .max(3900000)
+      .regex(/^GkXf[oO][A-Za-z0-9+/]+=*$/)
+      .optional(),
+    consent: z.literal(true).optional(),
+  })
+  .strict();
+export const POST = guarded('academic', async (req) => {
+  const u = await getStudentSession();
+  if (!u) return fail('Sign in first.', 401);
+  if (u.age < threshold) return fail('AI practice is unavailable for this account.', 403);
+  const parsed = input.safeParse(await req.json());
+  if (!parsed.success) return fail('Invalid mock request.', 400);
+  const d = parsed.data,
+    db = getDb(),
+    id = u.studentId;
+  if (d.action === 'create') {
+    const key = crypto.randomUUID(),
+      p: Paper = { blocks: [], reviews: [], start: 0, draft: [], revision: 0, played: [] };
+    await db.execute(
+      sql`insert into assessments(key,student_id,kind,spec) values(${key},${id},'Academic mock',${JSON.stringify(p)}::jsonb)`,
+    );
+    return Response.json(visible(key, p, Date.now()));
+  }
+  const key = d.key;
+  if (!key) return fail('Missing test.', 400);
+  const row = (
+    await db.execute(
+      sql`select spec::text from assessments where student_id=${id} and key=${key} and kind='Academic mock'`,
+    )
+  ).rows[0];
+  if (!row) return fail('Test not found.', 404);
+  const p: Paper = JSON.parse(String(row.spec)),
+    i = p.reviews.length,
+    now = Date.now();
+  if (d.action === 'load') return Response.json(visible(key, p, now));
+  if (i >= 4 || p.revision !== d.revision) return fail('This test changed. Reload to resume.', 409);
+  const blocks = p.blocks.slice(boundaries[i], boundaries[i + 1]);
+  let script = '',
+    summary = null;
+  if (d.action === 'prepare') {
+    if (p.blocks.length >= 9) return fail('Paper ready.', 409);
+    try {
+      p.blocks.push(
+        await generateBlock(
+          p.blocks.length,
+          p.blocks.map((b) => b.title),
+        ),
+      );
+    } catch {
+      return fail('Could not prepare this part. Retry to keep the rest of your paper.', 503);
+    }
+  } else if (d.action === 'start') {
+    if (p.start || p.blocks.length !== 9) return fail('Module unavailable.', 409);
+    p.start = now;
+    p.draft = blocks.flatMap((b) => b.items.map(() => ''));
+  } else {
+    if (!p.start) return fail('Start your module first.', 409);
+    const remaining = left(p, now);
+    if (d.action === 'audio') {
+      const n = d.part;
+      if (i !== 0 || !remaining || n === undefined || p.played.includes(n))
+        return fail('This part is unavailable.', 409);
+      script = blocks[n].source;
+      p.played.push(n);
+    } else {
+      if (
+        !d.answers ||
+        d.answers.length !== p.draft.length ||
+        d.answers.join('').length > 15000 ||
+        (i < 2 && d.answers.some((a) => !/^([012]?)$/.test(a)))
+      )
+        return fail('Invalid answers.', 400);
+      if (d.audio && (i !== 3 || !d.consent || d.action !== 'submit'))
+        return fail('Invalid recording.', 400);
+      const late = now > p.start + durations[i] * 60000 + 5000;
+      if (!late) p.draft = d.answers;
+      if (d.action === 'submit') {
+        let result;
+        try {
+          result = await grade(i, blocks, p.draft, late ? undefined : d.audio);
+        } catch {
+          return fail('Scoring unavailable. Retry submission.', 503);
+        }
+        p.reviews.push(result);
+        summary = {
+          title: 'IELTS Academic mock · ' + sections[i],
+          seconds: durations[i] * 60 - remaining,
+          correct: result.points ?? 0,
+          total: i < 2 ? 40 : 0,
+          band: result.band,
+        };
+        p.start = 0;
+        p.draft = [];
+      }
+    }
+  }
+  p.revision++;
+  const updated = await db.execute(
+    sql`with changed as (update assessments set spec=${JSON.stringify(p)}::jsonb where key=${key} and student_id=${id} and kind='Academic mock' and (spec->>'revision')::int=${d.revision} returning student_id), recorded as (insert into assessments(key,student_id,kind,spec,result,submitted) select ${crypto.randomUUID()},student_id,${sections[i]},${JSON.stringify({ mock: key, path: 'IELTS Academic' })}::jsonb,${JSON.stringify(summary)}::jsonb,now() from changed where ${!!summary}::boolean) select student_id from changed`,
+  );
+  if (!updated.rows.length) return fail('Test changed. Reload to resume.', 409);
+  return Response.json({ ...visible(key, p, Date.now()), script });
+});

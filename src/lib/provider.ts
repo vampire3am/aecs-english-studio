@@ -38,7 +38,12 @@ export async function generate(
     // Gemini speech configuration requires v1beta even with the v3 SDK.
     ...(speech ? { apiVersion: 'v1beta' } : {}),
     httpOptions: {
-      timeout: ['assessment', 'adaptive', 'tutor'].includes(feature) ? 35000 : 18000,
+      timeout:
+        feature === 'academic'
+          ? 80000
+          : ['assessment', 'adaptive', 'tutor'].includes(feature)
+            ? 35000
+            : 18000,
       retryOptions: { attempts: 1 },
     },
   });
@@ -65,7 +70,15 @@ export async function generate(
           ? [
               {
                 role: 'user',
-                parts: [{ text: contents }, { inlineData: { mimeType: 'audio/wav', data: audio } }],
+                parts: [
+                  { text: contents },
+                  {
+                    inlineData: {
+                      mimeType: feature === 'academic' ? 'audio/webm' : 'audio/wav',
+                      data: audio,
+                    },
+                  },
+                ],
               },
             ]
           : contents,
@@ -82,7 +95,7 @@ export async function generate(
               temperature: ['assessment', 'phonetics', 'pronunciation', 'writing'].includes(feature)
                 ? 0.2
                 : 0.65,
-              maxOutputTokens: feature === 'exam' ? 8192 : 4096,
+              maxOutputTokens: feature === 'academic' ? 12000 : feature === 'exam' ? 8192 : 4096,
             },
       });
       const meta = response.usageMetadata,
@@ -125,9 +138,15 @@ export async function structured<T>(
         feature,
         prompt,
         false,
-        ['assessment', 'phonetics', 'pronunciation', 'insight', 'adaptive', 'tutor'].includes(
-          feature,
-        )
+        [
+          'academic',
+          'assessment',
+          'phonetics',
+          'pronunciation',
+          'insight',
+          'adaptive',
+          'tutor',
+        ].includes(feature)
           ? Object.fromEntries(
               Object.entries(z.toJSONSchema(schema, { target: 'draft-7' })).filter(
                 ([key]) => key !== '$schema',

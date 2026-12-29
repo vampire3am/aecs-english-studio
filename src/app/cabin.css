@@ -1646,3 +1646,143 @@
     font-size: 13px;
   }
 }
+
+.cabin .work .levelGrid,
+.cabin .work .skillMenu {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+  margin: 24px 0;
+}
+.cabin .work .levelChoice,
+.cabin .work .skillMenu a {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 0;
+  padding: 22px;
+  color: var(--ink);
+  text-decoration: none;
+}
+.cabin .work .levelChoice:hover,
+.cabin .work .skillMenu a:hover {
+  border-color: var(--mark);
+  background: var(--pale);
+}
+.cabin .work .levelChoice h2 {
+  font-size: 18px;
+  margin: 0 0 auto;
+}
+.cabin .work .levelChoice b,
+.cabin .work .skillMenu svg {
+  color: var(--mark);
+  font-size: 25px;
+}
+.cabin .work .levelChoice span,
+.cabin .work .skillMenu span {
+  color: var(--mark);
+  font-weight: 700;
+}
+.cabin .work .skillMenu a {
+  flex-direction: row;
+  align-items: center;
+}
+.cabin .work .skillMenu span {
+  margin-left: auto;
+}
+.cabin .work .skillMenu a:last-child {
+  grid-column: 1/-1;
+  background: var(--pale);
+}
+.cabin .work .mock {
+  max-width: 880px;
+  margin: auto;
+}
+.mockClock {
+  display: flex;
+  position: sticky;
+  top: 6px;
+  background: var(--ink);
+  color: var(--paper);
+  padding: 16px;
+  gap: 8px;
+  z-index: 4;
+  justify-content: space-between;
+  align-items: center;
+  border-radius: 16px;
+  font-variant-numeric: tabular-nums;
+}
+.mock .passage,
+.mock legend {
+  white-space: pre-wrap;
+  line-height: 1.8;
+  overflow-wrap: anywhere;
+}
+.mock legend {
+  font-weight: 700;
+  padding: 12px 0;
+}
+.cabin .work .mock fieldset {
+  min-width: 0;
+  display: block;
+  margin: 12px 0;
+}
+.cabin .work .mock fieldset label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  cursor: pointer;
+}
+.cabin .work .mock fieldset label:has(:checked) {
+  background: var(--pale);
+  color: var(--mark);
+}
+.cabin .work .mock input[type='radio'] {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  margin: 0;
+}
+.cabin .work .mock textarea {
+  width: 100%;
+}
+.mock summary {
+  cursor: pointer;
+  font-weight: 700;
+}
+@media (max-width: 960px) {
+  .cabin .work .levelGrid,
+  .cabin .work .skillMenu {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .mockClock {
+    top: 66px;
+    font-size: 13px;
+  }
+}
+@media (max-width: 600px) {
+  .cabin .work .levelChoice,
+  .cabin .work .skillMenu a {
+    padding: 14px;
+    gap: 8px;
+  }
+  .cabin .work .levelGrid,
+  .cabin .work .skillMenu {
+    gap: 9px;
+  }
+  .cabin .work .levelChoice h2 {
+    font-size: 15px;
+    overflow-wrap: anywhere;
+  }
+  .cabin .work .skillMenu a {
+    font-size: 13px;
+  }
+  .skillMenu svg {
+    width: 16px;
+  }
+  .mockClock {
+    padding: 12px 9px;
+  }
+}

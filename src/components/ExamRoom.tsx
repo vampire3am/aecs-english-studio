@@ -37,6 +37,11 @@ export default function ExamRoom({
           ? 'Answer each question to see feedback. These are practice results.'
           : 'Choose a module for fresh Gemini questions, or rehearse against the clock.'}
       </StudioHeader>
+      {!skill && path === 'IELTS Academic' && (
+        <Link className="go" href={base + '&preset=full'}>
+          Full mock · Four timed modules →
+        </Link>
+      )}
       {skill ? (
         <Centre
           key={JSON.stringify(q)}

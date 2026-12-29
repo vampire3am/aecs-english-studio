@@ -174,3 +174,14 @@ test('word checks bind evidence to exact positions without double penalties', ()
   assert.deepEqual(partial.review, ['survey']);
   assert.equal(compareReading(sentence, sentence, [], []).clarityCap, 100);
 });
+
+test('Academic mock clock and band boundaries', () => {
+  const { rawBand, overall, left } = load('data/mock');
+  assert.equal(rawBand(30, true), 7);
+  assert.equal(rawBand(35, false), 8);
+  assert.equal(rawBand(40, true), 9);
+  assert.equal(overall([6, 6, 7, 6].map((band) => ({ band }))), 6.5);
+  assert.equal(overall([6, 7, 7, 7].map((band) => ({ band }))), 7);
+  assert.equal(left({ start: 10000, reviews: [] }, 1810000), 0);
+  assert.equal(left({ start: 10000, reviews: [{}] }, 11000), 3599);
+});

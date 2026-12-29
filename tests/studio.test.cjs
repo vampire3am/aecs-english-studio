@@ -314,6 +314,45 @@ test('student progress and grading on a disposable database', { timeout: 75000 }
     'tutor',
   ])
     await render(path);
+  let paper = await api('academic', { action: 'create' });
+  const mock = async (action, payload = {}, status = 200) => {
+    const res = await api(
+      'academic',
+      { action, key: paper.key, revision: paper.revision, ...payload },
+      status,
+    );
+    if (status === 200) paper = res;
+  };
+  await mock('start', {}, 409);
+  for (let k = 0; k < 9; k++) {
+    await mock('prepare');
+    assert.equal(paper.blocks.length, 0);
+  }
+  await mock('start', { revision: 0 }, 409);
+  for (let k = 0; k < 4; k++) {
+    await mock('start');
+    assert.equal(paper.section, k);
+    assert.ok(paper.remaining > 0);
+    assert.equal(paper.reviews.length, 0);
+    assert.equal(paper.blocks[0].items[0].correct, -1);
+    if (!k) {
+      assert.equal(paper.blocks[0].source, '');
+      await mock('audio', { part: 0 });
+      assert.ok(paper.script);
+      await mock('audio', { part: 0 }, 409);
+    }
+    const answers = Array([40, 40, 2, 3][k]).fill(k < 2 ? '0' : 'I can explain this topic.');
+    await mock('save', { answers });
+    await mock('load');
+    assert.deepEqual(paper.draft, answers);
+    await mock('submit', { answers });
+  }
+  assert.deepEqual(
+    paper.reviews.map((v) => v.band),
+    [9, 9, 7, 7],
+  );
+  assert.equal(paper.blocks.length, 9);
+  await mock('submit', { answers: [] }, 409);
   const wordCheck = await begin('det0');
   assert.match(wordCheck.prompt, /^Is this a real English word\?\n\n[a-z]+$/i);
   assert.deepEqual(wordCheck.options.sort(), ['No', 'Yes']);

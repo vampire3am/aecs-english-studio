@@ -62,6 +62,32 @@ global.fetch = async (url, options) => {
     )
       throw Error('Invalid audio');
     let generated;
+    if (input.includes('Create an original IELTS Academic practice paper part.')) {
+      const n = Number(input.match(/Exactly (\d+) items/)[1]);
+      generated = {
+        title: 'Practice section',
+        source: 'sample '.repeat(820),
+        items: Array.from({ length: n }, (_, j) =>
+          n > 3
+            ? {
+                prompt: 'Select ' + j,
+                options: ['A', 'B', 'C'],
+                correct: 0,
+                reason: 'A is supported.',
+              }
+            : { prompt: 'Discuss topic ' + j },
+        ),
+      };
+    }
+    if (input.includes('Estimate IELTS practice bands'))
+      generated = {
+        parts: Array.from({ length: input.includes('both writing') ? 2 : 3 }, () => ({
+          band: 7,
+          feedback: 'Develop the example.',
+          transcript: 'Example',
+        })),
+      };
+
     if (input.includes('Design ONE new English learning activity.')) {
       const meta = JSON.parse(JSON.parse(input).contents[0].parts[0].text.split('\n').at(-1));
       const q = require('./fixtures.cjs').find((item) => item.id === meta.task.id);
@@ -69,7 +95,9 @@ global.fetch = async (url, options) => {
       let choices = q.options;
       if (meta.task.mode === 'order') {
         if (orderedTasks.has(q.id)) {
-          choices = q.options.map((v,i) => i ? v : 'Exercise '+meta.variation.slice(0,8)+' · '+v);
+          choices = q.options.map((v, i) =>
+            i ? v : 'Exercise ' + meta.variation.slice(0, 8) + ' · ' + v,
+          );
         }
         orderedTasks.add(q.id);
       }

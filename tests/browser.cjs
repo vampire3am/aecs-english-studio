@@ -212,7 +212,7 @@ async function main() {
       observer.observe(document.body, { childList: true, subtree: true });
     });
     await p.locator('aside:visible a[href="/learn/course"]').click();
-    await p.locator('.courseLevel:visible').first().waitFor();
+    await p.locator('.levelChoice:visible').first().waitFor();
     assert.equal(await p.locator('body').getAttribute('data-repeated-loader'), null);
     await p.locator('aside:visible a[href="/learn/progress"]').click();
     await p.getByRole('heading', { name: 'My progress', exact: true }).waitFor();
@@ -324,12 +324,13 @@ async function main() {
           assert.match(await p.locator('[name=question]').inputValue(), /past simple/);
         }
         if (path === '/learn/course') {
-          assert.equal(await p.locator('.courseLevel').count(), 6);
-          assert.equal(await p.locator('.courseLevel[open]').count(), 0);
-          await p.locator('.courseLevel summary').last().click();
-          await p.locator('.courseLevel').last().locator('article').first().waitFor();
-          await p.locator('.courseMap button').nth(1).click();
-          await p.locator('#course-A2[open] article').first().waitFor();
+          assert.equal(await p.locator('.levelChoice').count(), 6);
+          await p.locator('.levelChoice').last().click();
+          await p.locator('.skillMenu').waitFor();
+          assert.equal(await p.locator('.skillMenu a').count(), 5);
+          await p.locator('.skillMenu a').last().click();
+          await p.locator('.examSetup').waitFor();
+          assert.equal(await p.locator('.examSetup select').inputValue(), '4');
         }
         if (path === '/learn/exams') {
           assert.equal(await p.locator('.examGrid section').count(), 6);
@@ -405,11 +406,12 @@ async function main() {
     await p.locator('.practiceBuilder input[type=search]').fill('Sentence order');
     await p.locator('.practiceBuilder input[type=search]').fill('Scanning');
     await p.locator('.practiceBuilder select').last().selectOption('2');
-    await p.locator('.starterReady').waitFor();
+    await p.waitForFunction(() => document.querySelector('.practiceBuilder') !== null);
+    await pause(1350);
     assert.equal(openings.length, 1);
     assert.equal(openings[0].starter, 'warm');
     await p.locator('.practiceBuilder .btn').click();
-    await p.locator('.nextReady').waitFor();
+    await pause(1300);
     assert.equal(openings.length, 2);
     assert.ok(openings[1].after);
     await p.locator('input[type=radio]').first().check();
@@ -490,6 +492,28 @@ async function main() {
     await p.getByText(/Question 1 of 2/).waitFor();
     await p.getByRole('timer').waitFor();
     console.log('Mock microphone, ordering, tutor, word recall and timed writing passed');
+    await p.goto(url + '/learn/exams?path=IELTS%20Academic&preset=full');
+    await p.getByText('Generate full mock').click();
+    for (const [i, name] of ['Listening', 'Reading', 'Writing', 'Speaking'].entries()) {
+      await p.getByText('Start ' + name, { exact: true }).click();
+      await p.getByRole('timer').waitFor();
+      const parts = p.locator('.mock .actionStrip button');
+      assert.equal(await parts.count(), [4, 3, 2, 3][i]);
+      for (let j = 0; j < [4, 3, 2, 3][i]; j++) {
+        await parts.nth(j).click();
+        if (i < 2) await p.locator('.mock fieldset').first().locator('input').first().check();
+        else await p.locator('.mock textarea').fill('An example answer.');
+      }
+      p.once('dialog', (d) => d.accept());
+      await p.getByText('Submit module').click();
+    }
+    await p.getByText(/Estimated overall band/).waitFor();
+    await p.locator('.mock summary').first().click();
+    await p
+      .getByText(/Your answer/)
+      .first()
+      .waitFor();
+    console.log('Full mock timers, 9 parts and review passed');
     await p.goto(url + '/account');
     await p.getByRole('button', { name: 'Sign out', exact: true }).click();
     await p.waitForURL('**/login');
