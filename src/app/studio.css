@@ -407,6 +407,76 @@ footer small {
 .auth .primary {
   width: 100%;
 }
+.googleAuthBlock {
+  margin-top: 18px;
+}
+.googleAuthBtn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+  padding: 12px 16px;
+  border: 1px solid #c5d4ea;
+  border-radius: 12px;
+  background: #ffffff;
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 700;
+  text-decoration: none;
+  box-shadow: 0 2px 8px rgba(16, 36, 72, 0.04);
+  transition:
+    border-color 0.16s ease,
+    background-color 0.16s ease,
+    transform 0.16s ease;
+}
+.googleAuthBtn:hover {
+  border-color: var(--blue);
+  background: #f5f8ff;
+  transform: translateY(-1px);
+  text-decoration: none;
+}
+.googleAuthBtn:active {
+  transform: scale(0.985);
+}
+.authHint {
+  display: block;
+  margin-top: 6px;
+  text-align: center;
+  font-size: 12px;
+  color: #526480;
+  font-weight: 600;
+}
+.authDivider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 16px 0 4px;
+  color: #64748b;
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+.authDivider::before,
+.authDivider::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: #dfe7f3;
+}
+.auth .authCheckRow {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #304a68;
+  cursor: pointer;
+}
+.auth .authCheckRow input[type='checkbox'] {
+  margin-right: 4px;
+}
 .choice {
   text-align: left;
 }
