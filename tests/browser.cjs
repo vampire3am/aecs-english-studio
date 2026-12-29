@@ -493,7 +493,17 @@ async function main() {
     await p.getByRole('timer').waitFor();
     console.log('Mock microphone, ordering, tutor, word recall and timed writing passed');
     await p.goto(url + '/learn/exams?path=IELTS%20Academic&preset=full');
+    let interrupted = false;
+    await p.route('**/api/academic', async (r) => {
+      const b = r.request().postDataJSON();
+      if (b.action === 'prepare' && b.revision === 2 && !interrupted) {
+        interrupted = true;
+        return r.fulfill({ status: 422, json: { error: 'Incomplete part' } });
+      }
+      return r.continue();
+    });
     await p.getByText('Generate full mock').click();
+    await p.getByText(/Part 3 of 9 · Retrying/).waitFor();
     for (const [i, name] of ['Listening', 'Reading', 'Writing', 'Speaking'].entries()) {
       await p.getByText('Start ' + name, { exact: true }).click();
       await p.getByRole('timer').waitFor();

@@ -16,6 +16,13 @@ export default function Mock({
     [busy, wait] = useState(''),
     [error, warn] = useState('');
   const lock = useRef(false);
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
   async function open(key?: string) {
     if (lock.current) return;
     lock.current = true;
@@ -24,7 +31,8 @@ export default function Mock({
     try {
       let paper = await api(key ? { key, action: 'load' } : { action: 'create' });
       set(paper);
-      while (paper.ready < 9) {
+      let retries = 0;
+      while (mounted.current && paper.ready < 9) {
         wait(
           'Preparing ' +
             sections[boundaries.findIndex((n) => n > paper.ready) - 1] +
@@ -36,9 +44,30 @@ export default function Mock({
         try {
           paper = await api(request);
         } catch (e) {
-          if (!(e instanceof Error) || !e.message.includes('test requirements')) throw e;
-          paper = await api(request);
+          const status = (e as { status?: number }).status;
+          if (
+            !(e instanceof Error) ||
+            !status ||
+            ![429, 422, 503].includes(status) ||
+            retries >= 2 ||
+            e.message.startsWith('Daily')
+          )
+            throw e;
+          const seconds = status === 429 ? 65 : status === 422 ? 3 : retries ? 45 : 15;
+          retries++;
+          for (let n = seconds; n > 0 && mounted.current; n--) {
+            wait(
+              'Part ' +
+                (paper.ready + 1) +
+                ' of 9 · Retrying in ' +
+                n +
+                's. Completed parts saved.',
+            );
+            await new Promise((resolve) => setTimeout(resolve, 1000));
+          }
+          continue;
         }
+        retries = 0;
         set(paper);
       }
     } catch (e) {

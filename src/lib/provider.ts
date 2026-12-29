@@ -126,7 +126,14 @@ export async function generate(
           /PerDay|per day|daily/i.test(message) ? 'Daily allowance reached' : 'Provider limit',
         );
       }
-      if (n || !status || status < 500) throw Error('Generation failed');
+      if (n || !status || status < 500) {
+        if (feature === 'academic') {
+          if (error instanceof SyntaxError) throw Error('Incomplete paper');
+          if (status && status >= 500) throw Error('Provider busy');
+          if (status === 400) throw Error('Provider request');
+        }
+        throw Error('Generation failed');
+      }
       await new Promise((resolve) => setTimeout(resolve, 250));
     }
   }

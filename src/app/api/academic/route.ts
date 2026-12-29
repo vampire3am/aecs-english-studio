@@ -67,6 +67,10 @@ export const POST = guarded('academic', async (req) => {
       );
     } catch (err) {
       const reason = err instanceof Error ? err.message : '';
+      if (reason === 'Provider busy')
+        return fail('Gemini is temporarily unavailable. Resume your saved paper shortly.', 503);
+      if (reason === 'Provider request')
+        return fail('Gemini rejected this format. Your earlier parts are saved.', 502);
       if (reason === 'Provider limit')
         return fail('Gemini is rate limited. Your paper is saved. Resume after a minute.', 429);
       if (reason === 'Daily allowance reached')

@@ -5,6 +5,6 @@ export async function post<T>(body: unknown, path = 'journey'): Promise<T> {
     body: JSON.stringify(body),
   });
   const v = await r.json();
-  if (!r.ok) throw Error(v.error || 'Please retry.');
+  if (!r.ok) throw Object.assign(Error(v.error || 'Please retry.'), { status: r.status });
   return v;
 }
