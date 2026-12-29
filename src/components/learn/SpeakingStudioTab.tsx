@@ -224,8 +224,8 @@ export function SpeakingStudioTab({ age, onStatsUpdate }: SpeakingStudioTabProps
       <div className="lg:col-span-5 rounded-2xl border border-[#d8e4f0] bg-white p-6 folio-shadow space-y-5">
         <div className="flex items-center justify-between gap-2">
           <div>
-            <span className="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-[#1754d8]">
-              <Volume2 className="h-4 w-4" /> Read aloud · word matching
+            <span className="inline-flex items-center gap-1.5 whitespace-nowrap text-xs font-extrabold uppercase tracking-wider text-[#225be7]">
+              <Volume2 className="h-4 w-4 shrink-0" /> Read aloud · word matching
             </span>
             <h2 className="mt-1 font-[family-name:var(--font-display)] text-xl font-bold text-[#141926]">
               Accent, Stress &amp; Voice Check
@@ -235,7 +235,7 @@ export function SpeakingStudioTab({ age, onStatsUpdate }: SpeakingStudioTabProps
           <select
             value={accent}
             onChange={(e) => setAccent(e.target.value as 'en-US' | 'en-GB' | 'en-AU')}
-            className="rounded-lg border border-[#d8e4f0] bg-[#f2f7fc] px-2.5 py-1.5 text-xs font-bold text-[#141926]"
+            className="shrink-0 rounded-lg border border-[#d8e4f0] bg-[#f2f7fc] px-2.5 py-1.5 text-xs font-bold text-[#141926]"
           >
             <option value="en-US">US English</option>
             <option value="en-GB">UK English</option>

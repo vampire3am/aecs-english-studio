@@ -65,6 +65,7 @@
   display: grid;
   grid-template-columns: minmax(0, 0.75fr) minmax(0, 1.25fr);
   column-gap: 16px;
+  align-items: end;
 }
 .entry .auth form > * {
   grid-column: 1/-1;
@@ -83,6 +84,8 @@
   border-color: #cfdcee;
   border-radius: 12px;
   min-height: 48px;
+  height: 48px;
+  box-sizing: border-box;
   color: #102448;
 }
 .entryPassword > div {
