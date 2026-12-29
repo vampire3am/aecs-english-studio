@@ -379,7 +379,6 @@ footer small {
   margin: 16px 0 0;
 }
 .auth input:not([type='checkbox']),
-.auth select,
 .choice {
   display: block;
   margin-top: 7px;
@@ -388,6 +387,17 @@ footer small {
   border: 1px solid #b9cbe2;
   border-radius: 12px;
   background: white;
+  color: var(--ink);
+  font-size: 16px;
+}
+.auth select {
+  display: inline-block;
+  margin-top: 7px;
+  width: 100%;
+  padding: 12px;
+  border: 1px solid #b9cbe2;
+  border-radius: 12px;
+  background-color: white;
   color: var(--ink);
   font-size: 16px;
 }

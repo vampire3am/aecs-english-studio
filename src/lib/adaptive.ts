@@ -82,13 +82,24 @@ export async function newQuestion(student: number, q: Item) {
       : {}),
   });
   const difficulty: Record<string, string> = {
-    A1: 'Only familiar concrete words and short present-tense sentences. Reading 30–55 words. Test one explicit fact. Writing 2-4 sentences. Simple introductions for speaking.',
-    A2: 'Use simple connected exchanges, past and future plans. Reading 65–100 words. Test practical details.',
-    B1: 'Use connected everyday narrative. Reading 120–170 words. Test purpose and cause.',
-    B2: 'Use authentic viewpoint contrasts, paraphrase and inference. Reading 180–240 words.',
-    C1: 'Use nuanced argument and tacit assumptions. Reading 250–320 words. Ask about implicit stance or rhetorical purpose.',
-    C2: 'Use idiomatic, sophisticated but natural prose, ambiguity, irony and subtle shifts of register. For reading include an original 330–430 word passage and require inference across paragraphs about an implicit assumption or rhetorical effect. Plausible distractors must reflect close misreadings. Listening uses densely argued commentary of 120–150 words. Speaking requires a defended synthesis and rebuttal. Writing must reconcile competing viewpoints for a specific audience in 280–340 words. Never use trivial fact lookup or beginner vocabulary tasks.',
+    A1: 'Only familiar concrete words and short present-tense sentences. Reading 35–60 words. Test one explicit fact. Writing 2-4 sentences. Simple introductions for speaking.',
+    A2: 'Use simple connected exchanges, past and future plans. Reading 70–105 words. Test practical details and cause.',
+    B1: 'Use connected everyday narrative and workplace/study contexts. Reading 130–180 words. Test purpose, contrast and inference.',
+    B2: 'Use authentic viewpoint contrasts, paraphrase, modal deduction and inference. Reading 190–250 words. Distractors must be plausible.',
+    C1: 'Use nuanced academic argument, tacit assumptions, hedged claims, participle/inversion structures and formal collocations. Reading 260–330 words. Test implicit stance, rhetorical purpose or indirect inference; distractors must paraphrase ideas in the passage rather than using obvious errors. Listening 110–145 words with speaker qualification or self-correction.',
+    C2: 'STRICT MASTERY LEVEL (C2 Proficiency): Use dense, sophisticated academic, policy or literary prose featuring ambiguity, irony, hedged concession, fronting/inversion, cleft structures and subtle shifts of register. NEVER generate elementary trivia, simple present/past drills or transparent distractors. Reading: write an original 340–440 word passage and require cross-paragraph inference about an unstated presupposition, authorial reservation or rhetorical effect; every distractor must echo concepts from the text through a subtle misreading or unwarranted extrapolation. Listening: write a 130–170 word analytical seminar or policy commentary with qualified disagreement where the answer is implied rather than stated verbatim next to the question keyword. Reorder: require cohesive discourse chains (anaphoric reference, lexical substitution, concessive linkers) with zero obvious time-order giveaways. Writing/Speaking: require a defended synthesis reconciling competing viewpoints in formal register (280–340 words for writing; nuanced rebuttal for speaking).',
   };
+  const examRigor: Record<string, string> = {
+    'IELTS Academic': difficulty.C2,
+    'IELTS General': difficulty.C1,
+    'PTE Academic': difficulty.C1,
+    'TOEFL iBT': difficulty.C2,
+    DET: difficulty.B2,
+  };
+  const rigorText =
+    q.path === 'CEFR' || q.path === 'General English'
+      ? difficulty[q.level] || difficulty.B2
+      : examRigor[q.path] || difficulty[q.level] || difficulty.C1;
   const task = {
     id: q.id,
     skill: q.skill,
@@ -101,12 +112,12 @@ export async function newQuestion(student: number, q: Item) {
     mode,
     choiceCount: q.options?.length,
   };
-  for (let pass = 0; pass < 2; pass++) {
+  for (let pass = 0; pass < 3; pass++) {
     const promptData =
       'Design ONE new English learning activity. Output JSON only. Never reuse a recent passage, scenario or question. Keep the selected topic, task format, exam pathway and CEFR level. No answer or revealing hint in prompt or tip. Check solvability and correctness. For personal topics explicitly require fictional details. Never ask for real names or contact information. ' +
-      (q.path === 'CEFR' || q.path === 'General English'
-        ? ' Difficulty constraints for this skill: ' + (difficulty[q.level] || '') + ' '
-        : '') +
+      'Difficulty and rigor requirements: ' +
+      rigorText +
+      ' ' +
       (reading
         ? 'Put only the reading text in passage. The prompt must be one explicit comprehension question ending with a question mark. Never put the question in passage. '
         : '') +
@@ -171,21 +182,43 @@ export async function newQuestion(student: number, q: Item) {
         explanation: text.optional(),
       })
       .parse(out);
-    if (reading && (!passage || !question.endsWith('?') || question.length > 450)) continue;
-    const prompt = reading ? passage + '\n\n' + question : question;
+    if (reading && (!passage || question.length > 650)) continue;
+    const cleanQuestion =
+      reading && !question.endsWith('?') ? question.replace(/[.!]+$/, '') + '?' : question;
+    let prompt = reading ? passage + '\n\n' + cleanQuestion : cleanQuestion;
+    if (q.type === 'Read aloud' && !/“[^”]+”/.test(prompt)) {
+      const straight = prompt.match(/"([^"]{10,220})"/);
+      if (straight) prompt = prompt.replace(straight[0], `“${straight[1]}”`);
+      else if (pass < 2) continue;
+      else prompt = `${prompt}\n\n“${prompt.replace(/\s+/g, ' ').slice(0, 110)}”`;
+    }
+    const mappedAnswers =
+      choices && answers
+        ? answers.map((a) => choices.find((c) => normalize(c) === normalize(a)) ?? a)
+        : answers;
     const answer =
-      mode === 'order' ? choices?.join('|') : mode === 'transcribe' ? script : answers?.join('|');
+      mode === 'order'
+        ? choices?.join('|')
+        : mode === 'transcribe'
+          ? script
+          : mappedAnswers?.join('|');
     if (
       choices &&
       (new Set(choices.map(normalize)).size !== choices.length ||
-        answers?.some((a) => !choices.includes(a)))
+        mappedAnswers?.some((a) => !choices.includes(a)))
     )
       continue;
-    if (answers && new Set(answers.map(normalize)).size !== answers.length) continue;
+    if (mappedAnswers && new Set(mappedAnswers.map(normalize)).size !== mappedAnswers.length)
+      continue;
     if (table?.some((row) => row.length !== table[0].length)) continue;
-    if (q.type === 'Read aloud' && !/“[^”]+”/.test(prompt)) continue;
     if (script && normalize(prompt).includes(normalize(script))) continue;
-    if (script && mode === 'short' && answer && !normalize(script).includes(normalize(answer)))
+    if (
+      pass < 2 &&
+      script &&
+      mode === 'short' &&
+      answer &&
+      !normalize(script).includes(normalize(answer))
+    )
       continue;
     const content = script || (mode === 'order' ? answer : undefined) || prompt;
     const fingerprint = createHash('sha256').update(normalize(content)).digest('hex');
