@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { ArrowRight, ArrowUpRight } from 'lucide-react';
 import { Header, Footer } from './Site';
+import { KineticText } from './KineticText';
 export function PublicPage({ children }: { children: React.ReactNode }) {
   return (
     <>
@@ -11,7 +12,7 @@ export function PublicPage({ children }: { children: React.ReactNode }) {
           <div className="wrap">
             <div>
               <span className="stamp">Your next lesson</span>
-              <h2>Ready to get started?</h2>
+              <KineticText as="h2" text="Ready to get started?" />
               <p>Choose a goal and turn it into a week of practice.</p>
             </div>
             <Link className="primary" href="/learn/plan">

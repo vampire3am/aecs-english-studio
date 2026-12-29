@@ -2,6 +2,7 @@
 import { useState } from 'react';
 import { BookOpen, Headphones, Mic, PenLine, Check, RotateCcw } from 'lucide-react';
 import Link from 'next/link';
+import { KineticText } from './KineticText';
 const demos = [
   {
     title: 'Reading',
@@ -55,7 +56,7 @@ export default function Trial({ start = 0 }: { start?: number }) {
       <div className="wrap sampleGrid">
         <div>
           <span className="stamp">Interactive lesson</span>
-          <h2>Try a little English.</h2>
+          <KineticText as="h2" text="Try a little English." />
           <p>Pick a skill and get feedback right here. This sample stays on this page.</p>
           <div className="switches">
             {demos.map(({ title, icon: Icon }, i) => (

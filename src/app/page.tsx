@@ -15,6 +15,8 @@ import Trial from '@/components/Trial';
 import { PublicPage } from '@/components/PublicStudio';
 import { WebGLHero } from '@/components/WebGLHero';
 import { KineticText } from '@/components/KineticText';
+import { HeroGlassStage } from '@/components/HeroGlassStage';
+import { AnswerButton } from '@/components/AnswerButton';
 
 const paths = [
   {
@@ -88,41 +90,31 @@ export default function Home() {
   return (
     <PublicPage>
       <div className="landingRoot">
-        {/* 12-Column Daylight WebGL Hero */}
+        {/* 12-Column Daylight WebGL Hero: One Big Line, Paper Plane, 3D Staggered Glass, One Button */}
         <section className="heroDay">
           <WebGLHero />
           <div className="wrap grid12 heroGrid">
-            <div className="colSpan7 heroCopy">
-              <span className="quietLabel">AECS English Studio</span>
-              <KineticText text="Master English" accent="on your terms." />
+            <div className="colSpan12 heroHeadlineRow">
+              <KineticText
+                as="h1"
+                text="Master English,"
+                accent="on your terms."
+                singleLine
+              />
+            </div>
+
+            <div className="colSpan5 heroCopy">
               <p className="leadCopy">
-                Unlimited server-graded practice, natural voice coaching, and A1–C2 exam readiness in
-                one quiet studio.
+                Unlimited server-graded practice, natural voice coaching, and A1–C2 exam readiness
+                in one quiet studio.
               </p>
               <div className="heroAction">
-                <Link className="btnAnswer" href="/learn/plan">
-                  <span>Start practising</span>
-                  <ArrowRight className="btnArrow" size={18} />
-                </Link>
+                <AnswerButton href="/learn/plan" label="Start practising" />
               </div>
             </div>
 
-            {/* Staggered 3D Glass Cards */}
-            <div className="colSpan5 glassStage" aria-label="Platform highlights">
-              {glassStack.map((card, i) => (
-                <article
-                  key={card.title}
-                  className="glassCard3D"
-                  style={{ '--idx': i } as React.CSSProperties}
-                >
-                  <div className="glassHead">
-                    <span className="glassTag">{card.tag}</span>
-                    <span className="glassStat">{card.stat}</span>
-                  </div>
-                  <h3>{card.title}</h3>
-                  <p>{card.detail}</p>
-                </article>
-              ))}
+            <div className="colSpan7">
+              <HeroGlassStage cards={glassStack} />
             </div>
           </div>
         </section>
@@ -144,9 +136,9 @@ export default function Home() {
         {/* 12-column Pathways */}
         <section className="wrap sectionBlock scrollReveal" id="paths">
           <div className="grid12 sectionHeader">
-            <div className="colSpan6">
+            <div className="colSpan8">
               <span className="quietLabel">Learning pathways</span>
-              <h2>Where do you want to go?</h2>
+              <KineticText as="h2" text="Where do you want to go?" />
             </div>
           </div>
           <div className="grid12 cardsGrid">
@@ -174,7 +166,7 @@ export default function Home() {
           <div className="grid12 alignStart">
             <div className="colSpan5">
               <span className="quietLabel">Inside the studio</span>
-              <h2>Make practice a daily habit.</h2>
+              <KineticText as="h2" text="Make practice a daily habit." />
               <Link className="quietLink" href="/learn/plan">
                 <span>Create a study plan</span>
                 <ArrowRight className="btnArrow" size={16} />
@@ -210,19 +202,19 @@ export default function Home() {
           </div>
         </section>
 
-        {/* 12-column Voice Showcase (Daylight quiet tone) */}
+        {/* 12-column Voice Showcase */}
         <section className="voiceBand scrollReveal">
           <div className="wrap grid12 alignCenter">
             <div className="colSpan6">
               <span className="quietLabel">Pronunciation practice</span>
-              <h2>Hear the difference.</h2>
+              <KineticText as="h2" text="Hear the difference." />
               <p>
                 Listen to a natural model word, compare syllables, and practise in the read-aloud
                 studio with Gemini acoustic analysis.
               </p>
-              <Link className="btnAnswer" href="/learn/practice?item=open4">
+              <Link className="quietLink" href="/learn/practice?item=open4">
                 <span>Practise speaking</span>
-                <ArrowRight className="btnArrow" size={18} />
+                <ArrowRight className="btnArrow" size={16} />
               </Link>
             </div>
             <div className="colSpan6">
@@ -254,7 +246,7 @@ export default function Home() {
           <div className="grid12 alignStart">
             <div className="colSpan4">
               <span className="quietLabel">Questions</span>
-              <h2>Before you begin.</h2>
+              <KineticText as="h2" text="Before you begin." />
             </div>
             <div className="colSpan8 faqList">
               {questions.map(([q, a]) => (
