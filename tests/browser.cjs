@@ -493,9 +493,16 @@ async function main() {
     await p.getByRole('timer').waitFor();
     console.log('Mock microphone, ordering, tutor, word recall and timed writing passed');
     await p.goto(url + '/learn/exams?path=IELTS%20Academic&preset=full');
-    let interrupted = false;
+    let interrupted = false,
+      lost = false;
     await p.route('**/api/academic', async (r) => {
       const b = r.request().postDataJSON();
+      if (b.action === 'prepare' && b.revision === 1 && !lost) {
+        lost = true;
+        const delivered = await r.fetch();
+        assert.equal(delivered.status(), 200);
+        return r.abort('failed');
+      }
       if (b.action === 'prepare' && b.revision === 2 && !interrupted) {
         interrupted = true;
         return r.fulfill({ status: 422, json: { error: 'Incomplete part' } });
@@ -523,6 +530,8 @@ async function main() {
       .getByText(/Your answer/)
       .first()
       .waitFor();
+    assert.equal(lost, true);
+    assert.equal(interrupted, true);
     console.log('Full mock timers, 9 parts and review passed');
     await p.goto(url + '/account');
     await p.getByRole('button', { name: 'Sign out', exact: true }).click();

@@ -1,5 +1,6 @@
-export async function post<T>(body: unknown, path = 'journey'): Promise<T> {
+export async function post<T>(body: unknown, path = 'journey', signal?: AbortSignal): Promise<T> {
   const r = await fetch('/api/' + path, {
+    signal,
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),

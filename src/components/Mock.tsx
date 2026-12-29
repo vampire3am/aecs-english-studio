@@ -5,7 +5,8 @@ import { sections, durations, overall, boundaries, type View } from '@/data/mock
 import Link from 'next/link';
 import StudioHeader from './StudioHeader';
 import { useRouter } from 'next/navigation';
-const api = (data: object) => post<View & { script?: string }>(data, 'academic');
+const api = (data: object) =>
+  post<View & { script?: string }>(data, 'academic', AbortSignal.timeout(115000));
 export default function Mock({
   attempts,
 }: {
@@ -44,7 +45,18 @@ export default function Mock({
         try {
           paper = await api(request);
         } catch (e) {
-          const status = (e as { status?: number }).status;
+          let status = (e as { status?: number }).status;
+          // A lost response can still mean the database committed the part.
+          if (!status || [409, 502, 504].includes(status)) {
+            const stored = await api({ action: 'load', key: paper.key });
+            if (stored.revision > paper.revision) {
+              paper = stored;
+              set(paper);
+              retries = 0;
+              continue;
+            }
+            if (!status || status === 504) status = 503;
+          }
           if (
             !(e instanceof Error) ||
             !status ||
