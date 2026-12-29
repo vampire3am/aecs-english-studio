@@ -58,12 +58,14 @@ async function renderPage({ searchParams }: Props) {
     ),
   );
   return (
-    <LearnDashboard
-      initialTab={tab}
-      initialStudent={row}
-      initialGrammarProgress={gp}
-      initialCompletedBookSlugs={completed.map((b) => b.slug)}
-    />
+    <Workspace>
+      <LearnDashboard
+        initialTab={tab}
+        initialStudent={row}
+        initialGrammarProgress={gp}
+        initialCompletedBookSlugs={completed.map((b) => b.slug)}
+      />
+    </Workspace>
   );
 }
 export default function Learn(props: Props) {

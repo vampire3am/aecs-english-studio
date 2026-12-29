@@ -30,6 +30,12 @@ textarea,
 select {
   caret-color: #ea6a1b;
 }
+select {
+  overflow-wrap: normal;
+  word-break: normal;
+  white-space: nowrap;
+  line-height: 1.35;
+}
 
 a {
   text-underline-offset: 3px;

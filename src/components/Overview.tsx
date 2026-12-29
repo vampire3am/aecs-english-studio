@@ -165,7 +165,7 @@ export default function Overview({
                     : 'Suggested activities'}
               </h2>
               <Link href={progress ? '/history' : '/learn/plan'}>
-                {progress ? 'Full history' : d.configured ? 'This week' : 'Set up my plan'} →
+                {`${progress ? 'Full history' : d.configured ? 'This week' : 'Set up my plan'} →`}
               </Link>
             </div>
             {progress ? (
@@ -186,9 +186,11 @@ export default function Overview({
             ) : (
               <>
                 <Tasks
-                  tasks={d.plan.filter(
-                    (t) => t.day === now || (t.day < now && t.state === 'Planned'),
-                  )}
+                  tasks={d.plan.filter((t) => {
+                    if (!(t.day === now || (t.day < now && t.state === 'Planned'))) return false;
+                    if (!d.errors && next && tasks.length > 1 && t.uid === next.uid) return false;
+                    return true;
+                  })}
                 />
                 {!tasks.length && <p>No outstanding activities today.</p>}
                 {tasks.some((t) =>

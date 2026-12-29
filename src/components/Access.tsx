@@ -232,17 +232,22 @@ export default function Access({
         <>
           {!profile?.verified && (
             <p>
-              <button disabled={busy} onClick={() => run('send')}>
+              <button
+                type="button"
+                className="quiet"
+                disabled={busy}
+                onClick={() => run('send')}
+              >
                 Send verification email
               </button>
             </p>
           )}
-          <p>
+          <div className="en-row accountActions">
             <button type="button" className="quiet" disabled={busy} onClick={() => run('logout')}>
               Sign out
             </button>
             <Link href="/recover">Reset password</Link>
-          </p>
+          </div>
           <div className="actionStrip">
             <Link href="/learn/plan">Learning goals →</Link>
             <Link href="/privacy">Privacy →</Link>

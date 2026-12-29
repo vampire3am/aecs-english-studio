@@ -204,7 +204,7 @@ export function Tutor({
             notebook.
           </p>
           <Link className="go" href={next ? destination(next.ref) : '/learn/plan'}>
-            {next ? 'Continue · ' + next.name : 'Open study plan'} →
+            {`${next ? 'Continue · ' + next.name : 'Open study plan'} →`}
           </Link>
         </section>
       )}
@@ -284,7 +284,7 @@ export function Plan({ data: d }: { data: Panel }) {
           </small>
           <AudioResult report={d.audio.report} />
           <Link className="go" href={destination(d.audio.ref)}>
-            {d.audio.due ? 'Retry recording' : 'Read again'} →
+            {`${d.audio.due ? 'Retry recording' : 'Read again'} →`}
           </Link>
         </section>
       )}
