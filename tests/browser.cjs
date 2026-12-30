@@ -321,6 +321,13 @@ async function main() {
           await p.getByText('Weekly plan saved.').waitFor();
           await p.locator('.weekMeter a').first().waitFor();
           assert.equal(await p.locator('.weekMeter a').count(), 5);
+          await p.locator('.jGoal').waitFor();
+          await p.getByRole('button', { name: 'Course map', exact: true }).click();
+          assert.equal(await p.locator('.jMap a').count(), 6);
+          assert.equal(await p.locator('.jMap a').last().getAttribute('href'), '/learn/course?level=C2');
+          await p.getByRole('button', { name: 'Study plan', exact: true }).click();
+          assert.equal(await p.locator('[name=target]').inputValue(), 'IELTS 7');
+          await p.getByRole('button', { name: 'This week', exact: true }).click();
           await p.locator('.weekMeter a').last().click();
           assert.equal(await p.locator('.daySheet').count(), 1);
           await p.locator('.weekMeter a').first().click();

@@ -1,4 +1,7 @@
 'use client';
+import Insight from './Insight';
+import { SlidersHorizontal, ArrowUpRight, Route, Target } from 'lucide-react';
+import './Journey.css';
 import Dictate from './Dictate';
 import { Sparkles, Send } from 'lucide-react';
 import { SkillIcon } from './SkillIcon';
@@ -261,31 +264,394 @@ export function Plan({ data: d }: { data: Panel }) {
       </select>
     </label>
   );
+
+  const [view, switchView] = useState(d.configured ? 'This week' : 'Study plan');
+  const current = today();
+  const elapsed = Math.floor(d.todaySeconds / 60);
+  const percent = Math.min(100, Math.floor((d.todaySeconds * 100) / Math.max(60, g.minutes * 60)));
+  const history = d.plan.filter((t) => t.day < current && t.state === 'Done');
+  const coach = d.plan.some(
+    (t) =>
+      t.state === 'Planned' &&
+      t.day <= current &&
+      d.stats.some((m) => t.skill.includes(m.skill) && (m.total || m.graded)),
+  );
+  const dateLabel = (day: string) =>
+    new Date(day + 'T00:00:00Z').toLocaleDateString('en-GB', {
+      day: 'numeric',
+      month: 'short',
+      timeZone: 'UTC',
+    });
   return (
-    <>
-      <section className="skyPanel planIntro">
-        <span className="sectionKicker">My Journey</span>
-        <h1>{d.configured ? 'My Study Plan' : 'Let’s build your plan'}</h1>
-        <p>
-          {d.configured
-            ? g.path +
-              ' · ' +
-              g.level +
-              (g.target ? ' → ' + g.target : '') +
-              ' · ' +
-              g.weak +
-              ' · ' +
-              g.minutes +
-              ' min a day · ' +
-              g.days +
-              ' days a week'
-            : 'Choose your goal and the time you have. We’ll organise your week.'}
-        </p>
-      </section>
-      {!d.configured && (
-        <div className="actionStrip">
-          <Link href="/lab">Check my starting level →</Link>
-          <Link href="/learn/centre">Connect my centre →</Link>
+    <div className="journeyView">
+      <div className="jTitle">
+        <div>
+          <h1>My Journey</h1>
+          <p>
+            {d.configured
+              ? [
+                  g.path,
+                  g.level + (g.target ? ' → ' + g.target : ''),
+                  g.minutes + ' min a day',
+                  g.days + ' days a week',
+                ].join(' · ')
+              : 'Choose your goal and the time you have. We’ll organise your week.'}
+          </p>
+        </div>
+        {view !== 'Study plan' && (
+          <button className="quiet" onClick={() => switchView('Study plan')}>
+            <SlidersHorizontal size={16} /> Adjust goal
+          </button>
+        )}
+      </div>
+      <div className="jNav" role="group" aria-label="Journey views">
+        {['This week', 'Course map', 'Study plan'].map((v) => (
+          <button key={v} aria-pressed={view === v} onClick={() => switchView(v)}>
+            {v}
+          </button>
+        ))}
+      </div>
+      {status}
+      {view === 'Course map' ? (
+        <div className="jMap">
+          {bands.map((level, i) => (
+            <Link className="box" key={level} href={'/learn/course?level=' + level}>
+              <span>
+                <Route size={18} />
+                {d.configured && level === g.level ? 'Your level' : level}
+              </span>
+              <h2>
+                {level} ·{' '}
+                {
+                  [
+                    'Starter',
+                    'Elementary',
+                    'Intermediate',
+                    'Upper intermediate',
+                    'Advanced',
+                    'Proficient',
+                  ][i]
+                }
+              </h2>
+              <p>
+                {
+                  [
+                    'Introduce yourself',
+                    'Handle daily tasks',
+                    'Explain opinions',
+                    'Compare different views',
+                    'Develop an argument',
+                    'Interpret nuance',
+                  ][i]
+                }
+              </p>
+              <b>
+                Start {level} <ArrowUpRight size={16} />
+              </b>
+            </Link>
+          ))}
+        </div>
+      ) : view === 'Study plan' ? (
+        <section className="box planner">
+          <h2>{d.configured ? 'Edit plan' : 'Build your first week'}</h2>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!stage) {
+                set(1);
+                return;
+              }
+              run({ action: 'plan', ...Object.fromEntries(new FormData(e.currentTarget)) }, () => {
+                pickDay('');
+                set(0);
+                switchView('This week');
+              });
+            }}
+          >
+            <div className="planSteps" aria-live="polite">
+              <span data-active={!stage}>01 &nbsp; Your goal</span>
+              <span data-active={!!stage}>02 &nbsp; Daily routine</span>
+            </div>
+            <div className="goalGrid" hidden={!!stage}>
+              {select('path', 'Learning pathway', exams)}
+              {select('level', 'Current estimated level', bands)}
+              <label>
+                Target level or exam score
+                <input
+                  placeholder="For example, B2 or IELTS 7"
+                  name="target"
+                  maxLength={80}
+                  defaultValue={g.target}
+                />
+              </label>
+              <label>
+                Exam date (optional)
+                <input
+                  type="date"
+                  name="date"
+                  min={today()}
+                  defaultValue={g.date >= today() ? g.date : ''}
+                />
+              </label>
+              <button
+                type="button"
+                className="btn"
+                onClick={(e) => {
+                  if (e.currentTarget.form?.reportValidity()) set(1);
+                }}
+              >
+                Continue →
+              </button>
+            </div>
+            <div hidden={!stage} className="paceGrid">
+              <div className="en-split">
+                {select('strong', 'Strongest skill', skills)}
+                {select('weak', 'Focus', ['All skills', ...skills])}
+              </div>
+              {(
+                [
+                  ['minutes', 'Minutes per day', 180],
+                  ['days', 'Days per week', 7],
+                  ['words', 'Daily word goal', 50],
+                ] as const
+              ).map(([name, label, max]) => (
+                <label key={name}>
+                  {label}
+                  <input
+                    required
+                    name={name}
+                    type="number"
+                    min={name === 'minutes' ? 5 : 1}
+                    max={max}
+                    onChange={(e) => {
+                      if (name === 'minutes') changeMinutes(Number(e.target.value));
+                      if (name === 'days') changeDays(Number(e.target.value));
+                    }}
+                    defaultValue={g[name]}
+                  />
+                </label>
+              ))}
+              <div className="paceNote">
+                <b>
+                  {days >= 1 && days <= 7 && minutes >= 5 && minutes <= 180
+                    ? minutes * days + ' minutes per week'
+                    : 'Check your schedule'}
+                </b>
+                <p>
+                  Calendar days use UTC. A new plan replaces your schedule from today and keeps your
+                  results.
+                </p>
+              </div>
+              <div className="en-row">
+                <button type="button" className="quiet" onClick={() => set(0)}>
+                  Back
+                </button>
+                <button disabled={busy} className="btn">
+                  Generate week
+                </button>
+              </div>
+            </div>
+          </form>
+
+          <div className="actionStrip">
+            <Link href="/lab">Check my starting level →</Link>
+            <Link href="/learn/centre">Connect my centre →</Link>
+          </div>
+        </section>
+      ) : (
+        <div className="jLayout">
+          <div className="jStack">
+            {!dates.length ? (
+              <section className="box">
+                <h2>Plan your first week</h2>
+                <p>Choose a pathway and set a daily goal to see your activities here.</p>
+                <button className="btn" onClick={() => switchView('Study plan')}>
+                  Build a study plan
+                </button>
+              </section>
+            ) : (
+              <>
+                <section className="box jWeek">
+                  <div className="jBetween">
+                    <h2>
+                      {dateLabel(dates[0])} – {dateLabel(dates[dates.length - 1])}
+                    </h2>
+                    <small>
+                      {done} of {d.plan.length} done
+                    </small>
+                  </div>
+                  <div className="weekMeter jDays">
+                    {dates.map((day) => {
+                      const tasks = d.plan.filter((t) => t.day === day);
+                      return (
+                        <a
+                          key={day}
+                          href={'#day-' + day}
+                          aria-current={day === selected ? 'date' : undefined}
+                          onClick={(e) => {
+                            e.preventDefault();
+                            pickDay(day);
+                          }}
+                        >
+                          <small>
+                            {day === current
+                              ? 'Today'
+                              : new Date(day + 'T00:00:00Z').toLocaleDateString('en-GB', {
+                                  weekday: 'short',
+                                  timeZone: 'UTC',
+                                })}
+                          </small>
+                          <b>{Number(day.slice(-2))}</b>
+                          <small>
+                            {tasks.filter((t) => t.state === 'Done').length}/{tasks.length}
+                          </small>
+                        </a>
+                      );
+                    })}
+                  </div>
+                </section>
+                {dates
+                  .filter((day) => day === selected)
+                  .map((day) => (
+                    <section className="box calendarDay daySheet" id={'day-' + day} key={day}>
+                      <h2>
+                        {day === today() ? 'Today · ' : ''}
+                        {new Date(day + 'T00:00:00Z').toLocaleDateString('en-GB', {
+                          weekday: 'long',
+                          day: 'numeric',
+                          month: 'short',
+                          timeZone: 'UTC',
+                        })}{' '}
+                        <small>
+                          {d.plan
+                            .filter((t) => t.day === day && t.state !== 'Skipped')
+                            .reduce((sum, t) => sum + t.minutes, 0)}{' '}
+                          min
+                        </small>
+                      </h2>
+                      {d.plan
+                        .filter((t) => t.day === day)
+                        .map((t) => (
+                          <div
+                            className="agendaTask"
+                            data-skill={skills.find((skill) => t.skill.includes(skill))}
+                            key={t.uid}
+                          >
+                            <Tasks tasks={[t]} />
+                            {t.state !== 'Done' && (
+                              <details>
+                                <summary aria-label={'Manage ' + t.name}>•••</summary>
+                                <form
+                                  className="en-row"
+                                  onSubmit={(e) => {
+                                    e.preventDefault();
+                                    run({
+                                      action: 'change',
+                                      uid: t.uid,
+                                      state: 'Planned',
+                                      day: new FormData(e.currentTarget).get('day'),
+                                    });
+                                  }}
+                                >
+                                  <label>
+                                    Move to
+                                    <input
+                                      name="day"
+                                      type="date"
+                                      min={today()}
+                                      defaultValue={day < today() ? today() : day}
+                                      required
+                                    />
+                                  </label>
+                                  <button disabled={busy} className="quiet">
+                                    Reschedule
+                                  </button>
+                                  {t.state === 'Planned' && (
+                                    <button
+                                      disabled={busy}
+                                      type="button"
+                                      className="quiet"
+                                      onClick={() =>
+                                        run({ action: 'change', uid: t.uid, day, state: 'Skipped' })
+                                      }
+                                    >
+                                      Skip
+                                    </button>
+                                  )}
+                                </form>
+                              </details>
+                            )}
+                          </div>
+                        ))}
+                    </section>
+                  ))}
+
+                {history.length > 0 && (
+                  <section className="box">
+                    <h2>Earlier this week</h2>
+                    {history.map((t) => (
+                      <div key={t.uid} className="jBetween">
+                        <span>{t.name}</span>
+                        <small>{dateLabel(t.day)}</small>
+                      </div>
+                    ))}
+                  </section>
+                )}
+              </>
+            )}
+          </div>
+          <div className="jStack">
+            {d.configured && (
+              <section className="box jGoal">
+                <h2>
+                  <Target size={19} /> Daily goal
+                </h2>
+                <div className="jRing">
+                  <svg viewBox="0 0 120 120" aria-hidden="true">
+                    <circle cx="60" cy="60" r="54" />
+                    <circle
+                      cx="60"
+                      cy="60"
+                      r="54"
+                      pathLength="100"
+                      strokeDasharray={percent + ' 100'}
+                    />
+                  </svg>
+                  <strong>{elapsed}</strong>
+                  <small>of {g.minutes} min</small>
+                </div>
+                <div className="jBetween">
+                  <span>Weekly activities</span>
+                  <b>
+                    {done}/{d.plan.length}
+                  </b>
+                </div>
+                <progress
+                  aria-label="Weekly activities completed"
+                  value={done}
+                  max={d.plan.length || 1}
+                />
+                <Link href="/learn/progress">View progress →</Link>
+              </section>
+            )}
+            <section className="box jCoach">
+              <h2>
+                <Sparkles size={19} /> Tutor insight
+              </h2>
+              {coach ? (
+                <Insight />
+              ) : (
+                <>
+                  <p>
+                    {d.weak
+                      ? 'Your recent results suggest working on ' + d.weak + '.'
+                      : 'Complete a graded activity to get a recommendation based on your answers.'}
+                  </p>
+                  <Link href="/learn/tutor">Talk to your tutor →</Link>
+                </>
+              )}
+            </section>
+          </div>
         </div>
       )}
       {d.audio && (
@@ -299,217 +665,7 @@ export function Plan({ data: d }: { data: Panel }) {
           </Link>
         </section>
       )}
-      <details className="box planner" open={!d.configured}>
-        <summary>{d.configured ? 'Edit plan' : 'Build your first week'}</summary>
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (!stage) {
-              set(1);
-              return;
-            }
-            run({ action: 'plan', ...Object.fromEntries(new FormData(e.currentTarget)) });
-          }}
-        >
-          <div className="planSteps" aria-live="polite">
-            <span data-active={!stage}>01 &nbsp; Your goal</span>
-            <span data-active={!!stage}>02 &nbsp; Daily routine</span>
-          </div>
-          <div className="goalGrid" hidden={!!stage}>
-            {select('path', 'Learning pathway', exams)}
-            {select('level', 'Current estimated level', bands)}
-            <label>
-              Target level or exam score
-              <input
-                placeholder="For example, B2 or IELTS 7"
-                name="target"
-                maxLength={80}
-                defaultValue={g.target}
-              />
-            </label>
-            <label>
-              Exam date (optional)
-              <input
-                type="date"
-                name="date"
-                min={today()}
-                defaultValue={g.date >= today() ? g.date : ''}
-              />
-            </label>
-            <button
-              type="button"
-              className="btn"
-              onClick={(e) => {
-                if (e.currentTarget.form?.reportValidity()) set(1);
-              }}
-            >
-              Continue →
-            </button>
-          </div>
-          <div hidden={!stage} className="paceGrid">
-            <div className="en-split">
-              {select('strong', 'Strongest skill', skills)}
-              {select('weak', 'Focus', ['All skills', ...skills])}
-            </div>
-            {(
-              [
-                ['minutes', 'Minutes per day', 180],
-                ['days', 'Days per week', 7],
-                ['words', 'Daily word goal', 50],
-              ] as const
-            ).map(([name, label, max]) => (
-              <label key={name}>
-                {label}
-                <input
-                  required
-                  name={name}
-                  type="number"
-                  min={name === 'minutes' ? 5 : 1}
-                  max={max}
-                  onChange={(e) => {
-                    if (name === 'minutes') changeMinutes(Number(e.target.value));
-                    if (name === 'days') changeDays(Number(e.target.value));
-                  }}
-                  defaultValue={g[name]}
-                />
-              </label>
-            ))}
-            <div className="paceNote">
-              <b>
-                {days >= 1 && days <= 7 && minutes >= 5 && minutes <= 180
-                  ? minutes * days + ' minutes per week'
-                  : 'Check your schedule'}
-              </b>
-              <p>
-                Calendar days use UTC. A new plan replaces your schedule from today and keeps your
-                results.
-              </p>
-            </div>
-            <div className="en-row">
-              <button type="button" className="quiet" onClick={() => set(0)}>
-                Back
-              </button>
-              <button disabled={busy} className="btn">
-                Generate week
-              </button>
-            </div>
-          </div>
-        </form>
-      </details>
-      {status}
-      {d.configured && (
-        <>
-          <div className="weekMeter agenda">
-            <h2>
-              {done} of {d.plan.length} activities completed
-            </h2>
-            <progress
-              max={d.plan.length || 1}
-              value={done}
-              aria-label="Weekly activities completed"
-            />
-            <div>
-              {dates.map((day) => {
-                const tasks = d.plan.filter((t) => t.day === day);
-                return (
-                  <a
-                    key={day}
-                    href={'#day-' + day}
-                    onClick={(e) => {
-                      e.preventDefault();
-                      pickDay(day);
-                    }}
-                    aria-current={day === selected ? 'true' : undefined}
-                  >
-                    <b>
-                      {new Date(day + 'T00:00:00Z').toLocaleDateString('en-GB', {
-                        weekday: 'short',
-                        day: 'numeric',
-                        timeZone: 'UTC',
-                      })}
-                    </b>
-                    <small>
-                      {tasks.filter((t) => t.state === 'Done').length}/{tasks.length} done
-                    </small>
-                  </a>
-                );
-              })}
-            </div>
-          </div>
-          {dates
-            .filter((day) => day === selected)
-            .map((day) => (
-              <section className="box calendarDay daySheet" id={'day-' + day} key={day}>
-                <h2>
-                  {day === today() ? 'Today · ' : ''}
-                  {new Date(day + 'T00:00:00Z').toLocaleDateString('en-GB', {
-                    weekday: 'long',
-                    day: 'numeric',
-                    month: 'short',
-                    timeZone: 'UTC',
-                  })}{' '}
-                  <small>
-                    {d.plan
-                      .filter((t) => t.day === day && t.state !== 'Skipped')
-                      .reduce((sum, t) => sum + t.minutes, 0)}{' '}
-                    min
-                  </small>
-                </h2>
-                {d.plan
-                  .filter((t) => t.day === day)
-                  .map((t) => (
-                    <div className="agendaTask" key={t.uid}>
-                      <Tasks tasks={[t]} />
-                      {t.state !== 'Done' && (
-                        <details>
-                          <summary aria-label={'Manage ' + t.name}>•••</summary>
-                          <form
-                            className="en-row"
-                            onSubmit={(e) => {
-                              e.preventDefault();
-                              run({
-                                action: 'change',
-                                uid: t.uid,
-                                state: 'Planned',
-                                day: new FormData(e.currentTarget).get('day'),
-                              });
-                            }}
-                          >
-                            <label>
-                              Move to
-                              <input
-                                name="day"
-                                type="date"
-                                min={today()}
-                                defaultValue={day < today() ? today() : day}
-                                required
-                              />
-                            </label>
-                            <button disabled={busy} className="quiet">
-                              Reschedule
-                            </button>
-                            {t.state === 'Planned' && (
-                              <button
-                                disabled={busy}
-                                type="button"
-                                className="quiet"
-                                onClick={() =>
-                                  run({ action: 'change', uid: t.uid, day, state: 'Skipped' })
-                                }
-                              >
-                                Skip
-                              </button>
-                            )}
-                          </form>
-                        </details>
-                      )}
-                    </div>
-                  ))}
-              </section>
-            ))}
-        </>
-      )}
-    </>
+    </div>
   );
 }
 export function Notebook({

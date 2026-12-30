@@ -1,0 +1,221 @@
+.journeyView,
+.jStack,
+.jLayout,
+.jMap {
+  display: grid;
+  gap: 18px;
+  align-items: start;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+.journeyView :is(.jTitle, .jBetween) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.jTitle {
+  flex-wrap: wrap;
+}
+.jTitle p {
+  margin: 6px 0 0;
+  color: var(--grey);
+}
+.journeyView .jNav {
+  display: flex;
+  gap: 22px;
+  border-bottom: 1px solid var(--edge);
+}
+.journeyView .jNav button {
+  padding: 10px 1px 13px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--grey);
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: none;
+  cursor: pointer;
+}
+.journeyView .jNav button:is([aria-pressed='true'], :hover) {
+  color: var(--mark);
+  border-color: currentColor;
+}
+.journeyView > p:empty {
+  display: none;
+}
+.journeyView .box {
+  padding: 22px;
+  margin: 0;
+  min-width: 0;
+}
+.jLayout {
+  grid-template-columns: minmax(0, 2.25fr) minmax(260px, 1fr);
+}
+.jMap {
+  grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr));
+}
+.jMap .box {
+  display: grid;
+  gap: 12px;
+  color: var(--ink);
+  height: 100%;
+}
+.jMap .box:is(:focus-visible, :hover) {
+  outline: 1px solid var(--accent);
+}
+.jMap .box p {
+  margin: 0;
+  color: var(--grey);
+}
+.journeyView :is(.jGoal, .jCoach) h2,
+.jMap :is(b, span) {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+}
+.jMap :is(b, span),
+.jGoal svg,
+.jCoach svg {
+  color: var(--mark);
+}
+.journeyView .jBetween h2,
+.journeyView .box h2 {
+  margin: 0;
+}
+.journeyView .jBetween small {
+  white-space: nowrap;
+  color: var(--grey);
+}
+.journeyView .jDays {
+  display: flex;
+  gap: 6px;
+  margin: 16px 0 0;
+  overflow: auto;
+}
+.cabin .work .journeyView .jDays a {
+  flex: 1;
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  padding: 10px 2px;
+  background: transparent;
+  border: 1px solid var(--edge);
+  color: var(--ink);
+  border-radius: 12px;
+  text-decoration: none;
+  min-width: 39px;
+}
+.jDays b {
+  font-size: 19px;
+}
+.jDays a small {
+  font-size: 12px;
+  font-weight: 500;
+  color: inherit;
+}
+.cabin .work .journeyView .jDays a:hover {
+  background: var(--pale);
+}
+.cabin .work .journeyView .jDays a[aria-current] {
+  background: var(--accent);
+  color: white;
+  border-color: transparent;
+}
+.journeyView .jRing {
+  position: relative;
+  width: 142px;
+  aspect-ratio: 1;
+  margin: 22px auto;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+}
+.jRing svg {
+  position: absolute;
+  inset: 0;
+  transform: rotate(-90deg);
+  fill: none;
+  stroke: var(--pale);
+  stroke-width: 9;
+}
+.jRing circle + circle {
+  stroke: var(--accent);
+  stroke-linecap: round;
+}
+.jRing strong {
+  font-size: 32px;
+  line-height: 1.2;
+}
+.jGoal progress {
+  display: block;
+  width: 100%;
+  height: 7px;
+  margin: 10px 0 16px;
+  accent-color: var(--accent);
+}
+.cabin .work .journeyView .box.jCoach {
+  background: linear-gradient(115deg, var(--pale), var(--paper));
+}
+.jCoach p {
+  margin: 12px 0;
+  line-height: 1.65;
+  color: var(--grey);
+}
+.journeyView .daySheet h2 {
+  padding-bottom: 14px;
+}
+.journeyView .agendaTask {
+  column-gap: 6px;
+}
+.journeyView .agendaTask summary {
+  padding: 10px 4px;
+}
+.journeyView [data-skill='Speaking'] .routeStop > span {
+  background: #fff0d9;
+  color: #994806;
+}
+.journeyView [data-skill='Listening'] .routeStop > span {
+  background: #daf7ee;
+  color: #006955;
+}
+.journeyView [data-skill='Reading'] .routeStop > span {
+  background: #e2efff;
+  color: #2349a4;
+}
+@media (max-width: 1120px) {
+  .jLayout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .jStack:last-child {
+    grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr));
+  }
+}
+@media (max-width: 620px) {
+  .cabin .work .journeyView .box {
+    padding: 14px;
+  }
+  .journeyView .jNav {
+    gap: 14px;
+  }
+  .journeyView .jNav button {
+    font-size: 13px;
+  }
+  .journeyView .jDays {
+    gap: 3px;
+  }
+  .cabin .work .journeyView .jDays a {
+    min-width: 32px;
+  }
+  .jDays a small {
+    font-size: 10px;
+  }
+  .jDays b {
+    font-size: 16px;
+  }
+  .cabin .work .journeyView .jBetween h2 {
+    font-size: 16px;
+  }
+  .journeyView .jBetween {
+    flex-wrap: wrap;
+  }
+}
