@@ -142,7 +142,7 @@ export async function generate(
         speech ? process.env.AUDIO_USD_PER_MILLION : process.env.AI_BLENDED_USD_PER_MILLION,
       );
       const output = speech
-        ? response.candidates?.[0]?.content?.parts?.[0]?.inlineData?.data
+        ? Buffer.concat((response.candidates?.[0]?.content?.parts||[]).flatMap(p=>p.inlineData?.data?[Buffer.from(p.inlineData.data,'base64')]:[])).toString('base64')
         : response.text;
       if (!output || (!speech && output.length > 60000)) throw Error('Empty response');
       if (!speech) JSON.parse(output);

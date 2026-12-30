@@ -34,7 +34,7 @@ function compress(raw: string, words: number) {
   for (let i = 0; i < samples.length; i += 1152)
     out.push(encoder.encodeBuffer(samples.subarray(i, i + 1152)));
   out.push(encoder.flush());
-  return Buffer.concat(out);
+  return Buffer.concat(out.map(chunk=>Buffer.from(chunk)));
 }
 export async function renderClip(piece: ReturnType<typeof pieces>[number]) {
   const { text, hash } = piece,
@@ -54,6 +54,7 @@ export async function renderClip(piece: ReturnType<typeof pieces>[number]) {
     );
     return mp3;
   } catch (e) {
+    console.warn('clip.failed',e instanceof Error ? e.message.slice(0,95) : 'unknown');
     await db.execute(
       sql`delete from listening_clips where hash=${hash} and lease=${lease} and mp3 is null`,
     );
