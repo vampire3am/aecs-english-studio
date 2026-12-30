@@ -33,6 +33,7 @@ process.on('message', async (m) => {
   }
 });
 const orderedTasks = new Set();
+let noteRetry = true;
 let outage = true;
 let simulateBusy = 2;
 const real = global.fetch;
@@ -115,6 +116,21 @@ global.fetch = async (url, options) => {
     if (input.includes('Design ONE new English learning activity.')) {
       const meta = JSON.parse(JSON.parse(input).contents[0].parts[0].text.split('\n').at(-1));
       const q = require('./fixtures.cjs').find((item) => item.id === meta.task.id);
+      if (q.id === 'listen3' && noteRetry) {
+        noteRetry = false;
+        return Response.json({
+          candidates: [
+            {
+              content: {
+                role: 'model',
+                parts: [{ text: JSON.stringify({ prompt: '', tip: 'Wait for retry.' }) }],
+              },
+              finishReason: 'STOP',
+            },
+          ],
+          usageMetadata: { totalTokenCount: 18 },
+        });
+      }
       // Sentence ordering fingerprints the ordered fragments, not the prompt.
       let choices = q.options;
       if (meta.task.mode === 'order') {
@@ -125,6 +141,12 @@ global.fetch = async (url, options) => {
         }
         orderedTasks.add(q.id);
       }
+      const longC2Padding =
+        q.id === 'listen3'
+          ? ' Although preliminary acoustic readings appeared consistent across successive trials, longitudinal policy reviews emphasized secondary calibration '
+              .repeat(8)
+              .slice(0, 1080)
+          : '';
       generated = {
         word: q.prompt.split('\n').at(-1),
         real: q.answer === 'Yes',
@@ -142,7 +164,7 @@ global.fetch = async (url, options) => {
           q.script &&
           (q.script === q.answer
             ? (q.id.startsWith('dictation2') ? '' : q.id + ' ') + q.script
-            : q.script + ' ' + meta.variation.slice(0, 8)),
+            : longC2Padding + ' ' + q.script + ' ' + meta.variation.slice(0, 8)),
       };
     }
     const answer =

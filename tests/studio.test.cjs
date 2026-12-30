@@ -388,6 +388,9 @@ test('student progress and grading on a disposable database', { timeout: 75000 }
     8,
   );
   assert.ok((await begin('unit1l')).audio.startsWith('data:audio/wav'));
+  const ieltsNote = await begin('listen3');
+  assert.ok(ieltsNote.audio.startsWith('data:audio/wav') && !ieltsNote.script);
+  assert.equal((await finish(ieltsNote, 'gallery')).correct, 1);
   const listening = await begin('unit0l');
   assert.ok(listening.audio && !listening.script);
   assert.ok(listening.audio.startsWith('data:audio/wav'));

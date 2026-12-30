@@ -42,9 +42,11 @@ export async function generate(
       timeout:
         feature === 'academic'
           ? 32000
-          : ['assessment', 'adaptive', 'tutor'].includes(feature)
-            ? 35000
-            : 18000,
+          : feature === 'adaptive'
+            ? 22000
+            : ['assessment', 'tutor'].includes(feature)
+              ? 35000
+              : 18000,
       retryOptions: { attempts: 1 },
     },
   });
@@ -64,8 +66,9 @@ export async function generate(
           process.env.GEMINI_ACADEMIC_MODEL || 'gemini-3.1-flash-lite',
           primary,
           pronunciationModel,
+          'gemini-2.5-flash',
         ]),
-      ].slice(0, 3)
+      ].slice(0, feature === 'adaptive' ? 4 : 3)
     : [primary, primary];
   for (const [n, selected] of models.entries()) {
     if (
@@ -139,6 +142,13 @@ export async function generate(
     } catch (error) {
       await getDb().update(usage).set({ state: 'failed' }).where(eq(usage.id, log.id));
       const status = (error as { status?: number }).status;
+      console.warn('provider.attempt.failed', {
+        feature,
+        model: selected,
+        attempt: n,
+        status: status ?? null,
+        reason: error instanceof Error ? error.message.slice(0, 140) : 'unknown',
+      });
       if (feature === 'academic' && status === 429) {
         const message = error instanceof Error ? error.message : '';
         throw Error(

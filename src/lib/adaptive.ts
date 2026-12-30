@@ -6,12 +6,10 @@ import type { Item } from './catalog';
 import { structured, model } from './provider';
 
 const text = z.string().trim().min(1).max(4000);
-const option = z
-  .string()
-  .trim()
-  .min(1)
-  .max(400)
-  .regex(/^[^|]+$/);
+const option = z.string().trim().min(1).max(600);
+const cleanOption = (s: string) => s.replace(/\|/g, ' / ').trim();
+const cleanShort = (s: string) =>
+  cleanOption(s).replace(/^[\s"'“”‘’]+|[\s"'“”‘’.,!?;:]+$/g, '');
 const normalize = (s: string) =>
   s
     .normalize('NFKC')
@@ -70,10 +68,10 @@ export async function newQuestion(student: number, q: Item) {
     (q.path === 'CEFR' || q.path === 'General English') &&
     mode === 'choice';
   const schema = z.object({
-    ...(reading ? { passage: z.string().trim().min(20).max(3500) } : {}),
+    ...(reading ? { passage: z.string().trim().min(20).max(4000) } : {}),
     prompt: text,
-    tip: z.string().trim().min(1).max(350),
-    ...(q.script ? { script: z.string().trim().min(4).max(1000) } : {}),
+    tip: z.string().trim().min(1).max(600),
+    ...(q.script ? { script: z.string().trim().min(4).max(2400) } : {}),
     ...(q.options ? { choices: z.array(option).length(q.options.length) } : {}),
     ...(q.table ? { table: z.array(z.array(option).min(2).max(6)).min(2).max(8) } : {}),
     ...(q.answer ? { explanation: text } : {}),
@@ -112,11 +110,15 @@ export async function newQuestion(student: number, q: Item) {
     mode,
     choiceCount: q.options?.length,
   };
+  const usedModel = { model };
   for (let pass = 0; pass < 3; pass++) {
     const promptData =
       'Design ONE new English learning activity. Output JSON only. Never reuse a recent passage, scenario or question. Keep the selected topic, task format, exam pathway and CEFR level. No answer or revealing hint in prompt or tip. Check solvability and correctness. For personal topics explicitly require fictional details. Never ask for real names or contact information. ' +
       'Difficulty and rigor requirements: ' +
       rigorText +
+      (q.script && mode === 'short'
+        ? ' IMPORTANT FOR LISTENING NOTE COMPLETION: Keep script 85-135 words of crisp natural spoken commentary using paraphrased cues around the note gap, and speak the exact single-word answer verbatim in script.'
+        : '') +
       ' ' +
       (reading
         ? 'Put only the reading text in passage. The prompt must be one explicit comprehension question ending with a question mark. Never put the question in passage. '
@@ -145,43 +147,75 @@ export async function newQuestion(student: number, q: Item) {
         ].slice(0, 6),
         variation: randomUUID(),
       });
-    let out: unknown;
-    if (q.type === 'Read and Select') {
-      const wordCheck = await structured(
-        'adaptive',
-        promptData,
-        z.object({ word: z.string().trim().min(2).max(35), real: z.boolean(), explanation: text }),
-      );
-      if (!/^[a-z]+$/i.test(wordCheck.word)) continue;
-      out = {
-        prompt: 'Is this a real English word?\n\n' + wordCheck.word,
-        choices: ['Yes', 'No'],
-        answers: [wordCheck.real ? 'Yes' : 'No'],
-        tip: 'Check the spelling and word ending.',
-        explanation: wordCheck.explanation,
-      };
-    } else out = await structured('adaptive', promptData, schema);
+    let parsed: {
+      passage?: string;
+      prompt: string;
+      tip: string;
+      choices?: string[];
+      answers?: string[];
+      script?: string;
+      table?: string[][];
+      explanation?: string;
+    };
+    try {
+      let out: unknown;
+      if (q.type === 'Read and Select') {
+        const wordCheck = await structured(
+          'adaptive',
+          promptData,
+          z.object({ word: z.string().trim().min(2).max(35), real: z.boolean(), explanation: text }),
+          undefined,
+          usedModel,
+        );
+        if (!/^[a-z]+$/i.test(wordCheck.word)) continue;
+        out = {
+          prompt: 'Is this a real English word?\n\n' + wordCheck.word,
+          choices: ['Yes', 'No'],
+          answers: [wordCheck.real ? 'Yes' : 'No'],
+          tip: 'Check the spelling and word ending.',
+          explanation: wordCheck.explanation,
+        };
+      } else out = await structured('adaptive', promptData, schema, undefined, usedModel);
+      parsed = z
+        .object({
+          passage: text.optional(),
+          prompt: text,
+          tip: text,
+          choices: z.array(option).optional(),
+          answers: z.array(option).optional(),
+          script: text.optional(),
+          table: z.array(z.array(option)).optional(),
+          explanation: text.optional(),
+        })
+        .parse(out);
+    } catch (error) {
+      if (
+        error instanceof Error &&
+        (error.message === 'Daily allowance reached' || error.message === 'Unavailable')
+      )
+        throw error;
+      console.warn('adaptive.pass.retry', {
+        id: q.id,
+        pass,
+        mode,
+        reason: error instanceof Error ? error.message.slice(0, 160) : 'unknown',
+      });
+      if (pass === 2) throw error;
+      continue;
+    }
     const {
       passage,
       prompt: question,
       tip,
-      choices,
-      answers,
+      choices: rawChoices,
+      answers: rawAnswers,
       script,
-      table,
+      table: rawTable,
       explanation,
-    } = z
-      .object({
-        passage: text.optional(),
-        prompt: text,
-        tip: text,
-        choices: z.array(option).optional(),
-        answers: z.array(option).optional(),
-        script: text.optional(),
-        table: z.array(z.array(option)).optional(),
-        explanation: text.optional(),
-      })
-      .parse(out);
+    } = parsed;
+    const choices = rawChoices?.map(cleanOption);
+    const answers = rawAnswers?.map((v) => (mode === 'short' ? cleanShort(v) : cleanOption(v)));
+    const table = rawTable?.map((row) => row.map(cleanOption));
     if (reading && (!passage || question.length > 650)) continue;
     const cleanQuestion =
       reading && !question.endsWith('?') ? question.replace(/[.!]+$/, '') + '?' : question;
@@ -223,6 +257,7 @@ export async function newQuestion(student: number, q: Item) {
     const content = script || (mode === 'order' ? answer : undefined) || prompt;
     const fingerprint = createHash('sha256').update(normalize(content)).digest('hex');
     if (
+      pass < 2 &&
       (
         await db.execute(
           sql`select 1 from assessments where student_id=${student} and spec->>'fingerprint'=${fingerprint} limit 1`,
@@ -242,7 +277,7 @@ export async function newQuestion(student: number, q: Item) {
       focus,
       evidence: attempts.length,
       fingerprint,
-      generator: model,
+      generator: usedModel.model,
     };
   }
   throw Error('No fresh question');
