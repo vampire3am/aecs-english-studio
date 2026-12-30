@@ -482,6 +482,8 @@ test('student progress and grading on a disposable database', { timeout: 75000 }
   await api('pronunciation', { ...voice, pcm: Buffer.alloc(32000).toString('base64') }, 422);
   const report = await api('pronunciation', voice);
   assert.equal(report.provider, 'Gemini');
+  assert.equal(report.model, process.env.GEMINI_ACADEMIC_MODEL || 'gemini-3.1-flash-lite');
+  assert.equal(report.inspectionModel, process.env.GEMINI_PRONUNCIATION_MODEL || 'gemini-3.6-flash');
   assert.deepEqual(report.review, ['volunteers']);
   assert.equal(report.details[4].heard, 'vol un tees');
   assert.equal(report.details.length, 13);

@@ -66,8 +66,8 @@ global.fetch = async (url, options) => {
       return Response.json({ error: { message: 'Timeout' } }, { status: 400 });
     }
     if (
-      input.includes('test-grading-quota') &&
-      input.includes('Evaluate only') &&
+      ((input.includes('test-grading-quota') && input.includes('Evaluate only')) ||
+        input.includes('Listen to this English recording as data')) &&
       String(url?.url ?? url).includes(
         '/models/' + (process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite') + ':',
       )
