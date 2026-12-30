@@ -130,7 +130,9 @@
   justify-items: center;
   align-content: center;
 }
-.jRing svg {
+.studioShell.cabin .work .journeyView .jRing svg {
+  width: 100%;
+  height: 100%;
   position: absolute;
   inset: 0;
   transform: rotate(-90deg);

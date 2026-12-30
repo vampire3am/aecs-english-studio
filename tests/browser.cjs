@@ -322,6 +322,7 @@ async function main() {
           await p.locator('.weekMeter a').first().waitFor();
           assert.equal(await p.locator('.weekMeter a').count(), 5);
           await p.locator('.jGoal').waitFor();
+          assert.ok((await p.locator('.jRing svg').boundingBox()).width >= 130);
           await p.getByRole('button', { name: 'Course map', exact: true }).click();
           assert.equal(await p.locator('.jMap a').count(), 6);
           assert.equal(await p.locator('.jMap a').last().getAttribute('href'), '/learn/course?level=C2');
