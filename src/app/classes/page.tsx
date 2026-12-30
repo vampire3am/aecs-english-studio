@@ -30,7 +30,7 @@ async function Groups() {
     sql`select c.id,c.name,c.teacher,c.org_id ${access} where ${visible}`,
   );
   const roster = await db.execute(
-    sql`select c.id,p.full_name ${access} join enrolments r on r.class_id=c.id join students p on p.id=r.student_id where ${visible} and c.teacher=${s}`,
+    sql`select c.id,p.full_name,case when p.age>=18 and exists(select 1 from events v where v.kind='share_week' and v.student_id=p.id and v.key='weekly:'||r.id and v.data='yes') then (select count(*) from assessments a where a.student_id=p.id and a.submitted>now()-interval '7 days') end as weekly ${access} join enrolments r on r.class_id=c.id join students p on p.id=r.student_id where ${visible} and c.teacher=${s}`,
   );
   const entries = await db.execute(
     sql`select c.id,t.id task,t.kind,t.instructions,w.id work,w.submission,w.feedback,p.full_name ${access} join tasks t on t.class_id=c.id left join class_work w on w.task=t.id and (c.teacher=${s} or w.student_id=${s}) left join students p on p.id=w.student_id where ${visible} order by t.id desc,w.id desc`,
@@ -79,8 +79,15 @@ async function Groups() {
                             ])}
                         />{' '}
                         · {people.length} enrolled ·{' '}
-                        {people.map((p) => String(p.full_name)).join(', ')}
+                        {people
+                          .map(
+                            (p) =>
+                              String(p.full_name) +
+                              (p.weekly == null ? '' : ' (' + p.weekly + ' activities in 7 days)'),
+                          )
+                          .join(', ')}
                       </p>
+                      <Form action="schedule" scope={{ group }} />
                       <Form action="enrol" scope={{ group }} />
                       <Form
                         action="assign"
@@ -91,37 +98,49 @@ async function Groups() {
                   )}
                   {entries.rows
                     .filter((t) => t.id === c.id)
-                    .map((t, i) => (
-                      <details key={i}>
-                        <summary>
-                          {String(t.kind)} · {String(t.instructions)} {String(t.full_name || '')}
-                        </summary>
-                        <Link
-                          href={
-                            t.kind === 'Lesson'
-                              ? '/learn/course'
-                              : t.kind === 'Writing'
-                                ? '/learn/practice?skill=Writing'
-                                : t.kind === 'Speaking transcript'
-                                  ? '/learn/practice?skill=Speaking'
-                                  : '/learn/practice'
-                          }
-                        >
-                          Open practice
-                        </Link>
-                        {t.work ? (
-                          <>
-                            <p>{String(t.submission)}</p>
-                            <p>{String(t.feedback || 'Awaiting review')}</p>
-                            {teacher && <Form action="feedback" scope={{ work: Number(t.work) }} />}
-                          </>
-                        ) : teacher ? (
-                          <p>No responses yet.</p>
-                        ) : (
-                          <Form action="submit" scope={{ task: Number(t.task) }} />
-                        )}
-                      </details>
-                    ))}
+                    .map((t, i) =>
+                      t.kind === 'Session' ? (
+                        <div key={'session' + t.task}>
+                          <b>
+                            Class session ·{' '}
+                            {String(t.instructions).replace('T', ' ').replace('.000Z', ' UTC')}
+                          </b>
+                          {teacher && <Form action="cancel" scope={{ task: Number(t.task) }} />}
+                        </div>
+                      ) : (
+                        <details key={i}>
+                          <summary>
+                            {String(t.kind)} · {String(t.instructions)} {String(t.full_name || '')}
+                          </summary>
+                          <Link
+                            href={
+                              t.kind === 'Lesson'
+                                ? '/learn/course'
+                                : t.kind === 'Writing'
+                                  ? '/learn/practice?skill=Writing'
+                                  : t.kind === 'Speaking transcript'
+                                    ? '/learn/practice?skill=Speaking'
+                                    : '/learn/practice'
+                            }
+                          >
+                            Open practice
+                          </Link>
+                          {t.work ? (
+                            <>
+                              <p>{String(t.submission)}</p>
+                              <p>{String(t.feedback || 'Awaiting review')}</p>
+                              {teacher && (
+                                <Form action="feedback" scope={{ work: Number(t.work) }} />
+                              )}
+                            </>
+                          ) : teacher ? (
+                            <p>No responses yet.</p>
+                          ) : (
+                            <Form action="submit" scope={{ task: Number(t.task) }} />
+                          )}
+                        </details>
+                      ),
+                    )}
                 </article>
               );
             })}

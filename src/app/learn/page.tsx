@@ -1,3 +1,4 @@
+import { classFeed } from '@/lib/centre';
 import { PageReady } from '@/components/LearningSession';
 import LoadingWorkspace from '@/components/LearningLoader';
 import Workspace from '@/components/Workspace';
@@ -25,12 +26,14 @@ async function renderPage({ searchParams }: Props) {
   const { tab } = await searchParams;
   const s = await getStudentSession();
   if (!s) redirect('/login' + (tab ? '?tab=' + encodeURIComponent(tab) : ''));
-  if (!tab)
+  if (!tab) {
+    const [data, groups] = await Promise.all([panel(s.studentId), classFeed(s.studentId)]);
     return (
       <Workspace>
-        <Overview data={await panel(s.studentId)} />
+        <Overview data={data} groups={groups} />
       </Workspace>
     );
+  }
   const db = getDb();
   const [[row], gp, { rows }] = await Promise.all([
     db

@@ -99,7 +99,8 @@ export const POST = guarded('session', async (req) => {
       if (!check.rows.length) return fail('Check your current rehearsal question.', 409);
     }
     if (user.age < threshold) return fail('AI activities are unavailable for this age group.', 403);
-    if (!available()) return fail('Gemini is not configured. Contact your teacher.', 503);
+    if (!available())
+      return fail('This session needs attention. Open Resources for a guided lesson.', 503);
     const warm = d.starter === 'warm';
     const lock = d.starter ? 'starter:' + id : 'next:' + id + ':' + d.after;
     if (d.starter) {
@@ -162,7 +163,7 @@ export const POST = guarded('session', async (req) => {
           id: template.id,
           reason: error instanceof Error ? error.message.slice(0, 160) : 'unknown',
         });
-        return fail('Gemini could not prepare a new question. Please try again.', 503);
+        return fail('Retry this step or choose another activity in Resources.', 503);
       }
       let audio;
       if (q.script)
@@ -179,7 +180,7 @@ export const POST = guarded('session', async (req) => {
             id: template.id,
             reason: error instanceof Error ? error.message.slice(0, 160) : 'unknown',
           });
-          return fail('Gemini could not produce audio for this question. Please try again.', 503);
+          return fail('Audio did not load. Retry this step or choose a reading activity.', 503);
         }
       const key = crypto.randomUUID(),
         started = Date.now(),
@@ -305,10 +306,7 @@ export const POST = guarded('session', async (req) => {
         sql`update assessments set spec=spec||jsonb_build_object('pending',${JSON.stringify({ response, seconds })}::jsonb) where student_id=${id} and key=${d.key} and result is null and not (spec ? 'pending')`,
       );
       await db.execute(sql`delete from limits where key=${'grading:' + d.key}`);
-      return fail(
-        'Your answer is saved. Gemini feedback is unavailable. Retry feedback here before leaving.',
-        503,
-      );
+      return fail('Your answer is saved. Retry feedback here before leaving.', 503);
     }
   }
   const result = {
@@ -351,6 +349,7 @@ export const POST = guarded('session', async (req) => {
   const encoded = JSON.stringify(result);
   const saved =
     await db.execute(sql`with advance as(update rehearsals set position=position+1,active=null,finished=case when position+1=jsonb_array_length(sequence) then now() end where active=${d.key} and key=${q.series || ''} and student_id=${id} returning finished,path),done as(update assessments set spec=spec-'pending'-'audio',result=${encoded}::jsonb,submitted=now() where key=${d.key} and student_id=${id} and result is null and (${!q.series} or exists(select 1 from advance)) returning student_id),
+ reward as (update students set xp=xp+10 from done where students.id=done.student_id and ${!!response.trim()} returning students.id),
 audio_mistake as(insert into notebook(student_id,ref,entry) select student_id,${audioRef},${audioEntry}::jsonb from done where ${retry} on conflict(student_id,ref) do update set misses=notebook.misses+1,resolved=false,entry=excluded.entry,updated=now()),
 audio_fixed as(update notebook set resolved=true,updated=now() where student_id in(select student_id from done) and ref=${audioRef} and ${!!audio && !retry} and not resolved),
 mistake as(insert into notebook(student_id,ref,entry) select student_id,${q.id},${encoded}::jsonb from done where ${correct < total || !!needsReview} on conflict(student_id,ref) do update set misses=notebook.misses+1,resolved=false,entry=excluded.entry,updated=now()),

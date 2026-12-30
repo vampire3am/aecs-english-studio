@@ -1,3 +1,4 @@
+import type { classFeed } from '@/lib/centre';
 import { AudioResult } from './AudioResult';
 import Link from 'next/link';
 import {
@@ -71,17 +72,17 @@ function getInitials(name: string) {
 export default function Overview({
   data: d,
   progress = false,
+  groups = [],
 }: {
   data: Panel;
   progress?: boolean;
+  groups?: Awaited<ReturnType<typeof classFeed>>;
 }) {
   const { goal: g } = d,
     now = today(),
     tasks = d.plan.filter((t) => t.day <= now && t.state === 'Planned'),
     next = tasks.find((t) => d.weak && t.skill.endsWith(d.weak)) || tasks[0],
-    points = d.stats.reduce((s, a) => s + a.points, 0),
-    total = d.stats.reduce((s, a) => s + a.total, 0),
-    accuracyPct = total ? Math.round((points * 100) / total) : null,
+    accuracyPct = d.weeks.at(-1)?.accuracy,
     donePlan = d.plan.filter((t) => t.state === 'Done').length,
     dailyPct = Math.min(100, Math.floor((d.todaySeconds * 100) / Math.max(60, g.minutes * 60))),
     ringDash = dailyPct + ' 100',
@@ -129,6 +130,23 @@ export default function Overview({
           </div>
         </header>
 
+        <section className="box weeklyHistory">
+          <h2>Practice trend</h2>
+          <p>
+            Objective accuracy across four seven-day periods. Activity counts include written and
+            spoken submissions.
+          </p>
+          <div className="weekBars">
+            {d.weeks.map((w) => (
+              <div key={w.start}>
+                <small>From {w.start}</small>
+                <strong>{w.accuracy == null ? '—' : w.accuracy + '%'}</strong>
+                {w.accuracy != null && <progress max={100} value={w.accuracy} />}
+                <small>{w.attempts} completed</small>
+              </div>
+            ))}
+          </div>
+        </section>
         <div className="overviewGrid">
           <div className="flightColumn">
             <section className="box">
@@ -224,7 +242,7 @@ export default function Overview({
         </div>
 
         <div className="bar practiceTitle">
-          <h2>Practice by skill</h2>
+          <h2>Skill progress</h2>
           <Link href="/learn/practice">Practice Centre →</Link>
         </div>
         <div className="stats skillTiles">
@@ -288,7 +306,10 @@ export default function Overview({
             ['Elapsed time · 7 days', Math.floor(d.seconds / 60) + 'm ' + (d.seconds % 60) + 's'],
             ['Activities · 7 days', d.studied],
             ['Tutor replies · 7 days', d.tutorReplies],
-            ['Objective accuracy', accuracyPct != null ? accuracyPct + '%' : 'No attempts'],
+            [
+              'Objective accuracy · 7 days',
+              accuracyPct != null ? accuracyPct + '%' : 'No attempts',
+            ],
             ['Words recalled', d.learned],
             ['Reviews due', d.due],
           ].map(([key, val]) => (
@@ -302,20 +323,30 @@ export default function Overview({
     );
   }
 
-  const remaining = tasks.filter((t) => t !== next).slice(0, 3);
+  const completed = d.plan.filter((t) => t.day === now && t.state === 'Done').slice(-2);
+  const remaining = [...completed, ...tasks.filter((t) => t !== next).slice(0, 3)];
+  const assignment = groups.flatMap((g) => g.tasks).find((t) => !t.submission);
+  const meeting = groups.flatMap((g) => g.sessions).sort((a, b) => a.date.localeCompare(b.date))[0];
   return (
     <div className="summit">
       <header className="summitHead">
         <div>
-          <span className="dateStamp">{todayLabel}</span>
-          <h1>Hello, {firstName}.</h1>
+          <h1>
+            {d.studied ? 'Welcome back' : 'Hello'}, {firstName}.
+          </h1>
+          <span className="dateStamp">
+            {todayLabel} · {g.level} English · {g.path} {g.target}
+          </span>
         </div>
         <div className="scoreBar">
           <Link href="/learn/progress" title="Consecutive study days">
             <Flame />
             {d.streak} <span>day streak</span>
           </Link>
-          <Link href="/learn/resources" title="Workshop experience">
+          <Link
+            href="/learn/resources"
+            title="Earn 10 XP per submitted practice answer, plus workshop rewards"
+          >
             <Zap />
             {d.xp} XP
           </Link>
@@ -393,23 +424,45 @@ export default function Overview({
         </section>
         <section className="sheet nextTasks">
           <div className="sheetTop">
-            <h2>{d.configured ? 'Your study plan' : 'Suggested activities'}</h2>
+            <h2>{d.configured ? 'Today’s plan' : 'Suggested activities'}</h2>
             <Link href="/learn/plan">
               {d.configured ? 'View week' : 'Set goals'} <ArrowRight />
             </Link>
           </div>
+          {!d.configured && (
+            <p className="starterLinks">
+              Unsure of your level? <Link href="/lab">Check your starting point →</Link>
+            </p>
+          )}
+          {assignment && (
+            <Link href={'/learn/centre#work-' + assignment.id} className="studyRow">
+              <span className="skillMark">
+                <NotebookPen />
+              </span>
+              <div>
+                <strong>{assignment.kind} assignment</strong>
+                <small>From your centre · Submit response</small>
+              </div>
+              <ChevronRight />
+            </Link>
+          )}
           {remaining.length ? (
             remaining.map((t) => {
-              const Icon = skillIcon(t.skill);
+              const Icon = t.state === 'Done' ? Check : skillIcon(t.skill);
               return (
-                <Link key={t.uid} className="studyRow" href={destination(t.ref)}>
+                <Link
+                  key={t.uid}
+                  className="studyRow"
+                  data-state={t.state}
+                  href={destination(t.ref)}
+                >
                   <span className="skillMark" data-skill={t.skill}>
                     <Icon />
                   </span>
                   <div>
                     <strong>{t.name}</strong>
                     <small>
-                      {t.skill} · {t.minutes} min
+                      {t.skill} · {t.minutes} min {t.state === 'Done' ? '· Completed' : ''}
                     </small>
                   </div>
                   <ChevronRight />
@@ -431,7 +484,7 @@ export default function Overview({
         </section>
         <section className="sheet focus">
           <div className="sheetTop">
-            <h2>Practice by skill</h2>
+            <h2>Skill progress</h2>
             <Link href="/learn/practice" aria-label="All practice">
               <ArrowRight />
             </Link>
@@ -450,6 +503,13 @@ export default function Overview({
                 </span>
                 <div>
                   <strong>{s}</strong>
+                  {a?.total || a?.rubric != null ? (
+                    <progress
+                      aria-label={s + ' performance'}
+                      max={1}
+                      value={a.total ? a.points / a.total : (a.rubric || 0) / 4}
+                    />
+                  ) : null}
                   {a?.total ? (
                     <small>Accuracy · {Math.round((100 * a.points) / a.total)}%</small>
                   ) : a?.rubric != null ? (
@@ -491,11 +551,27 @@ export default function Overview({
           {!!d.vocabPreview?.length && <WordPreview items={d.vocabPreview} />}
         </section>
         <section className="sheet summitCoach">
+          {groups.length > 0 && (
+            <div className="classCard">
+              <h2>My Centre</h2>
+              <p>
+                {groups[0].school} · {groups[0].mentor}
+              </p>
+              {meeting && (
+                <p>
+                  {new Date(meeting.date).toUTCString()} · {meeting.details}
+                </p>
+              )}
+              <Link href="/learn/centre">
+                View classes <ArrowRight />
+              </Link>
+            </div>
+          )}
           <Sparkles />
           <h2>AI English Tutor</h2>
           <p>Ask about a tricky sentence or practise a conversation.</p>
           <Link href="/learn/tutor">
-            Start a chat <ArrowRight />
+            Ask the tutor <ArrowRight />
           </Link>
           {!!d.recent.length && <Insight />}
         </section>

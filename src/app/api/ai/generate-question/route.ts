@@ -110,7 +110,10 @@ async function handle(req: Request) {
       return NextResponse.json({ question: { ...visible, key } });
     } catch {
       console.error('Generate question error:');
-      return NextResponse.json({ error: 'Failed to generate question' }, { status: 500 });
+      return NextResponse.json(
+        { error: 'Retry this question or choose another topic.' },
+        { status: 500 },
+      );
     }
   });
 }

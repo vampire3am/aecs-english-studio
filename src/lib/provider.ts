@@ -58,7 +58,7 @@ export async function generate(
   ].map((category) => ({ category, threshold: HarmBlockThreshold.BLOCK_MEDIUM_AND_ABOVE }));
   // Keep bounded failover attempts inside the Vercel function deadline.
   const academic = feature === 'academic' && !speech;
-  const resilient = academic || ['adaptive', 'question', 'tutor'].includes(feature);
+  const resilient = academic || ['adaptive', 'question', 'tutor', 'insight'].includes(feature);
   const models = resilient
     ? [
         ...new Set([

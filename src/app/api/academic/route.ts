@@ -68,21 +68,20 @@ export const POST = guarded('academic', async (req) => {
       );
     } catch (err) {
       const reason = err instanceof Error ? err.message : '';
-      if (reason === 'Provider busy')
-        return fail('Gemini is temporarily unavailable. Resume your saved paper shortly.', 503);
+      if (reason === 'Provider busy') return fail('Your paper is saved. Resume in a moment.', 503);
       if (reason === 'Provider request')
-        return fail('Gemini rejected this format. Your earlier parts are saved.', 502);
+        return fail('Retry this part. Your earlier parts are saved.', 502);
       if (reason === 'Provider limit')
-        return fail('Gemini is rate limited. Your paper is saved. Resume after a minute.', 429);
+        return fail('Your paper is saved. Resume after a minute.', 429);
       if (reason === 'Daily allowance reached')
-        return fail('Daily Gemini usage limit reached. Resume this test later.', 429);
+        return fail('Daily AI usage limit reached. Resume this test later.', 429);
       if (
         reason === 'Incomplete paper' ||
         reason === 'Duplicate choices' ||
         err instanceof z.ZodError
       )
         return fail('This part did not meet the test requirements. Retry this part.', 422);
-      return fail('Gemini could not prepare this part. Your completed parts are saved.', 503);
+      return fail('Your completed parts are saved. Retry this part.', 503);
     }
   } else if (d.action === 'start') {
     if (p.start || p.blocks.length !== 9) return fail('Module unavailable.', 409);
@@ -128,7 +127,7 @@ export const POST = guarded('academic', async (req) => {
             err instanceof Error &&
             ['Provider limit', 'Daily allowance reached'].includes(err.message)
           )
-            return fail('Gemini usage limit reached. Keep this tab open to retry scoring.', 429);
+            return fail('AI usage limit reached. Keep this tab open to retry scoring.', 429);
           return fail(
             'Scoring temporarily unavailable. Keep this tab open and retry submission.',
             503,

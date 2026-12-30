@@ -189,7 +189,12 @@ export function Tutor({
           </button>
         </div>
         {issue ? (
-          <p role="alert">{issue}</p>
+          <p role="alert">
+            {issue}{' '}
+            <Link href="/learn/resources" target="_blank" rel="noopener">
+              Study guides ↗
+            </Link>
+          </p>
         ) : (
           <small role="status">
             {busy ? 'Preparing your explanation…' : 'Enter to send · Shift + Enter for a new line'}
@@ -259,8 +264,8 @@ export function Plan({ data: d }: { data: Panel }) {
   return (
     <>
       <section className="skyPanel planIntro">
-        <span className="sr-only">Weekly routine</span>
-        <h1>My Study Plan</h1>
+        <span className="sectionKicker">My Journey</span>
+        <h1>{d.configured ? 'My Study Plan' : 'Let’s build your plan'}</h1>
         <p>
           {d.configured
             ? g.path +
@@ -277,6 +282,12 @@ export function Plan({ data: d }: { data: Panel }) {
             : 'Choose your goal and the time you have. We’ll organise your week.'}
         </p>
       </section>
+      {!d.configured && (
+        <div className="actionStrip">
+          <Link href="/lab">Check my starting level →</Link>
+          <Link href="/learn/centre">Connect my centre →</Link>
+        </div>
+      )}
       {d.audio && (
         <section className="box">
           <small>

@@ -1,3 +1,4 @@
+import { Help, MyCentre, Updates, Guides } from '@/components/StudentSpace';
 import { PageReady } from '@/components/LearningSession';
 import ExamRoom from '@/components/ExamRoom';
 import Mock from '@/components/Mock';
@@ -68,6 +69,9 @@ async function renderPage({ params, searchParams }: Props) {
       )}
     </div>
   );
+  if (section === 'centre') return <MyCentre id={id} age={u.age} />;
+  if (section === 'help') return <Help />;
+  if (section === 'updates') return <Updates id={id} />;
   if (section === 'resources')
     return (
       <>
@@ -79,6 +83,7 @@ async function renderPage({ params, searchParams }: Props) {
           <Link href="/learn/notebook">Review mistakes →</Link>
           <Link href="/learn/plan">Today’s plan →</Link>
         </div>
+        <Guides />
         <div className="en-split resourceLinks">
           {[
             ['Reading workshop', '/learn?tab=reading'],
@@ -278,7 +283,7 @@ async function renderPage({ params, searchParams }: Props) {
         <div className="bar">
           <Link href="/learn/notebook">{d.errors} outstanding corrections →</Link>
           <Link href="/learn/rehearsal">Timed results →</Link>
-          <Link href="/classes">Class assignments →</Link>
+          <Link href="/learn/centre">Class assignments →</Link>
           <Link href="/study">Topic accuracy and XP →</Link>
         </div>
       </>

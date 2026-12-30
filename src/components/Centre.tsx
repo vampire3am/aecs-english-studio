@@ -364,7 +364,10 @@ export default function Centre({
     </div>
   ) : error ? (
     <div className="alertBanner" role="alert">
-      <span>{error}</span>
+      <span>{error}</span>{' '}
+      <Link href="/learn/resources" target="_blank" rel="noopener">
+        Open study guides ↗
+      </Link>
     </div>
   ) : null;
   if (q) {

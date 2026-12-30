@@ -18,12 +18,15 @@ export default function ClassForm({
       onSubmit={async (e) => {
         e.preventDefault();
         const form = e.currentTarget;
+        if (message === 'Saving…') return;
+        const fields = Object.fromEntries(new FormData(form));
+        if (action === 'schedule') fields.date = new Date(String(fields.date)).toISOString();
         set('Saving…');
         try {
           const res = await fetch('/api/classes', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ action, ...scope, ...Object.fromEntries(new FormData(form)) }),
+            body: JSON.stringify({ action, ...scope, ...fields }),
           });
           if (!res.ok) {
             set((await res.json()).error || 'Unable to save.');
@@ -37,6 +40,12 @@ export default function ClassForm({
         }
       }}
     >
+      {action === 'schedule' && (
+        <label>
+          Class date and time (your local time)
+          <input type="datetime-local" name="date" required />
+        </label>
+      )}
       {options && (
         <select aria-label={action + ' type'} name={action === 'member' ? 'role' : 'kind'}>
           {options.map((v) => (
@@ -44,7 +53,9 @@ export default function ClassForm({
           ))}
         </select>
       )}
-      {['member', 'enrol'].includes(action) ? (
+      {['share', 'stopSharing', 'cancel'].includes(action) ? null : ['member', 'enrol'].includes(
+          action,
+        ) ? (
         <input
           required
           type="email"
@@ -64,9 +75,11 @@ export default function ClassForm({
           placeholder={
             action === 'submit'
               ? 'Share this response with your teacher'
-              : action === 'assign'
-                ? 'Instructions'
-                : 'Teacher feedback'
+              : action === 'schedule'
+                ? 'Session title and meeting details'
+                : action === 'assign'
+                  ? 'Instructions'
+                  : 'Teacher feedback'
           }
         />
       )}
@@ -74,7 +87,17 @@ export default function ClassForm({
         disabled={message === 'Saving…'}
         className="bg-blue-800 rounded-xl text-white px-4 py-2 capitalize"
       >
-        {action === 'submit' ? 'Share with teacher' : action}
+        {action === 'submit'
+          ? 'Share with teacher'
+          : action === 'share'
+            ? 'Share weekly count'
+            : action === 'stopSharing'
+              ? 'Stop sharing'
+              : action === 'cancel'
+                ? 'Cancel session'
+                : action === 'schedule'
+                  ? 'Schedule session'
+                  : action}
       </button>
       <span role="status">{message}</span>
     </form>

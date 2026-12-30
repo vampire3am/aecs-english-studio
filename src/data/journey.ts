@@ -107,6 +107,7 @@ export type Word = {
   collection: string;
 };
 export type Panel = {
+  weeks: { start: string; attempts: number; accuracy: number | null }[];
   xp: number;
   activeDays: string[];
   audio?: { ref: string; report: NonNullable<Mark['acoustic']>; due: boolean; day: string };

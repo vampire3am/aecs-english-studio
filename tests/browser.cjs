@@ -171,6 +171,9 @@ async function main() {
       else await p.waitForURL('**/learn');
     }
     await p.locator('.summitHero a').waitFor();
+    const horizon = await p.request.get(url + '/student-horizon.svg');
+    assert.ok(horizon.ok() && (await horizon.text()).startsWith('<svg'));
+    assert.equal(await p.locator('aside a[href="/learn/centre"]').count(), 0);
     assert.equal(await p.locator('.focus .studyRow').count(), 4);
     assert.equal(await p.locator('.focus small').count(), 0);
     if (process.env.AECS_SHOTS)
@@ -258,6 +261,9 @@ async function main() {
         '/learn/notebook',
         '/learn/words',
         '/learn/resources',
+        '/learn/help',
+        '/learn/updates',
+        '/learn/centre',
         '/study',
         '/classes',
         '/history',
@@ -283,6 +289,9 @@ async function main() {
           });
         }
         if (path === '/learn' && width === 1440) {
+          await p.locator('.railControl').click();
+          await p.locator('.desk[data-compact=true]').waitFor();
+          await p.locator('.railControl').click();
           await p.locator('.modeSwitch').click();
           await p.locator('.desk[data-night=true]').waitFor();
           if (process.env.AECS_SHOTS)
@@ -293,7 +302,7 @@ async function main() {
           await p.locator('.desk[data-night=false]').waitFor();
         }
         if (path === '/learn' && width === 360)
-          assert.equal(await p.locator('.pocket a:visible').count(), 4);
+          assert.equal(await p.locator('.pocket a:visible').count(), 5);
         if (path === '/learn/plan' && width === 360) {
           if (process.env.AECS_SHOTS) {
             await p.setViewportSize({ width: 1440, height: 900 });

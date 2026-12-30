@@ -25,6 +25,11 @@ async function Profile() {
             Staff reports
           </Link>
         )}
+      <div className="actionStrip">
+        <Link href="/learn/plan">Learning goals</Link>
+        <Link href="/learn/centre">Centre and sharing</Link>
+        <Link href="/learn/help">Help</Link>
+      </div>
       <Access
         mode="account"
         profile={{

@@ -2661,3 +2661,278 @@ select::picker-icon {
     height: 16px;
   }
 }
+/* Connected student workspace */
+.studentBody {
+  min-width: 0;
+}
+.studentBar {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 0 clamp(24px, 3.4vw, 56px);
+  min-height: 70px;
+  border-bottom: 1px solid var(--edge);
+  background: var(--paper);
+  font-size: 13px;
+}
+.studentBar :is(a, button) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--grey);
+  cursor: pointer;
+  min-height: 36px;
+  min-width: 32px;
+  border-radius: 10px;
+}
+.studentBar a:not(:has(svg)) {
+  color: var(--mark);
+  font-weight: 700;
+}
+.studentBar :is(a, button):hover {
+  background: var(--pale);
+  color: var(--mark);
+}
+.studentBar .modeSwitch {
+  position: static;
+  margin: 0 0 0 auto;
+  border: 0;
+}
+.studentBar svg {
+  width: 19px;
+  height: 19px;
+}
+.studentBar .crumb {
+  color: var(--grey);
+}
+.studentBar a:last-child {
+  width: 36px;
+  background: var(--pale);
+  color: var(--mark);
+  border-radius: 50%;
+}
+.studioShell.cabin nav > a {
+  font-size: 13px;
+  min-height: 42px;
+  padding: 10px 12px;
+  border-radius: 10px;
+}
+.studioShell.cabin nav > a[href='/account'] {
+  border-top: 1px solid var(--edge);
+  margin-top: 20px;
+}
+.studioShell.cabin nav > a:last-child {
+  border: 0;
+  margin-top: 0;
+}
+.studioShell.cabin aside .brand {
+  font-size: 19px;
+  margin-bottom: 4px;
+}
+.studioShell.cabin .work .summitHero {
+  background-color: #f1ebfe;
+  background-image: linear-gradient(90deg, #f1ebfe 20%, transparent 60%), url(/student-horizon.svg);
+  background-size:
+    100% 100%,
+    auto 100%;
+  background-repeat: no-repeat;
+  background-position:
+    left center,
+    right center;
+}
+.summitHead .dateStamp {
+  margin: 8px 0 0;
+}
+.summit .focus .studyRow div {
+  flex: 1;
+}
+.summit .focus .studyRow progress,
+.weekBars progress {
+  display: block;
+  appearance: none;
+  width: 100%;
+  height: 6px;
+  border-radius: 10px;
+  overflow: hidden;
+  margin-top: 5px;
+}
+.summit progress::-webkit-progress-bar,
+.weekBars progress::-webkit-progress-bar {
+  background: var(--pale);
+}
+.summit progress::-webkit-progress-value,
+.weekBars progress::-webkit-progress-value {
+  background: #7568de;
+}
+.focus .studyRow:nth-of-type(2) progress::-webkit-progress-value {
+  background: #d88039;
+}
+.focus .studyRow:nth-of-type(3) progress::-webkit-progress-value {
+  background: #23aa90;
+}
+.focus .studyRow:nth-of-type(4) progress::-webkit-progress-value {
+  background: #5686ec;
+}
+.studyRow[data-state='Done'] strong {
+  text-decoration: line-through;
+}
+.studyRow[data-state='Done'] .skillMark {
+  color: #097866;
+  background: #ddf6ee;
+}
+.classCard {
+  border-bottom: 1px solid var(--edge);
+  padding-bottom: 18px;
+  margin-bottom: 18px;
+  overflow-wrap: anywhere;
+}
+.weekBars {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+}
+.weekBars > div {
+  display: grid;
+  gap: 6px;
+  padding: 14px;
+  background: var(--pale);
+  border-radius: 13px;
+}
+.weekBars strong {
+  font-size: 22px;
+}
+.centreLayout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.65fr) minmax(275px, 1fr);
+  gap: 20px;
+  margin: 20px 0;
+  overflow-wrap: anywhere;
+}
+.centreLayout > div {
+  min-width: 0;
+}
+.sectionGap {
+  margin: 24px 0 12px;
+}
+.mentorNote {
+  background: var(--pale);
+  border-radius: 14px;
+  padding: 17px;
+  margin: 12px 0;
+}
+.mentorNote summary {
+  font-weight: 700;
+  cursor: pointer;
+}
+.mentorNote svg {
+  display: inline-block;
+  vertical-align: middle;
+  margin-right: 6px;
+}
+.centreLayout textarea {
+  min-height: 130px;
+}
+@media (min-width: 901px) {
+  .studioShell[data-compact='true'].desk {
+    grid-template-columns: 76px minmax(0, 1fr);
+  }
+  .studioShell[data-compact='true'] aside :is(.brand span, .navGroup) {
+    display: none;
+  }
+  .studioShell[data-compact='true'] aside nav a {
+    font-size: 0;
+    gap: 0;
+    justify-content: center;
+  }
+  .studioShell[data-compact='true'] aside .brand {
+    margin: 0 0 25px;
+    justify-content: center;
+  }
+}
+@media (max-width: 1180px) {
+  .studioShell.cabin .work .summitHero {
+    background-position:
+      left center,
+      right -70px center;
+    background-image:
+      linear-gradient(90deg, #f1ebfe 6%, #f1ebfee8 31%, transparent 90%), url(/student-horizon.svg);
+  }
+}
+@media (max-width: 900px) {
+  .studentBar {
+    min-height: 52px;
+    padding: 0 18px;
+    gap: 10px;
+    font-size: 12px;
+    flex-wrap: wrap;
+  }
+  .studentBar .railControl,
+  .studentBar .crumb {
+    display: none;
+  }
+  .studioShell.cabin aside .brand {
+    margin: 0;
+  }
+  .studioShell .pocket a {
+    min-width: 51px;
+    font-size: 10px;
+  }
+  .studioShell.cabin aside nav.expanded {
+    max-height: 70dvh;
+    overflow: auto;
+  }
+}
+@media (max-width: 760px) {
+  .centreLayout {
+    grid-template-columns: 100%;
+    gap: 0;
+  }
+  .weekBars {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .summit .scoreBar a:last-child {
+    display: none;
+  }
+  .studentBar {
+    gap: 5px;
+    padding-inline: 12px;
+  }
+  .studentBar a:not(:has(svg)) {
+    font-size: 11px;
+  }
+}
+
+.studioShell .work .starterLinks a {
+  display: inline;
+  font-size: inherit;
+}
+.studentBar a {
+  white-space: nowrap;
+}
+.studioShell .work .focus .studyRow strong {
+  font-size: 14px;
+}
+@media (max-width: 370px) {
+  .studentBar {
+    padding-inline: 8px;
+    font-size: 11px;
+    gap: 3px;
+  }
+  .studentBar a,
+  .studentBar button {
+    min-width: 28px;
+  }
+}
+@media (max-width: 700px) {
+  .summitHead > div:first-child {
+    flex: 1;
+    min-width: 165px;
+  }
+  .summitHead .dateStamp {
+    font-size: 11px;
+  }
+  .summit .scoreBar {
+    flex-wrap: wrap;
+  }
+}

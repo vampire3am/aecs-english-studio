@@ -127,7 +127,10 @@ Return ONLY valid JSON:
         aiPowered: false,
       });
     } catch {
-      return NextResponse.json({ error: 'Failed to generate vocab pack' }, { status: 500 });
+      return NextResponse.json(
+        { error: 'Retry the word pack or review your saved words.' },
+        { status: 500 },
+      );
     }
   });
 }

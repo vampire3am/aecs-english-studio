@@ -502,15 +502,42 @@ test('student progress and grading on a disposable database', { timeout: 75000 }
   ).text();
   assert.ok(!privateHistory.includes('Bristol'));
   await api('classes', { action: 'organisation', name: 'No access' }, 403);
+  assert.ok(!(await render('centre')).includes('Describe a journey'));
+  await api('classes', { action: 'share', group: 1 }, 403);
   await api('classes', { action: 'submit', task: 1, body: 'Premature' }, 403);
   cookie = teacher;
   await api('classes', { action: 'member', org: 1, email: pupil.email, role: 'student' });
   await api('classes', { action: 'enrol', group: 1, email: pupil.email });
+  const meeting = {
+    action: 'schedule',
+    group: 1,
+    body: 'Speaking workshop',
+    date: new Date(Date.now() + 86400000).toISOString(),
+  };
+  await api('classes', meeting);
+  await api('classes', { ...meeting, date: 'invalid' }, 400);
+  cookie = learner;
+  await api('classes', meeting, 403);
+  await api('classes', { action: 'cancel', task: 2 }, 403);
+  await api('classes', { action: 'submit', task: 2, body: 'Invalid submission' }, 403);
+  assert.ok((await render('centre')).includes('Speaking workshop'));
+  assert.ok((await render('updates')).includes('Describe a journey'));
+  await api('classes', { action: 'share', group: 1 });
+  const teacherRoster = async () =>
+    (await fetch(new URL('/classes', url), { headers: { cookie: teacher } })).text();
+  assert.ok((await teacherRoster()).includes('activities in 7 days'));
+  await api('classes', { action: 'stopSharing', group: 1 });
+  assert.ok(!(await teacherRoster()).includes('activities in 7 days'));
   cookie = learner;
   await api('classes', { action: 'submit', task: 1, body: 'A walk through the fields' });
   await api('classes', { action: 'feedback', work: 1, body: 'Forbidden' }, 403);
   cookie = teacher;
   await api('classes', { action: 'feedback', work: 1, body: 'Add sensory detail' });
+  await api('classes', { action: 'cancel', task: 2 });
+  cookie = learner;
+  const classPage = await render('centre');
+  assert.ok(classPage.includes('Add sensory detail') && !classPage.includes('Speaking workshop'));
+  cookie = teacher;
   for (const [path, pattern] of [
     ['classes', /Add sensory detail/],
     ['history', /Bristol/],

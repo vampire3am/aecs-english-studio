@@ -159,7 +159,7 @@ select word,run from checked`);
       );
       return Response.json(candidates[index]);
     } catch {
-      return fail('Gemini unavailable. Your daily plan is still available.', 503);
+      return fail('Use your daily plan now or retry this recommendation shortly.', 503);
     }
   }
   const key = id + '-' + d.key;
@@ -211,7 +211,10 @@ select word,run from checked`);
     return Response.json(result);
   } catch {
     await db.delete(dialogue).where(eq(dialogue.key, key));
-    return fail('Tutor unavailable. Your practice results are safe.', 503);
+    return fail(
+      'Your question is still here. Send it again in a moment or open a study guide.',
+      503,
+    );
   }
 });
 function complete(id: number, ref: string) {

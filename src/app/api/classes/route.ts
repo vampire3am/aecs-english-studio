@@ -24,13 +24,25 @@ const actions = z.discriminatedUnion('action', [
     kind: z.enum(['Lesson', 'Assessment', 'Writing', 'Speaking transcript']),
     body,
   }),
+  z.object({
+    action: z.literal('schedule'),
+    group: id,
+    body,
+    date: z
+      .string()
+      .datetime()
+      .refine((v) => Date.parse(v) > Date.now()),
+  }),
+  z.object({ action: z.literal('cancel'), task: id }),
+  z.object({ action: z.literal('share'), group: id }),
+  z.object({ action: z.literal('stopSharing'), group: id }),
   z.object({ action: z.literal('submit'), task: id, body }),
   z.object({ action: z.literal('feedback'), work: id, body }),
 ]);
 export const POST = guarded('classes', async (req) => {
   const u = await getStudentSession();
   if (!u) return fail('Sign in again.', 401);
-  const data = actions.safeParse(await req.json());
+  const data = actions.safeParse(await req.json().catch(() => null));
   if (!data.success) return fail('Check the fields.');
   const db = getDb(),
     a = data.data,
@@ -62,8 +74,20 @@ export const POST = guarded('classes', async (req) => {
     case 'assign':
       query = sql`insert into tasks(class_id,kind,instructions) select c.id,${a.kind},${a.body} from classes c where c.id=${a.group} and ${teach}`;
       break;
+    case 'schedule':
+      query = sql`insert into tasks(class_id,kind,instructions) select c.id,'Session',${new Date(a.date).toISOString() + '\n' + a.body} from classes c where c.id=${a.group} and ${teach}`;
+      break;
+    case 'cancel':
+      query = sql`delete from tasks t using classes c where c.id=t.class_id and t.kind='Session' and t.id=${a.task} and ${teach}`;
+      break;
+    case 'share':
+    case 'stopSharing':
+      if (a.action === 'share' && u.age < 18)
+        return fail('Sharing is available for adult learners only.', 403);
+      query = sql`insert into events(key,student_id,kind,data) select 'weekly:'||e.id,e.student_id,'share_week',${a.action === 'share' ? 'yes' : 'no'} from enrolments e join classes c on c.id=e.class_id join members m on m.org_id=c.org_id and m.student_id=e.student_id and m.role='student' where e.class_id=${a.group} and e.student_id=${s} and ${owner} on conflict(key) do update set data=excluded.data,created_at=now() where events.student_id=excluded.student_id and events.kind='share_week'`;
+      break;
     case 'submit':
-      query = sql`insert into class_work(task,student_id,submission) select t.id,${s},${a.body} from tasks t join enrolments e on e.class_id=t.class_id where e.student_id=${s} and t.id=${a.task} and ${owner} on conflict do nothing`;
+      query = sql`insert into class_work(task,student_id,submission) select t.id,${s},${a.body} from tasks t join enrolments e on e.class_id=t.class_id where t.kind<>'Session' and e.student_id=${s} and t.id=${a.task} and ${owner} on conflict do nothing`;
       break;
     case 'feedback':
       query = sql`update class_work w set feedback=${a.body} from tasks t join classes c on c.id=t.class_id where t.id=w.task and w.id=${a.work} and ${teach}`;

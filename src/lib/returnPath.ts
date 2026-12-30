@@ -2,7 +2,7 @@ export function returnPath(value: string | null) {
   if (
     !value ||
     value.length > 1024 ||
-    !/^\/(?:account|learn(?:\/(?:practice|plan|course|exams|tutor|progress|notebook|words|resources|rehearsal))?)(?:\?|$)/.test(
+    !/^\/(?:account|learn(?:\/(?:practice|plan|course|exams|tutor|progress|notebook|words|resources|rehearsal|centre|help|updates))?)(?:\?|$)/.test(
       value,
     )
   )
