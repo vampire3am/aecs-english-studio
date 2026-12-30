@@ -1,4 +1,4 @@
-import { unseen } from '@/lib/academicBank';
+import { firstSheet } from '@/lib/academicBank';
 import { Help, MyCentre, Updates, Guides } from '@/components/StudentSpace';
 import { PageReady } from '@/components/LearningSession';
 import ExamRoom from '@/components/ExamRoom';
@@ -157,14 +157,14 @@ async function renderPage({ params, searchParams }: Props) {
   if (section === 'exams') {
     if (q.path === 'IELTS Academic' && q.preset === 'full') {
       const [available, rows] = await Promise.all([
-        db.execute(sql`${unseen(id)} limit 1`),
+        u.age >= threshold ? firstSheet(id) : null,
         db.execute(
           sql`select key,created_at::date::text as day,jsonb_array_length(spec->'reviews') as done from assessments where student_id=${id} and kind='Academic mock' order by created_at desc limit 20`,
         ),
       ]);
       return (
         <Mock
-          ready={available.rows.length > 0}
+          ready={available}
           attempts={rows.rows.map((r) => ({
             key: String(r.key),
             day: String(r.day),

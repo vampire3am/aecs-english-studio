@@ -24,6 +24,7 @@ const input = z
       'save',
       'submit',
     ]),
+    paper: z.number().int().positive().max(2147483647).optional(),
     key: z.string().uuid().optional(),
     revision: z.number().int().nonnegative().optional(),
     answers: z.array(z.string().max(8000)).max(40).optional(),
@@ -56,7 +57,7 @@ export const POST = guarded('academic', async (req) => {
   const key = d.key;
   if (!key) return fail('Missing test.', 400);
   if (d.action === 'begin') {
-    const ready = await startReady(id, key);
+    const ready = await startReady(id, key, d.paper);
     return ready
       ? Response.json(ready)
       : fail('No unused paper is ready. Generate a fresh paper.', 409);

@@ -10,7 +10,26 @@ export function unseen(id: number) {
  (select 1 from assessments a where a.student_id=${id} and a.paper_id=p.id)`;
 }
 
-export async function startReady(id: number, key: string) {
+// Preload only the candidate-facing Part 1 question sheet. Never serialise
+// a raw paper, script, solution or explanation into the route payload.
+export async function firstSheet(id: number) {
+  const result = await getDb().execute(
+    sql`select id, (blocks->0)::text as sheet from academic_papers where id=(${unseen(id)} order by random() limit 1)`,
+  );
+  const row = result.rows[0];
+  if (!row) return null;
+  const { title, items }: Block = JSON.parse(String(row.sheet));
+  return {
+    id: Number(row.id),
+    block: {
+      title,
+      source: '',
+      items: items.map(({ prompt, options }) => ({ prompt, options, correct: -1, reason: '' })),
+    },
+  };
+}
+
+export async function startReady(id: number, key: string, paper?: number) {
   const initial: Paper = {
     blocks: [],
     reviews: [],
@@ -21,7 +40,7 @@ export async function startReady(id: number, key: string) {
   };
   // Claim and start in one statement. Unique (student_id, paper_id) protects concurrent tabs.
   const result = await getDb().execute(sql`
- with candidate as ( ${unseen(id)} order by random() limit 1 ),
+ with candidate as ( ${unseen(id)} and (${paper ?? null}::int is null or p.id=${paper ?? null}::int) order by random() limit 1 ),
  taken as (insert into assessments(key,student_id,kind,paper_id,spec)
  select ${key},${id},'Academic mock',p.id,
  ${JSON.stringify(initial)}::jsonb || jsonb_build_object('blocks',p.blocks,'start',floor(extract(epoch from clock_timestamp())*1000)::bigint)

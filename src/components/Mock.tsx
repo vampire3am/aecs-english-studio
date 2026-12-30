@@ -12,7 +12,7 @@ export default function Mock({
   attempts,
   ready,
 }: {
-  ready: boolean;
+  ready: { id: number; block: View['blocks'][number] } | null;
   attempts: { key: string; day: string; done: number }[];
 }) {
   const router = useRouter();
@@ -28,7 +28,7 @@ export default function Mock({
     };
   }, []);
   const [empty, markEmpty] = useState(false);
-  const fast = ready && !empty && !v;
+  const fast = !!ready && !empty && !v;
   const requestKey = useRef('');
   const running = v && v.section < 4 && v.blocks.length ? v.key : '';
   useEffect(() => {
@@ -63,9 +63,20 @@ export default function Mock({
     warn('');
     wait('Opening paper…');
     try {
-      if (begin) {
+      if (begin && ready) {
         requestKey.current ||= crypto.randomUUID();
-        const active = await api({ action: 'begin', key: requestKey.current });
+        set({
+          key: requestKey.current,
+          section: 0,
+          ready: 9,
+          blocks: [ready.block],
+          draft: Array(40).fill(''),
+          played: [],
+          reviews: [],
+          remaining: 0,
+          revision: 1,
+        });
+        const active = await api({ action: 'begin', key: requestKey.current, paper: ready.id });
         requestKey.current = '';
         set(active);
         return;
@@ -123,6 +134,7 @@ export default function Mock({
         set(paper);
       }
     } catch (e) {
+      if (begin) set(undefined);
       if (begin && (e as { status?: number }).status === 409) markEmpty(true);
       warn((e as Error).message);
     } finally {
@@ -187,7 +199,7 @@ export default function Mock({
           }}
         />
       ) : (
-        <Module key={v.section} initial={v} advance={set} />
+        <Module pending={!!busy} key={v.section} initial={v} advance={set} />
       )}
     </div>
   );
@@ -248,13 +260,22 @@ function Report({ v, close }: { v: View; close: () => void }) {
     </>
   );
 }
-function Module({ initial, advance }: { initial: View; advance: (v: View) => void }) {
-  const [v, set] = useState(initial),
+function Module({
+  initial,
+  advance,
+  pending,
+}: {
+  pending: boolean;
+  initial: View;
+  advance: (v: View) => void;
+}) {
+  const [updated, set] = useState<View>(),
+    v = updated ?? initial,
     [answers, change] = useState(initial.draft),
     [part, select] = useState(0),
     [busy, wait] = useState(''),
     [error, warn] = useState(''),
-    [remaining, tick] = useState(initial.remaining),
+    [remaining, tick] = useState(pending ? durations[0] * 60 : initial.remaining),
     [playing, play] = useState(false),
     [recording, record] = useState(false),
     [clip, saveClip] = useState<Blob>();
@@ -267,11 +288,11 @@ function Module({ initial, advance }: { initial: View; advance: (v: View) => voi
     offset = v.blocks.slice(0, part).reduce((s, t) => s + t.items.length, 0);
   const active = !!b;
   useEffect(() => {
-    if (!active) return;
+    if (!active || pending) return;
     const end = Date.now() + v.remaining * 1000;
     const id = setInterval(() => tick(Math.max(0, Math.ceil((end - Date.now()) / 1000))), 500);
     return () => clearInterval(id);
-  }, [active, v]);
+  }, [active, v, pending]);
   useEffect(
     () => () => {
       window.speechSynthesis?.cancel();
@@ -354,14 +375,14 @@ function Module({ initial, advance }: { initial: View; advance: (v: View) => voi
     return () => clearInterval(timer);
   }, [active]);
   useEffect(() => {
-    if (!active || remaining || auto.current || busy) return;
+    if (pending || !active || remaining || auto.current || busy) return;
     if (recording) {
       if (rec.current?.state === 'recording') rec.current.stop();
       return;
     }
     auto.current = true;
     void latest.current('submit');
-  }, [remaining, active, busy, recording]);
+  }, [remaining, active, busy, recording, pending]);
   async function microphone() {
     if (recording) {
       rec.current?.stop();
@@ -433,9 +454,13 @@ function Module({ initial, advance }: { initial: View; advance: (v: View) => voi
         <span>
           {answers.filter((s) => s.trim()).length} / {answers.length} answered
         </span>
-        <b role="timer">
-          {Math.floor(remaining / 60)}:{String(remaining % 60).padStart(2, '0')}
-        </b>
+        {pending ? (
+          <small role="status">Read the questions</small>
+        ) : (
+          <b role="timer">
+            {Math.floor(remaining / 60)}:{String(remaining % 60).padStart(2, '0')}
+          </b>
+        )}
       </div>
       <div className="actionStrip">
         {Array.from({ length: i >= 2 ? b.items.length : v.blocks.length }, (_, n) => (
@@ -461,7 +486,7 @@ function Module({ initial, advance }: { initial: View; advance: (v: View) => voi
         {i === 0 ? (
           <button
             className="quiet"
-            disabled={playing || !!busy || !remaining || v.played.includes(part)}
+            disabled={pending || playing || !!busy || !remaining || v.played.includes(part)}
             onClick={() => {
               if (!window.speechSynthesis) {
                 warn('Speech playback unavailable. Change browser.');
@@ -514,7 +539,7 @@ function Module({ initial, advance }: { initial: View; advance: (v: View) => voi
       {error && <p role="alert">{error}</p>}
       <div className="bar">
         <button
-          disabled={!!busy || recording}
+          disabled={pending || !!busy || recording}
           className="btn"
           onClick={() => {
             if (
@@ -526,7 +551,11 @@ function Module({ initial, advance }: { initial: View; advance: (v: View) => voi
         >
           {busy === 'submit' ? 'Scoring…' : 'Submit module'}
         </button>
-        <button className="quiet" disabled={!!busy || !remaining} onClick={() => send('save')}>
+        <button
+          className="quiet"
+          disabled={pending || !!busy || !remaining}
+          onClick={() => send('save')}
+        >
           Save answers
         </button>
       </div>
