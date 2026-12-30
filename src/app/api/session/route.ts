@@ -158,6 +158,10 @@ export const POST = guarded('session', async (req) => {
       } catch (error) {
         if (error instanceof Error && error.message === 'Daily allowance reached')
           return fail('Daily AI allowance reached. Please try again tomorrow.', 429);
+        console.warn('session.begin.question_failed', {
+          id: template.id,
+          reason: error instanceof Error ? error.message.slice(0, 160) : 'unknown',
+        });
         return fail('Gemini could not prepare a new question. Please try again.', 503);
       }
       let audio;
@@ -170,7 +174,11 @@ export const POST = guarded('session', async (req) => {
               true,
             ),
           );
-        } catch {
+        } catch (error) {
+          console.warn('session.begin.audio_failed', {
+            id: template.id,
+            reason: error instanceof Error ? error.message.slice(0, 160) : 'unknown',
+          });
           return fail('Gemini could not produce audio for this question. Please try again.', 503);
         }
       const key = crypto.randomUUID(),
