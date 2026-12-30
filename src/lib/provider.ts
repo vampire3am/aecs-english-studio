@@ -1,3 +1,4 @@
+import { speechConfig } from './listening';
 import { GoogleGenAI, HarmBlockThreshold, HarmCategory } from '@google/genai';
 import { getDb } from '@/db';
 import { usage } from '@/db/schema';
@@ -104,11 +105,12 @@ export async function generate(
         config: speech
           ? {
               responseModalities: ['AUDIO'],
-              speechConfig: {
-                voiceConfig: {
-                  prebuiltVoiceConfig: { voiceName: process.env.GEMINI_SPEECH_VOICE || 'Aoede' },
-                },
-              },
+              speechConfig: speechConfig(
+                feature === 'listening' &&
+                  contents.includes('\nSarah: ') &&
+                  contents.includes('\nJames: '),
+                process.env.GEMINI_SPEECH_VOICE || 'Aoede',
+              ),
             }
           : {
               systemInstruction: instruction,

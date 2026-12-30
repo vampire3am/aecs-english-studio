@@ -59,6 +59,12 @@ global.fetch = async (url, options) => {
         { status: 503 },
       );
     }
+    if (input.includes('AUDIO') && input.includes('Sarah: ') && input.includes('James: ')) {
+      const speakers =
+        JSON.parse(input).generationConfig.speechConfig.multiSpeakerVoiceConfig.speakerVoiceConfigs;
+      if (speakers.map((x) => x.speaker).join(',') !== 'Sarah,James')
+        throw Error('Lost dialogue roles');
+    }
     if (input.includes('AUDIO') && !String(url?.url ?? url).includes('/v1beta/'))
       throw Error('Speech needs v1beta');
     if (outage && input.includes('test-grading-outage') && input.includes('Evaluate only')) {
@@ -98,7 +104,13 @@ global.fetch = async (url, options) => {
       const n = Number(input.match(/Exactly (\d+) items/)[1]);
       generated = {
         title: 'Practice section',
-        source: n > 3 ? Array(10).fill('sample '.repeat(82)) : 'Instructions',
+        source:
+          n > 3
+            ? Array.from(
+                { length: 10 },
+                (_, i) => (i % 2 ? 'James: ' : 'Sarah: ') + 'sample '.repeat(82),
+              )
+            : 'Instructions',
         items: Array.from({ length: n }, (_, j) =>
           n > 3
             ? {
@@ -176,7 +188,12 @@ global.fetch = async (url, options) => {
           q.script &&
           (q.script === q.answer
             ? (q.id.startsWith('dictation2') ? '' : q.id + ' ') + q.script
-            : longC2Padding + ' ' + q.script + ' ' + meta.variation.slice(0, 8)),
+            : 'Sarah: ' +
+              longC2Padding +
+              'Are we sure? James: ' +
+              q.script +
+              ' ' +
+              meta.variation.slice(0, 8)),
       };
     }
     const answer =

@@ -1,3 +1,4 @@
+import { listeningSpeech } from '@/lib/listening';
 import { newQuestion } from '@/lib/adaptive';
 import { threshold } from '@/lib/consent';
 import { sql } from 'drizzle-orm';
@@ -168,13 +169,7 @@ export const POST = guarded('session', async (req) => {
       let audio;
       if (q.script)
         try {
-          audio = wav(
-            await generate(
-              'listening',
-              'Read the following text aloud once at a natural pace. ' + q.script,
-              true,
-            ),
-          );
+          audio = wav(await generate('listening', listeningSpeech(q.script), true));
         } catch (error) {
           console.warn('session.begin.audio_failed', {
             id: template.id,

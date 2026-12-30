@@ -1,8 +1,10 @@
 'use client';
+import { listeningTurns } from './listening';
 
 type Accent = 'en-US' | 'en-GB' | 'en-AU';
 
 export interface SpeakOptions {
+  dialogue?: boolean;
   accent?: Accent;
   rate?: number;
   allowAi?: boolean;
@@ -12,6 +14,8 @@ export interface SpeakOptions {
 }
 
 const NEURAL_FEMALE_NAMES = [
+  'sarah',
+  'siri female',
   'aria online',
   'jenny online',
   'ava online',
@@ -56,6 +60,17 @@ const STANDARD_FEMALE_NAMES = [
 ];
 
 const MALE_NAMES = [
+  'james',
+  'aaron',
+  'arthur',
+  'oliver',
+  'tom',
+  'liam',
+  'luke',
+  'reed',
+  'evan',
+  'christopher',
+  'ravi',
   'david',
   'mark',
   'george',
@@ -108,6 +123,30 @@ export function pickFemaleVoices(lang = 'en-US'): SpeechSynthesisVoice[] {
     .sort((a, b) => scoreVoice(b, lang) - scoreVoice(a, lang));
 }
 
+export function listeningPair(voices: SpeechSynthesisVoice[], lang = 'en-GB') {
+  const male = (v: SpeechSynthesisVoice) =>
+    MALE_NAMES.some((n) => new RegExp('\\b' + n + '\\b', 'i').test(v.name));
+  const english = voices.filter((v) => /^en/i.test(v.lang));
+  const natural = (v: SpeechSynthesisVoice) =>
+    (/natural|neural|online|google/i.test(v.name) ? 200 : 0) +
+    (v.lang === lang ? 20 : 0) +
+    (!v.localService ? 5 : 0);
+  const sarah =
+    english.filter((v) => !male(v)).sort((a, b) => scoreVoice(b, lang) - scoreVoice(a, lang))[0] ||
+    english[0];
+  const james =
+    english.filter((v) => male(v)).sort((a, b) => natural(b) - natural(a))[0] ||
+    english.find(
+      (v) =>
+        v !== sarah &&
+        ![...STANDARD_FEMALE_NAMES, ...NEURAL_FEMALE_NAMES].some((n) =>
+          v.name.toLowerCase().includes(n),
+        ),
+    ) ||
+    sarah;
+  return { Sarah: sarah, James: james };
+}
+
 export function stopSpeaking() {
   playSeq++;
   if (activeAudio) {
@@ -140,23 +179,23 @@ export function speakBrowser(text: string, opts: SpeakOptions = {}) {
 
   const run = () => {
     if (seq !== playSeq) return;
-    const ranked = pickFemaleVoices(lang);
-    const chosen = ranked[0];
-    const isNeural =
-      chosen &&
-      /natural|neural|online|google|samantha|ava|zoe|serena/i.test(chosen.name);
-
-    // Split long passages into natural clauses to avoid Chrome's long-utterance cutoff
-    const chunks = clean.match(/.{1,170}(?:[.!?,\s]|$)/g)?.map((s) => s.trim()).filter(Boolean) || [
-      clean,
-    ];
-
+    const voices = listeningPair(window.speechSynthesis.getVoices(), lang);
+    const turns = opts.dialogue
+      ? listeningTurns(text)
+      : [{ text: clean, speaker: 'Sarah' as const }];
+    const chunks = turns.flatMap((t) =>
+      (t.text.match(/.{1,165}(?:\s|$)/g) || [t.text]).map((chunk) => ({
+        chunk,
+        speaker: t.speaker,
+      })),
+    );
     let started = false;
-    chunks.forEach((chunk, idx) => {
+    chunks.forEach(({ chunk, speaker }, idx) => {
+      const chosen = voices[speaker];
       const u = new SpeechSynthesisUtterance(chunk);
       u.lang = chosen?.lang || lang;
       u.rate = rate;
-      u.pitch = isNeural ? 1.0 : 1.06;
+      u.pitch = voices.Sarah === voices.James ? (speaker === 'James' ? 0.84 : 1.06) : 1;
       if (chosen) u.voice = chosen;
       if (idx === 0) {
         u.onstart = () => {

@@ -4,7 +4,7 @@ import { post } from './request';
 import { sections, durations, overall, boundaries, type View } from '@/data/mock';
 import Link from 'next/link';
 import StudioHeader from './StudioHeader';
-import { pickFemaleVoices } from '@/lib/speech';
+import { speakBrowser, stopSpeaking } from '@/lib/speech';
 import { useRouter } from 'next/navigation';
 const api = (data: object) =>
   post<View & { script?: string }>(data, 'academic', AbortSignal.timeout(115000));
@@ -23,6 +23,7 @@ export default function Mock({
   const mounted = useRef(true);
   useEffect(() => {
     mounted.current = true;
+    window.speechSynthesis?.getVoices();
     return () => {
       mounted.current = false;
     };
@@ -168,9 +169,9 @@ export default function Mock({
               </div>
             ))}
             <p>
-              Listen once with your browser’s English voice. For speaking, use a microphone in a
-              WebM-compatible browser or submit a transcript. Review all answers after the final
-              module.
+              Listen once. Sarah and James use your device’s English voices. For speaking, use a
+              microphone in a WebM-compatible browser or submit a transcript. Review all answers
+              after the final module.
             </p>
             {busy ? (
               <>
@@ -295,7 +296,7 @@ function Module({
   }, [active, v, pending]);
   useEffect(
     () => () => {
-      window.speechSynthesis?.cancel();
+      stopSpeaking();
       rec.current?.stream.getTracks().forEach((t) => t.stop());
     },
     [],
@@ -324,7 +325,7 @@ function Module({
       });
       revision.current = next.revision;
       if (action === 'submit') {
-        window.speechSynthesis?.cancel();
+        stopSpeaking();
         advance(next);
         return;
       }
@@ -333,28 +334,17 @@ function Module({
       tick(next.remaining);
       set(next);
       if (next.script) {
-        const lines = next.script.split(/\n+/).flatMap(
-          (line) =>
-            line.match(/.{1,140}(?:\s|$)/g)?.map((text) => ({
-              text: text.replace(/Speaker [AB]:/g, ''),
-              second: line.startsWith('Speaker B:'),
-            })) || [],
-        );
-        const voices = pickFemaleVoices('en-GB');
         play(true);
-        for (const [index, line] of lines.entries()) {
-          const utter = new SpeechSynthesisUtterance(line.text);
-          utter.lang = 'en-GB';
-          utter.rate = 0.94;
-          utter.pitch = line.second ? 1.08 : 1.02;
-          if (voices.length) utter.voice = voices[line.second && voices.length > 1 ? 1 : 0];
-          if (index === lines.length - 1) utter.onend = () => play(false);
-          utter.onerror = () => {
+        speakBrowser(next.script, {
+          dialogue: true,
+          accent: 'en-GB',
+          rate: 1,
+          onEnd: () => play(false),
+          onError: () => {
             play(false);
             warn('Playback failed. Check your browser speech settings.');
-          };
-          speechSynthesis.speak(utter);
-        }
+          },
+        });
       }
     } catch (e) {
       warn((e as Error).message);
@@ -432,7 +422,7 @@ function Module({
           {durations[i]} minutes ·{' '}
           {
             [
-              'Play each recording once. Read the questions before playing.',
+              'Sarah and James · Read the questions first. Each recording plays once.',
               'Read three passages and answer all 40 questions.',
               'Allow 20 minutes for the report and 40 for the essay.',
               'Record all three parts in one take. Allow 4–5 minutes each for the interview and discussion. Prepare for one minute before your two-minute talk.',

@@ -4,7 +4,7 @@ import { useState, useEffect } from 'react';
 import { Eye, EyeOff, Headphones, Sparkles, Square, Volume2 } from 'lucide-react';
 import { BOOKS_LIBRARY, type BookItem } from '@/data/books';
 import { DIFFICULTY_META, GRAMMAR_TOPICS, type Difficulty } from '@/data/curriculum';
-import { speakRealistic, stopSpeaking } from '@/lib/speech';
+import { speakBrowser, stopSpeaking } from '@/lib/speech';
 import { ChallengeModal } from './ChallengeModal';
 
 interface ListeningLabTabProps {
@@ -31,10 +31,14 @@ export function ListeningLabTab({ age, onStatsUpdate }: ListeningLabTabProps) {
   const chapter = selectedBook.chapters[track] ?? selectedBook.chapters[0];
 
   const playAudio = () => {
-    void speakRealistic(`${selectedBook.title}. ${chapter.title}. ${chapter.content}`, {
+    const paragraphs = chapter.content.split(/\n+/).filter((line) => line.trim());
+    const narration = paragraphs
+      .map((line, i) => (i % 2 ? 'Sarah: ' : 'James: ') + line)
+      .join('\n');
+    speakBrowser(`Sarah: ${selectedBook.title}. ${chapter.title}.\n${narration}`, {
       accent,
       rate,
-      allowAi: age >= 13,
+      dialogue: true,
       onStart: () => setPlaying(true),
       onEnd: () => {
         setPlaying(false);
@@ -212,7 +216,9 @@ export function ListeningLabTab({ age, onStatsUpdate }: ListeningLabTabProps) {
               ) : (
                 <>
                   <Eye className="h-4 w-4" />{' '}
-                  {hasListened ? 'Review Audio Transcript' : 'Reveal Transcript (Skip Blind Listen)'}
+                  {hasListened
+                    ? 'Review Audio Transcript'
+                    : 'Reveal Transcript (Skip Blind Listen)'}
                 </>
               )}
             </button>

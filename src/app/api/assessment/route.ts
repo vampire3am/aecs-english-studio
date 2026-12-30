@@ -1,3 +1,4 @@
+import { listeningSpeech } from '@/lib/listening';
 import { guarded } from '@/lib/guard';
 import { fail } from '@/lib/practice';
 import { getStudentSession } from '@/lib/auth';
@@ -51,14 +52,7 @@ export const POST = guarded('assessment', async (req) => {
     if (spec.script) {
       try {
         audio = wav(
-          await generate(
-            'listening',
-            'Read the script exactly in ' +
-              spec.direction +
-              '. Do not read speaker labels. ' +
-              spec.script,
-            true,
-          ),
+          await generate('listening', listeningSpeech(spec.script, spec.direction), true),
         );
       } catch {
         return fail(

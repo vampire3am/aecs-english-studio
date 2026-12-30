@@ -119,19 +119,19 @@ const recordings: [string, string, string, Item[]][] = [
   [
     'Station announcement',
     'British English, calm and clear',
-    'The train to Bristol will leave from platform six, not platform two. It is running fifteen minutes late. Passengers with bicycles should wait near the rear of the train.',
+    'Sarah: Is Bristol still leaving at ten past on platform two? James: That display is for the earlier service, now cancelled. Yours is delayed by a quarter of an hour. Sarah: So ten twenty-five, still on two? James: Six now. Cycles normally go at the front, but today the train is reversed. Wait near the rear.',
     [
       [
         'What has changed?',
         'Platform and departure time',
-        'Destination|Ticket price',
+        'Departure time only|Platform and destination',
         'Both the platform and delay are announced.',
       ],
       ['Complete the note: Platform ___', '6', '2|15', 'Two is the original platform.'],
       [
         'Where should cyclists wait?',
         'Near the rear',
-        'At the front|In the cafe',
+        'At the usual front entrance|At the original platform',
         'The final instruction is for cyclists.',
       ],
     ],
@@ -139,16 +139,16 @@ const recordings: [string, string, string, Item[]][] = [
   [
     'Campus interview',
     'American English, two people in a brisk campus radio interview',
-    'Host: Why did you move the workshop? Guest: The hall was too noisy. The studio has fewer chairs, but we can hear each other. Host: Will everyone fit? Guest: Just about, if we split the group. I would hate to turn anyone away.',
+    'Sarah: Why did you move the workshop? James: The hall was too noisy. The studio has fewer chairs, but we can hear each other. Sarah: Will everyone fit? James: Just about, if we split the group. I would hate to turn anyone away.',
     [
       [
         'Why move?',
         'Better acoustics',
         'Cheaper rent|More chairs',
-        'The guest says the hall was noisy.',
+        'James says the hall was noisy.',
       ],
       [
-        'What is the guest’s attitude?',
+        'What is the attitude of James?',
         'Hopeful but concerned',
         'Indifferent|Angry',
         'Just about signals a remaining concern.',
@@ -164,7 +164,7 @@ const recordings: [string, string, string, Item[]][] = [
   [
     'Urban ecology lecture',
     'Australian English, measured academic lecture',
-    'A tree canopy cools streets in two ways. Shade reduces the energy reaching pavement. Water evaporating from leaves also removes heat. During a drought, trees may conserve water by closing tiny pores. Shade remains, but the second cooling effect declines.',
+    'Sarah: Two streets have identical canopy cover, yet one is warmer after weeks without rain. Did its shade disappear? James: The pavement still receives less sunlight under both canopies. But as soil dries, leaves close their pores. Sarah: So less water escapes as vapour, taking less heat with it? James: Precisely. Equal shade does not guarantee equal cooling.',
     [
       [
         'What does the speaker explain?',
@@ -181,7 +181,7 @@ const recordings: [string, string, string, Item[]][] = [
       [
         'What can we infer?',
         'A shaded street may cool less during drought',
-        'Trees stop providing shade|Water always freezes',
+        'Shade becomes less effective than before|Cooling stays constant under equal shade',
         'One mechanism can decline while the other continues.',
       ],
     ],
@@ -189,17 +189,17 @@ const recordings: [string, string, string, Item[]][] = [
   [
     'Lunch plans',
     'Indian English, natural everyday dialogue',
-    'Sam: Shall we have lunch by the river at noon? Lina: I would love to, but my class ends at twelve thirty. Could we meet at one in the cafe instead? Sam: Perfect. I will reserve a table.',
+    'James: Shall we have lunch by the river at noon? Sarah: I would love to, but my class ends at twelve thirty. Could we meet at one in the cafe instead? James: Perfect. I will reserve a table.',
     [
       [
         'What is agreed?',
         'Lunch at the cafe',
-        'Dinner at home|A riverside walk',
-        'Sam accepts the alternative.',
+        'Lunch by the river|Meeting at the cafe at noon',
+        'James accepts the alternative.',
       ],
       ['When will they meet?', 'One', 'Noon|Twelve thirty', 'The class ends before lunch.'],
       [
-        'Why does Lina suggest a change?',
+        'Why does Sarah suggest a change?',
         'She has a class',
         'It is raining|The cafe is closed',
         'Her first answer explains her schedule.',

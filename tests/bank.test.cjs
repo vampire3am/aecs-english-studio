@@ -185,3 +185,33 @@ test('Academic mock clock and band boundaries', () => {
   assert.equal(left({ start: 10000, reviews: [] }, 1810000), 0);
   assert.equal(left({ start: 10000, reviews: [{}] }, 11000), 3599);
 });
+
+test('listening resolves legacy and inline turns without reading names', () => {
+  const { listeningTurns, listeningSpeech, speechConfig } = load('lib/listening');
+  const pair = load('lib/speech', { './listening': load('lib/listening') }).listeningPair;
+  assert.deepEqual(listeningTurns('Speaker A: Two? Speaker B: No.\nSix. Sarah: OK.'), [
+    { speaker: 'Sarah', text: 'Two?' },
+    { speaker: 'James', text: 'No. Six.' },
+    { speaker: 'Sarah', text: 'OK.' },
+  ]);
+  const voices = [
+    'Google UK English Female',
+    'Zira',
+    'David',
+    'Microsoft Ryan Online (Natural)',
+  ].map((name) => ({ name, lang: 'en-GB', localService: true }));
+  const chosen = pair(voices);
+  assert.equal(chosen.Sarah, voices[0]);
+  assert.equal(chosen.James, voices[3]);
+  assert.match(listeningSpeech('Host: Hi Guest: Hello'), /Sarah: Hi\nJames: Hello/);
+  const configs = speechConfig(true, 'Aoede').multiSpeakerVoiceConfig.speakerVoiceConfigs;
+  assert.deepEqual(
+    configs.map((c) => c.speaker),
+    ['Sarah', 'James'],
+  );
+  assert.deepEqual(
+    configs.map((c) => c.voiceConfig.prebuiltVoiceConfig.voiceName),
+    ['Aoede', 'Charon'],
+  );
+  assert.ok(speechConfig(false, 'Aoede').voiceConfig);
+});

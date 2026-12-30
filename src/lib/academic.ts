@@ -1,3 +1,4 @@
+import { listeningTurns } from './listening';
 import { z } from 'zod';
 import { structured } from './provider';
 import { counts, rawBand, type Review, type Block } from '@/data/mock';
@@ -6,10 +7,10 @@ export async function generateBlock(n: number, previous: string[]) {
   const count = counts[n];
   const objective = n < 7;
   const task = [
-    'A two-person conversation making arrangements in everyday life. Use one line per turn with Speaker A: or Speaker B: labels.',
-    'An informative public monologue about facilities and directions.',
-    'A university tutorial discussion, two speakers, Speaker A: and Speaker B: on separate lines.',
-    'An academic lecture about a research finding.',
+    'Negotiate a booking. Conflicting prices, conditional fees, corrected dates and final commitments.',
+    'Co-host a public tour. Reconcile route changes, exceptions and restricted access.',
+    'Debate university research methods. Distinguish tentative proposals from agreed revisions.',
+    'Co-present a research lecture. Challenge causal claims, confounders and limits of evidence.',
     'Accessible descriptive academic passage on a scientific process. Mix factual and paraphrase questions.',
     'Analytical academic passage comparing evidence. Use 3 options True, False, Not Given for statements.',
     'Challenging argumentative academic passage. Test implication, author views and inference.',
@@ -18,7 +19,7 @@ export async function generateBlock(n: number, previous: string[]) {
   ][n];
   const instructions = objective
     ? (n < 4
-        ? 'The source array contains exactly ten connected segments of 70-85 words EACH. Write a natural continuous listening script of 700-850 words, enough detail for one question per segment. Use chronological questions. Do not reveal the transcript in prompts.'
+        ? 'Ultra-hard IELTS Band 9 listening. Ten connected 60–72 word segments. Each has natural Sarah: and James: turns. One chronological question per segment. Require two clues, paraphrase, inference or reversal. No direct lookup. Both tempting distractors reflect real but superseded, misattributed or conditional details. Keep all options parallel, concise and equally plausible. Prove the unique answer with both clues in one short sentence.'
         : 'The source array contains exactly ten labelled paragraphs of 85-95 words EACH, forming one coherent 850-950 word article. Do not abbreviate.') +
       ' Each item has exactly three distinct options, one correct zero-based integer index 0,1,2 and a short evidence-based reason. Vary answer positions.'
     : 'Each item contains only a prompt.';
@@ -52,6 +53,7 @@ export async function generateBlock(n: number, previous: string[]) {
     source: Array.isArray(generated.source) ? generated.source.join('\n\n') : generated.source,
   };
   if (
+    (n < 4 && listeningTurns(b.source).length < 4) ||
     new Set(generated.items.map((t) => t.prompt.toLowerCase())).size !== count ||
     (objective && b.source.trim().split(/\s+/).length < (n < 4 ? 430 : 640))
   )
