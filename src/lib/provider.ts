@@ -1,4 +1,4 @@
-import { speechConfig } from './listening';
+import { listeningTurns, speechConfig } from './listening';
 import { GoogleGenAI, HarmBlockThreshold, HarmCategory } from '@google/genai';
 import { getDb } from '@/db';
 import { usage } from '@/db/schema';
@@ -84,33 +84,42 @@ export async function generate(
       .values({ studentId: user.studentId, model: selected, version, feature, state: 'started' })
       .returning();
     try {
+      const dialogue =
+        speech &&
+        feature === 'listening' &&
+        contents.includes('\nSarah: ') &&
+        contents.includes('\nJames: ');
       const response = await sdk.models.generateContent({
         model: selected,
-        contents: audio
+        contents: dialogue
           ? [
               {
                 role: 'user',
-                parts: [
-                  { text: contents },
-                  {
-                    inlineData: {
-                      mimeType: feature === 'academic' ? 'audio/webm' : 'audio/wav',
-                      data: audio,
-                    },
-                  },
-                ],
+                parts: listeningTurns(contents.slice(contents.indexOf('\n') + 1)).map(
+                  ({ speaker, text }) => ({ text, speechMetadata: { speaker } }),
+                ),
               },
             ]
-          : contents,
+          : audio
+            ? [
+                {
+                  role: 'user',
+                  parts: [
+                    { text: contents },
+                    {
+                      inlineData: {
+                        mimeType: feature === 'academic' ? 'audio/webm' : 'audio/wav',
+                        data: audio,
+                      },
+                    },
+                  ],
+                },
+              ]
+            : contents,
         config: speech
           ? {
               responseModalities: ['AUDIO'],
-              speechConfig: speechConfig(
-                feature === 'listening' &&
-                  contents.includes('\nSarah: ') &&
-                  contents.includes('\nJames: '),
-                process.env.GEMINI_SPEECH_VOICE || 'Aoede',
-              ),
+              speechConfig: speechConfig(dialogue, process.env.GEMINI_SPEECH_VOICE || 'Aoede'),
             }
           : {
               systemInstruction: instruction,

@@ -59,7 +59,10 @@ global.fetch = async (url, options) => {
         { status: 503 },
       );
     }
-    if (input.includes('AUDIO') && input.includes('Sarah: ') && input.includes('James: ')) {
+    if (input.includes('AUDIO') && input.includes('multiSpeakerVoiceConfig')) {
+      const turns = JSON.parse(input).contents[0].parts;
+      if (!turns.every((t) => t.speechMetadata?.speaker && !/^(Sarah|James):/.test(t.text)))
+        throw Error('Missing speaker metadata');
       const speakers =
         JSON.parse(input).generationConfig.speechConfig.multiSpeakerVoiceConfig.speakerVoiceConfigs;
       if (speakers.map((x) => x.speaker).join(',') !== 'Sarah,James')
@@ -106,10 +109,7 @@ global.fetch = async (url, options) => {
         title: 'Practice section',
         source:
           n > 3
-            ? Array.from(
-                { length: 10 },
-                (_, i) => (i % 2 ? 'James: ' : 'Sarah: ') + 'sample '.repeat(82),
-              )
+            ? Array(input.includes('20 connected turns') ? 20 : 10).fill('sample '.repeat(82))
             : 'Instructions',
         items: Array.from({ length: n }, (_, j) =>
           n > 3
