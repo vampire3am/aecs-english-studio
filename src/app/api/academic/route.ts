@@ -8,10 +8,22 @@ import { threshold } from '@/lib/consent';
 import { fail } from '@/lib/practice';
 import { grade, generateBlock } from '@/lib/academic';
 import { boundaries, sections, durations, left, visible, type Paper } from '@/data/mock';
+import { startReady, replenish } from '@/lib/academicBank';
+export const preferredRegion = 'sin1';
 export const maxDuration = 120;
 const input = z
   .object({
-    action: z.enum(['create', 'load', 'prepare', 'start', 'audio', 'save', 'submit']),
+    action: z.enum([
+      'begin',
+      'stock',
+      'create',
+      'load',
+      'prepare',
+      'start',
+      'audio',
+      'save',
+      'submit',
+    ]),
     key: z.string().uuid().optional(),
     revision: z.number().int().nonnegative().optional(),
     answers: z.array(z.string().max(8000)).max(40).optional(),
@@ -43,6 +55,15 @@ export const POST = guarded('academic', async (req) => {
   }
   const key = d.key;
   if (!key) return fail('Missing test.', 400);
+  if (d.action === 'begin') {
+    const ready = await startReady(id, key);
+    return ready
+      ? Response.json(ready)
+      : fail('No unused paper is ready. Generate a fresh paper.', 409);
+  }
+  if (d.action === 'stock') {
+    return Response.json({ more: await replenish(id, key) });
+  }
   const row = (
     await db.execute(
       sql`select spec::text from assessments where student_id=${id} and key=${key} and kind='Academic mock'`,

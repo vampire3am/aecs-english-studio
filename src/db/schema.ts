@@ -201,18 +201,29 @@ export const reviews = pgTable(
     index('due_queue').on(t.studentId, t.due),
   ],
 );
+// Validated Gemini content only. No learner answers, timing or personal data.
+export const academicPapers = pgTable('academic_papers', {
+  id: serial('id').primaryKey(),
+  blocks: jsonb('blocks').notNull(),
+  createdAt: created(),
+});
+
 export const runs = pgTable(
   'assessments',
   {
     key: text('key').primaryKey(),
     studentId: owner(),
     kind: text('kind').notNull(),
+    paperId: integer('paper_id'),
     spec: jsonb('spec').notNull(),
     result: jsonb('result'),
     submitted: timestamp('submitted'),
     createdAt: created(),
   },
-  (t) => [index('recent_tasks').on(t.studentId, t.createdAt)],
+  (t) => [
+    index('recent_tasks').on(t.studentId, t.createdAt),
+    uniqueIndex('student_paper').on(t.studentId, t.paperId),
+  ],
 );
 export const orgs = pgTable('organisations', {
   id: serial('id').primaryKey(),

@@ -10,7 +10,9 @@ const api = (data: object) =>
   post<View & { script?: string }>(data, 'academic', AbortSignal.timeout(115000));
 export default function Mock({
   attempts,
+  ready,
 }: {
+  ready: boolean;
   attempts: { key: string; day: string; done: number }[];
 }) {
   const router = useRouter();
@@ -25,12 +27,49 @@ export default function Mock({
       mounted.current = false;
     };
   }, []);
-  async function open(key?: string) {
+  const [empty, markEmpty] = useState(false);
+  const fast = ready && !empty && !v;
+  const requestKey = useRef('');
+  const running = v && v.section < 4 && v.blocks.length ? v.key : '';
+  useEffect(() => {
+    if (!running) return;
+    let stopped = false;
+    async function fill() {
+      // Leave an unused paper ready without holding up the timer, audio or saves.
+      while (!stopped) {
+        const result = await post<{ more: boolean }>(
+          { action: 'stock', key: running },
+          'academic',
+          AbortSignal.timeout(115000),
+        );
+        if (!result.more) break;
+      }
+    }
+    const timer = setTimeout(
+      () =>
+        void fill().catch(() => {
+          /* Retry on the next module or resume. */
+        }),
+      15000,
+    );
+    return () => {
+      stopped = true;
+      clearTimeout(timer);
+    };
+  }, [running]);
+  async function open(key?: string, begin = false) {
     if (lock.current) return;
     lock.current = true;
     warn('');
     wait('Opening paper…');
     try {
+      if (begin) {
+        requestKey.current ||= crypto.randomUUID();
+        const active = await api({ action: 'begin', key: requestKey.current });
+        requestKey.current = '';
+        set(active);
+        return;
+      }
       let paper = await api(key ? { key, action: 'load' } : { action: 'create' });
       set(paper);
       let retries = 0;
@@ -84,6 +123,7 @@ export default function Mock({
         set(paper);
       }
     } catch (e) {
+      if (begin && (e as { status?: number }).status === 409) markEmpty(true);
       warn((e as Error).message);
     } finally {
       lock.current = false;
@@ -102,8 +142,10 @@ export default function Mock({
           <section className="box">
             <h2>Four timed modules</h2>
             <p>
-              Gemini prepares nine parts before the clock starts. Allow a few minutes. You can
-              return here to resume. A running timer continues if you leave.
+              {fast
+                ? 'Your paper is ready. Start Listening to begin the 30-minute timer.'
+                : 'Prepare a fresh paper before starting the clock.'}{' '}
+              You can resume here. The timer continues if you leave.
             </p>
             {sections.map((s, i) => (
               <div className="line bar" key={s}>
@@ -120,12 +162,12 @@ export default function Mock({
             </p>
             {busy ? (
               <>
-                <progress aria-label="Preparing paper" value={v?.ready || 0} max={9} />
+                {v && <progress aria-label="Preparing paper" value={v.ready} max={9} />}
                 <p role="status">{busy}</p>
               </>
             ) : (
-              <button className="btn" onClick={() => open(v?.key)}>
-                {v ? 'Retry preparation' : 'Generate full mock'}
+              <button className="btn" onClick={() => open(v?.key, fast)}>
+                {fast ? 'Start Listening' : v ? 'Retry preparation' : 'Generate full mock'}
               </button>
             )}
           </section>

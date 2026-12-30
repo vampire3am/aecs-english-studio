@@ -365,6 +365,21 @@ test('student progress and grading on a disposable database', { timeout: 75000 }
   );
   assert.equal(paper.blocks.length, 9);
   await mock('submit', { answers: [] }, 409);
+  const quick = { action: 'begin', key: randomUUID() };
+  await api('academic', quick, 409);
+  for (let i = 0; i < 9; i++) {
+    const stock = await api('academic', { action: 'stock', key: paper.key });
+    assert.equal(stock.more, i < 8);
+  }
+  const started = await api('academic', quick);
+  assert.equal(started.blocks.length, 4);
+  assert.equal(started.draft.length, 40);
+  assert.ok(started.remaining > 1790);
+  assert.ok(
+    started.blocks.every((b) => !b.source && b.items.every((q) => q.correct === -1 && !q.reason)),
+  );
+  assert.equal((await api('academic', quick)).key, started.key);
+  await api('academic', { ...quick, key: randomUUID() }, 409);
   const wordCheck = await begin('det0');
   assert.match(wordCheck.prompt, /^Is this a real English word\?\n\n[a-z]+$/i);
   assert.deepEqual(wordCheck.options.sort(), ['No', 'Yes']);
@@ -483,7 +498,10 @@ test('student progress and grading on a disposable database', { timeout: 75000 }
   const report = await api('pronunciation', voice);
   assert.equal(report.provider, 'Gemini');
   assert.equal(report.model, process.env.GEMINI_ACADEMIC_MODEL || 'gemini-3.1-flash-lite');
-  assert.equal(report.inspectionModel, process.env.GEMINI_PRONUNCIATION_MODEL || 'gemini-3.6-flash');
+  assert.equal(
+    report.inspectionModel,
+    process.env.GEMINI_PRONUNCIATION_MODEL || 'gemini-3.6-flash',
+  );
   assert.deepEqual(report.review, ['volunteers']);
   assert.equal(report.details[4].heard, 'vol un tees');
   assert.equal(report.details.length, 13);
