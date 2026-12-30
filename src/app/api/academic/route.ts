@@ -1,3 +1,4 @@
+import { pieces, renderClip } from '@/lib/neuralAudio';
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import { sql } from 'drizzle-orm';
@@ -14,6 +15,7 @@ export const maxDuration = 120;
 const input = z
   .object({
     action: z.enum([
+      'clip',
       'begin',
       'stock',
       'create',
@@ -28,6 +30,7 @@ const input = z
     key: z.string().uuid().optional(),
     revision: z.number().int().nonnegative().optional(),
     answers: z.array(z.string().max(8000)).max(40).optional(),
+    piece: z.number().int().min(0).max(3).optional(),
     part: z.number().int().min(0).max(3).optional(),
     audio: z
       .string()
@@ -74,6 +77,33 @@ export const POST = guarded('academic', async (req) => {
   const p: Paper = JSON.parse(String(row.spec)),
     i = p.reviews.length,
     now = Date.now();
+  if (d.action === 'clip') {
+    if (
+      i !== 0 ||
+      d.part === undefined ||
+      d.piece === undefined ||
+      !p.blocks[d.part] ||
+      p.played.includes(d.part) ||
+      (p.start && !left(p, now))
+    )
+      return fail('Recording unavailable.', 409);
+    const parts = pieces(p.blocks[d.part].source);
+    const part = parts[d.piece];
+    if (!part) return fail('Invalid clip.', 400);
+    try {
+      const data = await renderClip(part);
+      if (!data) return Response.json({ pending: true }, { status: 202 });
+      return new Response(new Uint8Array(data), {
+        headers: {
+          'Content-Type': 'audio/mpeg',
+          'Cache-Control': 'private, no-store',
+          'X-Clip-Count': String(parts.length),
+        },
+      });
+    } catch {
+      return fail('Recording not ready. Retry audio.', 503);
+    }
+  }
   if (d.action === 'load') return Response.json(visible(key, p, now));
   if (i >= 4 || p.revision !== d.revision) return fail('This test changed. Reload to resume.', 409);
   const blocks = p.blocks.slice(boundaries[i], boundaries[i + 1]);

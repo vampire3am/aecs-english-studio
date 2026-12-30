@@ -351,3 +351,10 @@ export const rehearsals = pgTable(
   },
   (t) => [index('rehearsal_history').on(t.studentId, t.createdAt)],
 );
+
+export const listeningClips = pgTable('listening_clips', {
+  hash: text('hash').primaryKey(),
+  mp3: text('mp3'),
+  lease: text('lease').notNull(),
+  started: timestamp('started').defaultNow().notNull(),
+});

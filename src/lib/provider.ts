@@ -41,13 +41,15 @@ export async function generate(
     ...(speech ? { apiVersion: 'v1beta' } : {}),
     httpOptions: {
       timeout:
-        feature === 'academic'
-          ? 32000
-          : feature === 'adaptive'
-            ? 22000
-            : ['assessment', 'tutor'].includes(feature)
-              ? 35000
-              : 18000,
+        speech && feature === 'listening'
+          ? 85000
+          : feature === 'academic'
+            ? 32000
+            : feature === 'adaptive'
+              ? 22000
+              : ['assessment', 'tutor'].includes(feature)
+                ? 35000
+                : 18000,
       retryOptions: { attempts: 1 },
     },
   });
@@ -72,7 +74,9 @@ export async function generate(
           'gemini-2.5-flash',
         ]),
       ].slice(0, feature === 'adaptive' ? 4 : 3)
-    : [primary, primary];
+    : feature === 'listening'
+      ? [primary]
+      : [primary, primary];
   for (const [n, selected] of models.entries()) {
     if (
       process.env.AI_DAILY_CALLS &&
