@@ -241,6 +241,7 @@ export const POST = guarded('session', async (req) => {
     return fail('This attempt expired. Start again.', 410);
   if (q.pending && q.pending.response !== d.response)
     return fail('Retry with your original submission.', 409);
+  const assessmentModel = { model };
   const response = d.response;
   let correct = 0,
     total = 0,
@@ -296,6 +297,8 @@ export const POST = guarded('session', async (req) => {
             response,
           }),
         schema,
+        undefined,
+        assessmentModel,
       );
       const { correction, explanation, ...rest } = result;
       review = rest;
@@ -323,7 +326,7 @@ export const POST = guarded('session', async (req) => {
     total,
     seconds,
     review,
-    model: review ? model : undefined,
+    model: review ? assessmentModel.model : undefined,
     version,
   };
   const needsReview =

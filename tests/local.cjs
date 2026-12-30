@@ -65,6 +65,18 @@ global.fetch = async (url, options) => {
       outage = false;
       return Response.json({ error: { message: 'Timeout' } }, { status: 400 });
     }
+    if (
+      input.includes('test-grading-quota') &&
+      input.includes('Evaluate only') &&
+      String(url?.url ?? url).includes(
+        '/models/' + (process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite') + ':',
+      )
+    ) {
+      return Response.json(
+        { error: { code: 429, message: 'Busy', status: 'RESOURCE_EXHAUSTED' } },
+        { status: 429 },
+      );
+    }
     const writing = input.includes('mock-essay');
     if (writing) process.send?.({ writing: true });
     const audio = JSON.parse(input).contents?.[0]?.parts?.find((p) => p.inlineData)?.inlineData;

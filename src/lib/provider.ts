@@ -59,7 +59,9 @@ export async function generate(
   // Keep bounded failover attempts inside the Vercel function deadline.
   const academic = feature === 'academic' && !speech;
   const resilient = academic || ['adaptive', 'question', 'tutor', 'insight'].includes(feature);
-  const models = resilient
+  // The other text and audio-input tasks can also switch models on temporary failures.
+  // Synthesised speech requires a dedicated TTS model.
+  const models = !speech
     ? [
         ...new Set([
           academic ? process.env.GEMINI_ACADEMIC_MODEL || 'gemini-3.1-flash-lite' : primary,
@@ -149,13 +151,20 @@ export async function generate(
         status: status ?? null,
         reason: error instanceof Error ? error.message.slice(0, 140) : 'unknown',
       });
-      if (feature === 'academic' && status === 429) {
+      if (academic && status === 429 && n === models.length - 1) {
         const message = error instanceof Error ? error.message : '';
         throw Error(
           /PerDay|per day|daily/i.test(message) ? 'Daily allowance reached' : 'Provider limit',
         );
       }
-      if (n === models.length - 1 || (!resilient && (!status || status < 500))) {
+      if (
+        n === models.length - 1 ||
+        (!resilient &&
+          status !== 429 &&
+          status !== 408 &&
+          status !== 404 &&
+          (!status || status < 500))
+      ) {
         if (feature === 'academic') {
           if (error instanceof SyntaxError) throw Error('Incomplete paper');
           if (status && status >= 500) throw Error('Provider busy');

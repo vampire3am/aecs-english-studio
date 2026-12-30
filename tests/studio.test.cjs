@@ -395,8 +395,18 @@ test('student progress and grading on a disposable database', { timeout: 75000 }
   assert.ok(listening.audio && !listening.script);
   assert.ok(listening.audio.startsWith('data:audio/wav'));
   assert.equal((await finish(listening, 'Sunday')).correct, 1);
-  for (const task of ['unit0w', 'unit0s', 'ielts3a', 'ielts4a', 'toefl2'])
-    assert.equal((await finish(await begin(task), 'I walk every day.')).review.task, 4);
+  for (const task of ['unit0w', 'unit0s', 'ielts3a', 'ielts4a', 'toefl2']) {
+    const simulateQuota = task === 'unit0s' || task === 'unit0w';
+    const marked = await finish(
+      await begin(task),
+      simulateQuota ? 'test-grading-quota example text.' : 'I walk every day.',
+    );
+    assert.equal(marked.review.task, 4);
+    if (simulateQuota) {
+      assert.ok(marked.model);
+      assert.notEqual(marked.model, process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite');
+    }
+  }
   const draft = await begin('unit0w');
   const retryGrade = {
     action: 'finish',
