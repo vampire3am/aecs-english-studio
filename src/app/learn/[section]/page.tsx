@@ -20,7 +20,7 @@ import { panel } from '@/lib/activity';
 import { sql } from 'drizzle-orm';
 import { getDb } from '@/db';
 import { listings } from '@/lib/catalog';
-import { exams, bands, skills } from '@/data/journey';
+import { exams, bands, skills, today } from '@/data/journey';
 import Link from 'next/link';
 type Props = {
   params: Promise<{ section: string }>;
@@ -139,7 +139,7 @@ async function renderPage({ params, searchParams }: Props) {
       ),
     ]);
     const due = data.plan.filter(
-      (t) => t.day <= new Date().toISOString().slice(0, 10) && t.state === 'Planned',
+      (t) => t.day <= today(data.timeZone) && t.state === 'Planned',
     );
     const next = due.find((t) => data.weak && t.skill.endsWith(data.weak)) || due[0];
     return (
@@ -219,12 +219,13 @@ async function renderPage({ params, searchParams }: Props) {
     );
   }
   if (section === 'words') {
+    const tzSql = sql`coalesce((select time_zone from students where id=${id}), 'Asia/Kathmandu')`;
     const [{ rows }, daily] = await Promise.all([
       db.execute(
-        sql`select id,card::text,run,(due<=now())::int as ready,due::date::text as next from dictionary where student_id=${id} order by due,id limit 21 offset ${offset}`,
+        sql`select id,card::text,run,(due<=now())::int as ready,(due AT TIME ZONE 'UTC' AT TIME ZONE ${tzSql})::date::text as next from dictionary where student_id=${id} order by due,id limit 21 offset ${offset}`,
       ),
       db.execute(
-        sql`select (select preferences->>'words' from learning_goals where student_id=${id}) target,count(distinct r.card) n from recalls r join dictionary d on d.id=r.card where d.student_id=${id} and r.created_at>=current_date`,
+        sql`select (select preferences->>'words' from learning_goals where student_id=${id}) target,count(distinct r.card) n from recalls r join dictionary d on d.id=r.card where d.student_id=${id} and (r.created_at AT TIME ZONE 'UTC' AT TIME ZONE ${tzSql})::date >= (now() AT TIME ZONE ${tzSql})::date`,
       ),
     ]);
     return (

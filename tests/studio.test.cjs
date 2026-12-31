@@ -227,8 +227,12 @@ test('student progress and grading on a disposable database', { timeout: 75000 }
     if (!task.questions.length) assert.equal(scored.rubric.grammar, 3);
     if (skill === 'Placement') assert.ok(scored.band);
   }
-  const conversation = await api('ai/conversation', { scenario: 'School', userMessage: 'Hello' });
-  assert.equal(conversation.metrics, null);
+  const outageConv = await api(
+    'ai/conversation',
+    { scenario: 'School', userMessage: 'Hello' },
+    503,
+  );
+  assert.equal(outageConv.aiPowered, false);
   await api('ai/vocab-pack', {});
   const duePage = await (await fetch(new URL('/study', url), { headers: { cookie } })).text();
   assert.ok(duePage.includes('Able to recover quickly'));

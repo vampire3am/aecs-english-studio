@@ -3,7 +3,15 @@ import { sql } from 'drizzle-orm';
 import { exams, skills, today, shift, type DayTask, type Goal, type Panel } from '@/data/journey';
 import { listings } from './catalog';
 import { blueprint } from './rehearsal';
-export function schedule(g: Goal, weak: string, errors: number, due: number, done: string[] = []) {
+
+export function schedule(
+  g: Goal,
+  weak: string,
+  errors: number,
+  due: number,
+  done: string[] = [],
+  timeZone?: string | null,
+) {
   const plan: DayTask[] = [],
     pool = listings.filter(
       (q) =>
@@ -20,14 +28,15 @@ export function schedule(g: Goal, weak: string, errors: number, due: number, don
   );
   const timed = g.path === exams[0] ? [] : blueprint(g.path, g.level);
   const duration = timed.reduce((s, q) => s + q.minutes, 0);
+  const baseDay = today(timeZone);
   const span = g.date
-    ? Math.max(1, Math.min(7, Math.ceil((Date.parse(g.date) - Date.parse(today())) / 86400000)))
+    ? Math.max(1, Math.min(7, Math.ceil((Date.parse(g.date) - Date.parse(baseDay)) / 86400000)))
     : 7;
   const days = Math.min(span, g.days);
   const used = new Set<string>();
   const counts = new Map<string, number>();
   for (let i = 0; i < days; i++) {
-    const day = shift(today(), Math.floor((i * span) / days)),
+    const day = shift(baseDay, Math.floor((i * span) / days)),
       add = (ref: string, name: string, skill: string, minutes: number) =>
         plan.push({ uid: crypto.randomUUID(), day, name, skill, ref, minutes, state: 'Planned' });
     if (i === days - 1 && duration && duration <= g.minutes) {
@@ -82,34 +91,95 @@ export function schedule(g: Goal, weak: string, errors: number, due: number, don
   }
   return plan;
 }
-export async function panel(id: number): Promise<Panel> {
+
+export async function panel(id: number): Promise<Panel & { timeZone: string }> {
   const db = getDb();
+  const tzSql = sql`coalesce((select time_zone from students where id=${id}), 'Asia/Kathmandu')`;
+  const localToday = sql`(now() AT TIME ZONE ${tzSql})::date`;
   const [profile, results, stats, finished, mistakeRows, dictRows] = await Promise.all([
     db.execute(
-      sql`with days as (select (submitted at time zone 'UTC')::date d from assessments where student_id=${id} and submitted is not null union select (r.created_at at time zone 'UTC')::date from recalls r join dictionary c on c.id=r.card where c.student_id=${id}), ranked as (select d,row_number() over(order by d desc)::int n,max(d) over() last_day from days)
-select (select jsonb_build_object('ref',a.spec->>'id','report',a.result->'acoustic','day',a.submitted::date,'due',exists(select 1 from notebook n where n.student_id=${id} and n.ref='audio:'||(a.spec->>'id') and not n.resolved))::text from assessments a where a.student_id=${id} and a.submitted is not null and a.result ? 'acoustic' order by a.submitted desc limit 1) audio, (select json_agg(w order by w.start)::text from (
-select current_date-(n*7+6) as start,count(a.submitted) as attempts,
-round(100.0*sum((a.result->>'correct')::int)/nullif(sum((a.result->>'total')::int),0)) as accuracy
-from generate_series(0,3) n left join assessments a on a.student_id=${id} and a.submitted>=current_date-(n*7+6) and a.submitted<current_date+1-n*7 group by n) w) weeks,full_name,email,verified,band,xp,(select string_agg(d::text,',') from days where d>=current_date-6) active_days,(select count(*) from ranked where last_day>=current_date-1 and d=last_day-(n-1)) streak,level,g.preferences::text,g.plan::text,(select count(*) from notebook where student_id=${id} and not resolved) errors,(select count(*) from dictionary where student_id=${id} and due<=now()) due,(select count(*) from dictionary where student_id=${id} and run>0) learned,(select count(*) from assessments where student_id=${id} and submitted>now()-interval '7 days') studied,(select count(*) from dialogue where student_id=${id} and answer is not null and created_at>now()-interval '7 days') tutor_replies,(select sum((result->>'seconds')::int) from assessments where student_id=${id} and submitted>=current_date) today_seconds,(select sum((result->>'seconds')::int) from assessments where student_id=${id} and submitted>now()-interval '7 days') seconds from students left join learning_goals g on g.student_id=students.id where students.id=${id}`,
+      sql`with days as (
+        select (submitted AT TIME ZONE 'UTC' AT TIME ZONE ${tzSql})::date d from assessments where student_id=${id} and submitted is not null
+        union
+        select (r.created_at AT TIME ZONE 'UTC' AT TIME ZONE ${tzSql})::date from recalls r join dictionary c on c.id=r.card where c.student_id=${id}
+      ), ranked as (select d,row_number() over(order by d desc)::int n,max(d) over() last_day from days)
+      select
+        (select jsonb_build_object(
+          'ref',a.spec->>'id',
+          'report',a.result->'acoustic',
+          'day',(a.submitted AT TIME ZONE 'UTC' AT TIME ZONE ${tzSql})::date::text,
+          'due',exists(select 1 from notebook n where n.student_id=${id} and n.ref='audio:'||(a.spec->>'id') and not n.resolved)
+        )::text from assessments a where a.student_id=${id} and a.submitted is not null and a.result ? 'acoustic' order by a.submitted desc limit 1) audio,
+        (select json_agg(w order by w.start)::text from (
+          select (${localToday}-(n*7+6)) as start,count(a.submitted) as attempts,
+          round(100.0*sum((a.result->>'correct')::int)/nullif(sum((a.result->>'total')::int),0)) as accuracy
+          from generate_series(0,3) n
+          left join assessments a on a.student_id=${id}
+            and (a.submitted AT TIME ZONE 'UTC' AT TIME ZONE ${tzSql})::date >= (${localToday}-(n*7+6))
+            and (a.submitted AT TIME ZONE 'UTC' AT TIME ZONE ${tzSql})::date < (${localToday}+1-n*7)
+          group by n
+        ) w) weeks,
+        full_name,email,verified,band,xp,streak as stored_streak,time_zone,
+        (select string_agg(d::text,',') from days where d >= ${localToday}-6) active_days,
+        greatest(
+          coalesce((select count(*) from ranked where last_day >= ${localToday}-1 and d=last_day-(n-1)), 0),
+          case when last_active_date >= (${localToday}-1)::text then streak else 0 end
+        ) as streak,
+        level,g.preferences::text,g.plan::text,
+        (select count(*) from notebook where student_id=${id} and not resolved) errors,
+        (select count(*) from dictionary where student_id=${id} and due<=now()) due,
+        (select count(*) from dictionary where student_id=${id} and run>0) learned,
+        (select count(*) from assessments where student_id=${id} and submitted>now()-interval '7 days') studied,
+        (select count(*) from dialogue where student_id=${id} and answer is not null and created_at>now()-interval '7 days') tutor_replies,
+        (select sum((result->>'seconds')::int) from assessments where student_id=${id} and (submitted AT TIME ZONE 'UTC' AT TIME ZONE ${tzSql})::date >= ${localToday}) today_seconds,
+        (select sum((result->>'seconds')::int) from assessments where student_id=${id} and submitted>now()-interval '7 days') seconds
+      from students left join learning_goals g on g.student_id=students.id where students.id=${id}`,
     ),
     db.execute(
-      sql`select kind,result->'acoustic'->>'accuracy' accuracy,result->'acoustic'->>'fluency' fluency,result->'acoustic'->>'completeness' completeness,result->>'title' title,result->>'correct' points,result->>'total' total,round(((result->'review'->>'grammar')::numeric+(result->'review'->>'task')::numeric+(result->'review'->>'organisation')::numeric+(result->'review'->>'vocabulary')::numeric)/4,1) rubric,submitted::date::text as day from assessments where student_id=${id} and submitted is not null order by submitted desc limit 8`,
+      sql`select kind,result->'acoustic'->>'accuracy' accuracy,result->'acoustic'->>'fluency' fluency,result->'acoustic'->>'completeness' completeness,result->>'title' title,result->>'correct' points,result->>'total' total,round(((result->'review'->>'grammar')::numeric+(result->'review'->>'task')::numeric+(result->'review'->>'organisation')::numeric+(result->'review'->>'vocabulary')::numeric)/4,1) rubric,(submitted AT TIME ZONE 'UTC' AT TIME ZONE ${tzSql})::date::text as day from assessments where student_id=${id} and submitted is not null order by submitted desc limit 8`,
     ),
+    // B14: Group scored performance per (skill, level, pathway) + distinct practice days
     db.execute(
-      sql`with samples as (select kind,submitted,result,coalesce(result->'review',result->'rubric') feedback from assessments where student_id=${id} and submitted is not null),rated as (select *,((feedback->>'grammar')::numeric+(feedback->>'task')::numeric+(feedback->>'organisation')::numeric+(feedback->>'vocabulary')::numeric)/4 grade from samples)
- select kind,count(grade) graded,round(avg(grade),1) rubric,round(avg(grade) filter(where submitted>now()-interval '7 days')-avg(grade) filter(where submitted between now()-interval '14 days' and now()-interval '7 days'),1) delta,round(100*(sum((result->>'correct')::int) filter(where submitted>now()-interval '7 days')::numeric/nullif(sum((result->>'total')::int) filter(where submitted>now()-interval '7 days'),0)-sum((result->>'correct')::int) filter(where submitted between now()-interval '14 days' and now()-interval '7 days')::numeric/nullif(sum((result->>'total')::int) filter(where submitted between now()-interval '14 days' and now()-interval '7 days'),0))) as trend,count(*) attempts,sum((result->>'correct')::int) points,sum((result->>'total')::int) total from rated group by kind`,
+      sql`with samples as (
+        select
+          kind,
+          coalesce(spec->>'level', 'B1') as lvl,
+          coalesce(spec->>'path', 'General English') as pth,
+          submitted,
+          (submitted AT TIME ZONE 'UTC' AT TIME ZONE ${tzSql})::date as local_day,
+          result,
+          coalesce(result->'review',result->'rubric') feedback
+        from assessments where student_id=${id} and submitted is not null
+      ), rated as (
+        select *,((feedback->>'grammar')::numeric+(feedback->>'task')::numeric+(feedback->>'organisation')::numeric+(feedback->>'vocabulary')::numeric)/4 grade
+        from samples
+      )
+      select
+        kind,
+        lvl,
+        pth,
+        count(distinct local_day) as active_days,
+        count(grade) graded,
+        round(avg(grade),1) rubric,
+        round(avg(grade) filter(where submitted>now()-interval '7 days')-avg(grade) filter(where submitted between now()-interval '14 days' and now()-interval '7 days'),1) delta,
+        round(100*(sum((result->>'correct')::int) filter(where submitted>now()-interval '7 days')::numeric/nullif(sum((result->>'total')::int) filter(where submitted>now()-interval '7 days'),0)-sum((result->>'correct')::int) filter(where submitted between now()-interval '14 days' and now()-interval '7 days')::numeric/nullif(sum((result->>'total')::int) filter(where submitted between now()-interval '14 days' and now()-interval '7 days'),0))) as trend,
+        count(*) attempts,
+        sum((result->>'correct')::int) points,
+        sum((result->>'total')::int) total
+      from rated group by kind, lvl, pth`,
     ),
     db.execute(
       sql`select spec->>'id' ref, bool_or(case when (result->>'total')::int>0 then (result->>'total')::int=(result->>'correct')::int else least(coalesce((result->'review'->>'grammar')::int,0),coalesce((result->'review'->>'task')::int,0),coalesce((result->'review'->>'organisation')::int,0),coalesce((result->'review'->>'vocabulary')::int,0))>=2 end)::int passed from assessments where student_id=${id} and submitted is not null and spec ? 'id' group by spec->>'id'`,
     ),
     db.execute(
-      sql`select id,entry::text,updated::date::text as day from notebook where student_id=${id} and not resolved order by misses desc,updated desc,id limit 3`,
+      sql`select id,entry::text,(updated AT TIME ZONE 'UTC' AT TIME ZONE ${tzSql})::date::text as day from notebook where student_id=${id} and not resolved order by misses desc,updated desc,id limit 3`,
     ),
     db.execute(
       sql`select word,card::text from dictionary where student_id=${id} order by due asc,id desc limit 4`,
     ),
   ]);
   const s = profile.rows[0],
+    timeZone = String(s.time_zone || 'Asia/Kathmandu'),
     goal: Goal = s.preferences
       ? JSON.parse(String(s.preferences))
       : {
@@ -128,6 +198,9 @@ from generate_series(0,3) n left join assessments a on a.student_id=${id} and a.
         };
   const metrics = stats.rows.map((r) => ({
     skill: String(r.kind),
+    level: String(r.lvl || 'B1'),
+    path: String(r.pth || 'General English'),
+    days: Number(r.active_days || 0),
     count: Number(r.attempts),
     graded: Number(r.graded),
     rubric: r.rubric == null ? null : Number(r.rubric),
@@ -136,11 +209,13 @@ from generate_series(0,3) n left join assessments a on a.student_id=${id} and a.
     trend: r.trend == null ? null : Number(r.trend),
     total: Number(r.total),
   }));
+  const goalMetrics = metrics.filter((m) => m.level === goal.level || m.path === goal.path);
+  const weakPool = goalMetrics.length ? goalMetrics : metrics;
   const weak =
-    metrics
-      .filter((m) => m.rubric != null && m.rubric < 3 && skills.some((s) => s === m.skill))
+    weakPool
+      .filter((m) => m.rubric != null && m.rubric < 3 && skills.some((sk) => sk === m.skill))
       .sort((a, b) => Number(a.rubric) - Number(b.rubric))[0]?.skill ||
-    metrics
+    weakPool
       .filter((m) => m.total && m.points < m.total && skills.some((v) => v === m.skill))
       .sort((a, b) => a.points / a.total - b.points / b.total)[0]?.skill ||
     '';
@@ -148,6 +223,7 @@ from generate_series(0,3) n left join assessments a on a.student_id=${id} and a.
     due = Number(s.due),
     completed = finished.rows.map((r) => String(r.ref));
   return {
+    timeZone,
     goal,
     audio: s.audio ? JSON.parse(String(s.audio)) : undefined,
     configured: !!s.preferences,
@@ -168,7 +244,7 @@ from generate_series(0,3) n left join assessments a on a.student_id=${id} and a.
     seconds: Number(s.seconds),
     todaySeconds: Number(s.today_seconds),
     stats: metrics,
-    plan: s.plan ? JSON.parse(String(s.plan)) : schedule(goal, weak, errors, due, completed),
+    plan: s.plan ? JSON.parse(String(s.plan)) : schedule(goal, weak, errors, due, completed, timeZone),
     recent: results.rows.map((r) => ({
       title: String(r.title || r.kind),
       day: String(r.day),
@@ -211,7 +287,7 @@ from generate_series(0,3) n left join assessments a on a.student_id=${id} and a.
       return {
         word: String(r.word || ''),
         meaning: String(parsed.meaning || ''),
-        level: String(parsed.level || 'B2'),
+        level: String(parsed.level || 'Level not set'),
       };
     }),
   };

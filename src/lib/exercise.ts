@@ -24,17 +24,27 @@ export function localQuestion(
     explanation: topic.shortRule,
   };
   if (type === 'multiple_choice' || type === 'fill_blank') {
-    const target = words[Math.floor(words.length / 2)];
+    const targetIdx = Math.floor(words.length / 2);
+    const target = words[targetIdx];
+    const cleanTarget = target.replace(/^[\s"'“”‘’]+|[\s"'“”‘’.,!?;:]+$/g, '');
+    const promptWords = words.map((w, idx) => {
+      if (idx !== targetIdx) return w;
+      const trail = w.match(/[.,!?;:]+$/)?.[0] ?? '';
+      return '____' + trail;
+    });
     const options = shuffled([
-      ...new Set([target, ...shuffled(words.filter((w) => w !== target)).slice(0, 3)]),
+      ...new Set([
+        cleanTarget,
+        ...shuffled(words.map((w) => w.replace(/^[\s"'“”‘’]+|[\s"'“”‘’.,!?;:]+$/g, '')).filter((w) => w && w !== cleanTarget)).slice(0, 3),
+      ]),
     ]);
     return {
       ...base,
       type: 'multiple_choice',
-      prompt: example.replace(target, '____'),
+      prompt: promptWords.join(' '),
       instruction: 'Complete the example from the reference.',
       options,
-      correctAnswer: target,
+      correctAnswer: cleanTarget,
     };
   }
   return {

@@ -2,6 +2,9 @@ import { sql, type SQL } from 'drizzle-orm';
 import { getDb } from '@/db';
 import { events } from '@/db/schema';
 import { getStudentSession } from './auth';
+import { dailyProgressSql } from './streak';
+
+export { dailyProgressSql };
 
 export async function issue(studentId: number, kind: string, data: unknown) {
   const key = crypto.randomUUID();
@@ -17,12 +20,7 @@ export async function attempt(id: number, kind: string, key: string) {
   return rows.length ? JSON.parse(String(rows[0].data)) : null;
 }
 export function utcDailyProgressSql(xp = 0, wrong = false) {
-  return {
-    hearts: sql`greatest(0,(case when last_active_date=(now() at time zone 'UTC')::date::text then hearts else 5 end)-${wrong ? 1 : 0})`,
-    streak: sql`case when last_active_date=(now() at time zone 'UTC')::date::text then streak when last_active_date=((now() at time zone 'UTC')::date-1)::text then streak+1 else 1 end`,
-    lastActiveDate: sql`(now() at time zone 'UTC')::date::text`,
-    xp: sql`xp+${xp}`,
-  };
+  return dailyProgressSql(xp, wrong);
 }
 export async function reward(
   id: number,

@@ -14,13 +14,17 @@ function load(path, deps = {}) {
   return exports;
 }
 const paths = load('data/paths');
+const time = load('lib/time');
+const images = load('data/images');
 const { build, place } = load('lib/bank', {
   '@/data/paths': paths,
+  '@/data/images': images,
   './exercise': load('lib/exercise'),
 });
-test('placement requires consecutive evidence', () => {
+test('placement handles slips without collapsing to A1', () => {
   assert.equal(place(Array(12).fill(true)), 'C2');
-  assert.equal(place([true, true, true, false, true, true]), 'A1');
+  assert.equal(place([true, true, true, false, true, true, true, true, true, true, true, true]), 'C2');
+  assert.equal(place([true, true, false, false, false, false]), 'A1');
   assert.equal(place([]), 'A1');
 });
 test('all track variants have sound answer keys and time limits', () => {
@@ -38,7 +42,7 @@ test('all track variants have sound answer keys and time limits', () => {
 });
 
 test('new catalogue keys, plan and student projections', () => {
-  const journey = load('data/journey');
+  const journey = load('data/journey', { '@/lib/time': time });
   const catalog = load('lib/catalog', {
     '@/data/journey': journey,
     './extended': load('lib/extended', { '@/data/journey': journey }),

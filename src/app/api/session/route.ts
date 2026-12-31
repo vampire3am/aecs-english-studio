@@ -12,6 +12,12 @@ import { bank, type Item } from '@/lib/catalog';
 import { available, generate, structured, model, version } from '@/lib/provider';
 import { wav } from '@/lib/wav';
 import { shuffled } from '@/lib/exercise';
+import { alignWords, matchShortAnswer } from '@/lib/answer';
+import { dailyProgressSql } from '@/lib/streak';
+import type { PictureAsset } from '@/data/images';
+import { readFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { join } from 'node:path';
 import type { Mark } from '@/data/journey';
 const input = z.discriminatedUnion('action', [
   z.object({
@@ -58,6 +64,7 @@ export const POST = guarded('session', async (req) => {
     limit: number;
     focus: string;
     evidence: number;
+    pictureAsset?: PictureAsset;
   };
   function present(key: string, q: Prepared) {
     if (q.started === null && q.limit) return Response.json({ key, activate: true });
@@ -72,6 +79,8 @@ export const POST = guarded('session', async (req) => {
       prompt: q.prompt,
       table: q.table,
       audio: q.audio,
+      source: q.source,
+      pictureAsset: q.pictureAsset,
       options: q.options ? shuffled(q.options) : undefined,
       order: q.answer?.includes('|') || false,
     });
@@ -101,8 +110,6 @@ export const POST = guarded('session', async (req) => {
     }
     if (!user.ageConfirmed || user.age < threshold)
       return fail('Confirm your age in Account before using AI practice activities.', 403);
-    if (!available())
-      return fail('This session needs attention. Open Resources for a guided lesson.', 503);
     const warm = d.starter === 'warm';
     const lock = d.starter ? 'starter:' + id : 'next:' + id + ':' + d.after;
     if (d.starter) {
@@ -155,29 +162,49 @@ export const POST = guarded('session', async (req) => {
     }
     let stored = false;
     try {
-      let q;
+      let q: Item & { focus: string; evidence: number; pictureAsset?: PictureAsset };
+      let audio: string | undefined;
       try {
+        if (!available()) throw Error('Unavailable');
         q = await newQuestion(id, template);
+        if (q.script) {
+          audio = wav(await generate('listening', listeningSpeech(q.script), true));
+        }
       } catch (error) {
         if (error instanceof Error && error.message === 'Daily allowance reached')
           return fail('Daily AI allowance reached. Please try again tomorrow.', 429);
-        console.warn('session.begin.question_failed', {
+        console.warn('session.begin.question_fallback', {
           id: template.id,
           reason: error instanceof Error ? error.message.slice(0, 160) : 'unknown',
         });
-        return fail('Retry this step or choose another activity in Resources.', 503);
-      }
-      let audio;
-      if (q.script)
-        try {
-          audio = wav(await generate('listening', listeningSpeech(q.script), true));
-        } catch (error) {
-          console.warn('session.begin.audio_failed', {
-            id: template.id,
-            reason: error instanceof Error ? error.message.slice(0, 160) : 'unknown',
-          });
-          return fail('Audio did not load. Retry this step or choose a reading activity.', 503);
+        const seenRows = await db.execute(
+          sql`select distinct spec->>'id' qid from assessments where student_id=${id} and spec ? 'id'`,
+        );
+        const seen = new Set(seenRows.rows.map((r) => String(r.qid || '')));
+        const candidates = [
+          template,
+          ...bank.filter((x) => x.skill === template.skill && x.level === template.level),
+          ...bank.filter((x) => x.skill === template.skill),
+        ].filter((x) => !seen.has(x.id));
+        const fallbackItem = candidates[0] || template;
+        if (!fallbackItem)
+          return fail('Practice content is temporarily unavailable. Please try again.', 503);
+        q = {
+          ...fallbackItem,
+          focus: 'Core practice',
+          evidence: 0,
+          source: 'Practice bank',
+        };
+        if (q.script) {
+          const hash = createHash('sha256').update(q.script).digest('hex').slice(0, 16);
+          try {
+            const clip = readFileSync(join(process.cwd(), 'public', 'listening', `${hash}.mp3`));
+            audio = `data:audio/mpeg;base64,${clip.toString('base64')}`;
+          } catch {
+            // Skip pre-cached clip if missing
+          }
         }
+      }
       const key = crypto.randomUUID(),
         started = Date.now(),
         limit = d.timed || d.series ? q.seconds || q.minutes * 60 : 0;
@@ -256,29 +283,31 @@ export const POST = guarded('session', async (req) => {
     if (q.type === 'Multiple selection') {
       total = 1;
       correct = Number(options.toSorted().join('|') === solution.split('|').sort().join('|'));
-    } else if (q.script && q.type !== 'Note completion') {
-      const norm = (s: string) =>
-        s
-          .trim()
-          .toLowerCase()
-          .replace(/[.!?]+$/, '')
-          .replace(/\s+/g, ' ');
-      if (q.type === 'Write from Dictation') {
-        const actual = norm(response).split(' '),
-          expected = norm(solution).split(' ');
-        total = expected.length;
-        correct = expected.filter((word, i) => actual[i] === word).length;
-        reason += ' Practice points count matching words in position.';
-      } else {
-        total = 1;
-        correct = Number(norm(solution) === norm(response));
+    } else if (
+      q.script &&
+      ['Write from Dictation', 'Listen and Type', 'Listen and Repeat', 'Dictation'].includes(
+        q.type,
+      )
+    ) {
+      const aligned = alignWords(solution, response);
+      total = aligned.total;
+      correct = aligned.matched;
+      if (aligned.missed.length || aligned.changed.length) {
+        const diffNotes: string[] = [];
+        if (aligned.missed.length) diffNotes.push('Missed: ' + aligned.missed.join(', '));
+        if (aligned.changed.length) diffNotes.push('Changed/extra: ' + aligned.changed.join(', '));
+        reason = (reason ? reason + ' ' : '') + diffNotes.join(' · ') + '.';
       }
     } else if (q.type === 'Reorder Paragraph') {
       total = options.length - 1;
       correct = options.slice(1).filter((v, i) => solution.includes(options[i] + '|' + v)).length;
-    } else {
+    } else if (q.options) {
       total = 1;
       correct = Number(response.toLowerCase() === solution.toLowerCase());
+    } else {
+      total = 1;
+      const acceptedList = [...solution.split('|'), ...(q.acceptedAnswers ?? [])];
+      correct = Number(matchShortAnswer(response, acceptedList));
     }
   } else {
     if (response.length < 10) return fail('Please give a longer response.');
@@ -345,15 +374,16 @@ export const POST = guarded('session', async (req) => {
     reason: 'Retry the recording to review pronunciation. Typed responses are graded separately.',
     solution: '',
   });
+  const daily = dailyProgressSql(10, false);
   const encoded = JSON.stringify(result);
   const saved =
     await db.execute(sql`with advance as(update rehearsals set position=position+1,active=null,finished=case when position+1=jsonb_array_length(sequence) then now() end where active=${d.key} and key=${q.series || ''} and student_id=${id} returning finished,path),done as(update assessments set spec=spec-'pending'-'audio',result=${encoded}::jsonb,submitted=now() where key=${d.key} and student_id=${id} and result is null and (${!q.series} or exists(select 1 from advance)) returning student_id),
- reward as (update students set xp=xp+10 from done where students.id=done.student_id and ${!!response.trim()} returning students.id),
+ reward as (update students set xp=${daily.xp}, streak=${daily.streak}, hearts=${daily.hearts}, last_active_date=${daily.lastActiveDate} where id in(select student_id from done) and ${!!response.trim()} returning students.id),
 audio_mistake as(insert into notebook(student_id,ref,entry) select student_id,${audioRef},${audioEntry}::jsonb from done where ${retry} on conflict(student_id,ref) do update set misses=notebook.misses+1,resolved=false,entry=excluded.entry,updated=now()),
 audio_fixed as(update notebook set resolved=true,updated=now() where student_id in(select student_id from done) and ref=${audioRef} and ${!!audio && !retry} and not resolved),
 mistake as(insert into notebook(student_id,ref,entry) select student_id,${q.id},${encoded}::jsonb from done where ${correct < total || !!needsReview} on conflict(student_id,ref) do update set misses=notebook.misses+1,resolved=false,entry=excluded.entry,updated=now()),
 fixed as(update notebook set resolved=true,updated=now() where student_id in(select student_id from done) and ref=${q.id} and ${resolved}),
-complete as(update learning_goals set plan=(select jsonb_agg(case when (t->>'state'='Planned' and t->>'ref'='rehearsal:'||(select path from advance where finished is not null)||':'||(preferences->>'level') and (preferences->>'path'<>'CEFR' or preferences->>'level'=${q.level})) or t->>'uid' in (select distinct on (v->>'ref') v->>'uid' from jsonb_array_elements(plan) v where (v->>'ref'=${q.id} or (v->>'ref'='notebook' and exists(select 1 from notebook where student_id=${id} and ((ref=${q.id} and ${resolved}) or (ref=${audioRef} and ${!!audio && !retry})) and not resolved))) and v->>'state'='Planned' and v->>'day'<=current_date::text order by v->>'ref',v->>'day',v->>'uid') then t||'{"state":"Done"}'::jsonb else t end) from jsonb_array_elements(plan) t) where student_id in(select student_id from done))
+complete as(update learning_goals set plan=(select jsonb_agg(case when (t->>'state'='Planned' and t->>'ref'='rehearsal:'||(select path from advance where finished is not null)||':'||(preferences->>'level') and (preferences->>'path'<>'CEFR' or preferences->>'level'=${q.level})) or t->>'uid' in (select distinct on (v->>'ref') v->>'uid' from jsonb_array_elements(plan) v where (v->>'ref'=${q.id} or (v->>'ref'='notebook' and exists(select 1 from notebook where student_id=${id} and ((ref=${q.id} and ${resolved}) or (ref=${audioRef} and ${!!audio && !retry})) and not resolved))) and v->>'state'='Planned' and v->>'day'<=(now() AT TIME ZONE coalesce((select time_zone from students where id=${id}), 'Asia/Kathmandu'))::date::text order by v->>'ref',v->>'day',v->>'uid') then t||'{"state":"Done"}'::jsonb else t end) from jsonb_array_elements(plan) t) where student_id in(select student_id from done))
 select student_id from done`);
   return saved.rows.length ? Response.json(result) : fail('Already submitted. Check history.', 409);
 });

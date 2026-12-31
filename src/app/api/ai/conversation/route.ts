@@ -110,15 +110,13 @@ Return ONLY valid JSON:
         }
       }
 
-      return NextResponse.json({
-        student,
-        reply: `That sounds great! In "${scenario}", how would you elaborate on your main reason?`,
-        coachingTip:
-          'Keep your sentences clear and connect your ideas with "furthermore" or "because".',
-        suggestedReply: 'I chose this path because it aligns directly with my long-term goals.',
-        metrics: null,
-        aiPowered: false,
-      });
+      return NextResponse.json(
+        {
+          error: 'The AI tutor is temporarily unavailable. Your message was kept—please retry.',
+          aiPowered: false,
+        },
+        { status: 503 },
+      );
     } catch {
       return NextResponse.json({ error: 'Conversation failed' }, { status: 500 });
     }

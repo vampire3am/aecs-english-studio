@@ -11,7 +11,7 @@ function load(path, deps = {}) {
   )(exports, (id) => deps[id]);
   return exports;
 }
-const journey = load('data/journey');
+const journey = load('data/journey', { '@/lib/time': load('lib/time') });
 const catalog = load('lib/catalog', {
   '@/data/journey': journey,
   './extended': load('lib/extended', { '@/data/journey': journey }),

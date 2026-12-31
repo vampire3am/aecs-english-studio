@@ -9,6 +9,8 @@ type Result = {
   correct: number;
   answers: string[];
   band?: string;
+  priorBand?: string | null;
+  suggestPlanUpdate?: boolean;
   transcript?: string;
   wpm?: number;
   items: { text: string; answer: string; reason: string }[];
@@ -172,8 +174,8 @@ export default function Lab({ mic }: { mic: boolean }) {
           <p>{task.prompt}</p>
           {task.picture && (
             <Image
-              src="/range.svg"
-              alt="Layered mountains beneath a setting sun"
+              src={task.pictureAsset?.src || '/range.svg'}
+              alt={task.pictureAsset?.alt || 'Visual task prompt'}
               width={760}
               height={360}
             />

@@ -17,7 +17,7 @@ const input = z.discriminatedUnion('action', [
   z.object({
     action: z.literal('plan'),
     path: z.enum(exams),
-    level: z.enum(bands),
+    level: z.enum([...bands, 'Level not set']).default('Level not set'),
     target: brief,
     date: z.union([date, z.literal('')]),
     minutes: z.coerce.number().int().min(5).max(180),
@@ -37,7 +37,7 @@ const input = z.discriminatedUnion('action', [
     word: brief.min(1).max(70),
     meaning: brief.min(1),
     pos: brief,
-    level: z.enum(bands),
+    level: z.enum([...bands, 'Level not set']).default('Level not set'),
     synonyms: brief,
     opposites: brief,
     phrase: brief,
@@ -218,5 +218,5 @@ select word,run from checked`);
   }
 });
 function complete(id: number, ref: string) {
-  return sql`update learning_goals set plan=(select jsonb_agg(case when t->>'uid'=(select v->>'uid' from jsonb_array_elements(plan)v where v->>'ref'=${ref} and v->>'state'='Planned' and v->>'day'<=current_date::text order by v->>'day' limit 1) then t||'{\"state\":\"Done\"}'::jsonb else t end) from jsonb_array_elements(plan)t) where student_id=${id} and exists(select 1 from checked)`;
+  return sql`update learning_goals set plan=(select jsonb_agg(case when t->>'uid'=(select v->>'uid' from jsonb_array_elements(plan)v where v->>'ref'=${ref} and v->>'state'='Planned' and v->>'day'<=(now() AT TIME ZONE coalesce((select time_zone from students where id=${id}), 'Asia/Kathmandu'))::date::text order by v->>'day' limit 1) then t||'{\"state\":\"Done\"}'::jsonb else t end) from jsonb_array_elements(plan)t) where student_id=${id} and exists(select 1 from checked)`;
 }

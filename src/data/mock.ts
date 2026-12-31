@@ -4,7 +4,13 @@ export const counts = [10, 10, 10, 10, 13, 13, 14, 2, 3];
 export const boundaries = [0, 4, 7, 8, 9];
 export type Item = { prompt: string; options: string[]; correct: number; reason: string };
 export type Block = { title: string; source: string; items: Item[] };
-export type Review = { band: number; feedback: string; points?: number; answers: string[] };
+export type Review = {
+  band: number;
+  bandRange?: string;
+  feedback: string;
+  points?: number;
+  answers: string[];
+};
 export type Paper = {
   retryAudio?: string;
   blocks: Block[];

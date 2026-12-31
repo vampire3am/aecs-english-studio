@@ -20,7 +20,7 @@ export const paths = {
     minutes: 10,
     read: 'Identify the sequence of events and words in context.',
     write: 'Summarise the reading passage in one complete sentence of 5–75 words.',
-    speak: 'Describe the mountain illustration, moving from the foreground to the horizon.',
+    speak: 'Describe the main trend, locations or steps shown in the diagram in 40 seconds.',
     criteria: 'Accurate content selection, sentence form and concise organisation.',
   },
   TOEFL: {
@@ -116,4 +116,5 @@ export type PublicTask = {
   criteria: string;
   ends: number;
   picture?: boolean;
+  pictureAsset?: { id: string; src: string; alt: string; keyPoints?: string[] };
 };

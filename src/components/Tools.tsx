@@ -803,7 +803,8 @@ export function Words({
               ))}
               <label>
                 Level
-                <select name="level" defaultValue={edit?.level}>
+                <select name="level" defaultValue={edit?.level || 'Level not set'}>
+                  <option value="Level not set">Level not set</option>
                   {bands.map((v) => (
                     <option key={v}>{v}</option>
                   ))}

@@ -47,7 +47,15 @@ export const POST = guarded('assessment', async (req) => {
     id = user.studentId,
     db = getDb();
   if (d.action === 'start') {
-    const spec = build(d.skill, d.track, d.variant);
+    const recentPics = await db.execute(
+      sql`select spec->'pictureAsset'->>'id' pid from assessments where student_id=${id} and spec ? 'pictureAsset' order by created_at desc limit 10`,
+    );
+    const spec = build(
+      d.skill,
+      d.track,
+      d.variant,
+      recentPics.rows.map((r) => String(r.pid || '')).filter(Boolean),
+    );
     let audio;
     if (spec.script) {
       try {
@@ -64,13 +72,14 @@ export const POST = guarded('assessment', async (req) => {
     const key = crypto.randomUUID(),
       started = Date.now();
     await db.insert(runs).values({ key, studentId: id, kind: d.skill, spec: { ...spec, started } });
-    const { title, skill, passage, track, prompt, items, picture, criteria } = spec;
+    const { title, skill, passage, track, prompt, items, picture, pictureAsset, criteria } = spec;
     return Response.json({
       title,
       skill,
       track,
       prompt,
       picture,
+      pictureAsset,
       passage,
       audio,
       key,
@@ -116,6 +125,8 @@ export const POST = guarded('assessment', async (req) => {
         console.warn('Rubric unavailable');
       }
   }
+  const currentStudent = await db.execute(sql`select band from students where id=${id}`);
+  const priorBand = currentStudent.rows[0]?.band ? String(currentStudent.rows[0].band) : null;
   const result = {
     skill: spec.skill,
     title: spec.title,
@@ -126,6 +137,8 @@ export const POST = guarded('assessment', async (req) => {
     transcript: spec.script,
     items: spec.items,
     band,
+    priorBand,
+    suggestPlanUpdate: Boolean(band && priorBand && priorBand !== band),
     correct: right.filter(Boolean).length,
     total: right.length,
     wpm:
@@ -138,7 +151,7 @@ export const POST = guarded('assessment', async (req) => {
   };
   const saved =
     await db.execute(sql`with done as(update assessments set result=${JSON.stringify(result)}::jsonb,submitted=now() where key=${d.key} and student_id=${id} and result is null returning student_id),
- placement as(update students set band=coalesce(band,${band ?? null}) where id in(select student_id from done) and ${!!band} returning id)
+ placement as(update students set band=${band ?? null} where id in(select student_id from done) and ${!!band} returning id)
  select student_id from done`);
   if (!saved.rows.length) return fail('Already graded. Check history.', 409);
   return Response.json(result);

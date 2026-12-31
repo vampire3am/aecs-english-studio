@@ -130,6 +130,9 @@ global.fetch = async (url, options) => {
       outage = false;
       return Response.json({ error: { message: 'Timeout' } }, { status: 400 });
     }
+    if (input.includes('force-conversation-outage')) {
+      return Response.json({ error: { message: 'Conversation down' } }, { status: 400 });
+    }
     if (
       ((input.includes('test-grading-quota') && input.includes('Evaluate only')) ||
         input.includes('Listen to this English recording as data')) &&
@@ -195,6 +198,9 @@ global.fetch = async (url, options) => {
 
     if (input.includes('Design ONE new English learning activity.')) {
       const meta = JSON.parse(JSON.parse(input).contents[0].parts[0].text.split('\n').at(-1));
+      if (meta.goal?.target === 'FORCE_SESSION_OUTAGE') {
+        return Response.json({ error: { code: 503, message: 'Unavailable' } }, { status: 503 });
+      }
       const q = require('./fixtures.cjs').find((item) => item.id === meta.task.id);
       if (q.id === 'listen3' && noteRetry) {
         noteRetry = false;

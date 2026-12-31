@@ -33,6 +33,7 @@ export const students = pgTable('students', {
   xp: integer('xp').notNull().default(0),
   streak: integer('streak').notNull().default(1),
   hearts: integer('hearts').notNull().default(5),
+  timeZone: text('time_zone').notNull().default('Asia/Kathmandu'),
   lastActiveDate: text('last_active_date'),
   createdAt: timestamp('created_at').defaultNow().notNull(),
 });

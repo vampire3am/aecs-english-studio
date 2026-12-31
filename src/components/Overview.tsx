@@ -19,6 +19,7 @@ import {
   Layers,
 } from 'lucide-react';
 import { skills, today, shift, type Panel, type DayTask } from '@/data/journey';
+import { evaluateSkillMastery, formatDuration } from '@/lib/mastery';
 import Insight from './Insight';
 import { WordPreview } from './OverviewInteractive';
 
@@ -79,7 +80,7 @@ export default function Overview({
   groups?: Awaited<ReturnType<typeof classFeed>>;
 }) {
   const { goal: g } = d,
-    now = today(),
+    now = today(d.timeZone),
     tasks = d.plan.filter((t) => t.day <= now && t.state === 'Planned'),
     next = tasks.find((t) => d.weak && t.skill.endsWith(d.weak)) || tasks[0],
     accuracyPct = d.weeks.at(-1)?.accuracy,
@@ -156,7 +157,7 @@ export default function Overview({
                   <strong>{d.studied}</strong>Activities
                 </div>
                 <div>
-                  <strong>{Math.floor(d.seconds / 60)}m</strong>Practice time
+                  <strong>{formatDuration(d.seconds)}</strong>Practice time
                 </div>
                 <div>
                   <strong>{accuracyPct != null ? accuracyPct + '%' : '—'}</strong>Objective accuracy
@@ -247,34 +248,59 @@ export default function Overview({
         </div>
         <div className="stats skillTiles">
           {skills.map((s, i) => {
-            const Icon = [BookOpen, PenLine, Headphones, Mic][i],
-              a = d.stats.find((v) => v.skill === s);
+            const Icon = [BookOpen, PenLine, Headphones, Mic][i];
+            const scopedBuckets = d.stats.filter((v) => v.skill === s);
+            const matchingLevel =
+              scopedBuckets.find((v) => v.level === g.level && v.path === g.path) ||
+              scopedBuckets.find((v) => v.level === g.level) ||
+              scopedBuckets[0];
+            const m = matchingLevel
+              ? evaluateSkillMastery({
+                  attempts: matchingLevel.count,
+                  points: matchingLevel.points,
+                  total: matchingLevel.total,
+                  distinctDays: matchingLevel.days ?? 1,
+                  rubric: matchingLevel.rubric,
+                })
+              : null;
             return (
               <section key={s} className="box">
                 <div className="bar">
                   <Icon />
-                  <Link href={'/learn/practice?skill=' + s + skillQueryPrefix}>{s} ↗</Link>
+                  <Link href={'/learn/practice?skill=' + s + skillQueryPrefix}>
+                    {s} {matchingLevel?.level ? `(${matchingLevel.level})` : ''} ↗
+                  </Link>
                 </div>
                 <progress
                   aria-label={s + ' performance'}
                   max={1}
-                  value={a?.total ? a.points / a.total : (a?.rubric || 0) / 4}
+                  value={
+                    m?.enoughPractice && matchingLevel?.total
+                      ? matchingLevel.points / matchingLevel.total
+                      : m?.enoughPractice && matchingLevel?.rubric != null
+                        ? matchingLevel.rubric / 4
+                        : 0
+                  }
                 />
                 <strong>
-                  {a?.total
-                    ? Math.round((100 * a.points) / a.total) + '%'
-                    : a?.rubric != null
-                      ? a.rubric + ' / 4'
-                      : '—'}
+                  {m
+                    ? m.enoughPractice
+                      ? m.statusLabel
+                      : `${matchingLevel?.count || 0} of 10`
+                    : '—'}
                 </strong>
                 <small>
-                  {a?.total
-                    ? 'Accuracy · ' + a.count + (a.count === 1 ? ' activity' : ' activities')
-                    : (a?.graded
-                        ? a.graded + (a.graded === 1 ? ' AI text review · ' : ' AI text reviews · ')
-                        : 'No grade yet · ') +
-                      (a?.count || 0) +
-                      ' completed'}
+                  {m ? (
+                    <>
+                      {matchingLevel?.path ? `${matchingLevel.path} · ` : ''}
+                      {matchingLevel?.graded
+                        ? `${matchingLevel.graded} ${matchingLevel.graded === 1 ? 'AI text review' : 'AI text reviews'} · `
+                        : ''}
+                      {m.statusLabel}
+                    </>
+                  ) : (
+                    'Not enough practice yet (0 of 10)'
+                  )}
                 </small>
               </section>
             );
@@ -303,7 +329,7 @@ export default function Overview({
             exercises
           </p>
           {[
-            ['Elapsed time · 7 days', Math.floor(d.seconds / 60) + 'm ' + (d.seconds % 60) + 's'],
+            ['Elapsed time · 7 days', formatDuration(d.seconds)],
             ['Activities · 7 days', d.studied],
             ['Tutor replies · 7 days', d.tutorReplies],
             [

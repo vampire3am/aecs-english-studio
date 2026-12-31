@@ -1,3 +1,5 @@
+import { dayInTimeZone, shiftDay } from '@/lib/time';
+
 export const exams = [
   'General English',
   'Duolingo English Test',
@@ -7,6 +9,7 @@ export const exams = [
   'TOEFL iBT',
   'CEFR',
 ] as const;
+export type ExamPath = (typeof exams)[number];
 export const skills = ['Reading', 'Writing', 'Listening', 'Speaking'] as const;
 export const bands = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'] as const;
 export type Goal = {
@@ -31,6 +34,9 @@ export type DayTask = {
 };
 export type Summary = {
   skill: string;
+  level?: string;
+  path?: string;
+  days?: number;
   count: number;
   rubric: number | null;
   graded: number;
@@ -39,9 +45,8 @@ export type Summary = {
   points: number;
   total: number;
 };
-export const today = () => new Date().toISOString().slice(0, 10);
-export const shift = (day: string, n: number) =>
-  new Date(Date.parse(day) + n * 86400000).toISOString().slice(0, 10);
+export const today = (timeZone?: string | null) => dayInTimeZone(timeZone);
+export const shift = (day: string, n: number) => shiftDay(day, n);
 export type Listing = {
   id: string;
   path: string;
@@ -58,6 +63,17 @@ export type Question = Listing & {
   audio?: string;
   table?: string[][];
   seconds?: number;
+  source?: string;
+  pictureAsset?: {
+    id: string;
+    src: string;
+    alt: string;
+    keyPoints: string[];
+    exam: 'PTE' | 'DET';
+    kind: 'diagram' | 'photo';
+    level: 'A2' | 'B1' | 'B2' | 'C1';
+    licence: string;
+  };
 };
 export type Mark = {
   acoustic?: {
@@ -107,6 +123,7 @@ export type Word = {
   collection: string;
 };
 export type Panel = {
+  timeZone?: string;
   weeks: { start: string; attempts: number; accuracy: number | null }[];
   xp: number;
   activeDays: string[];

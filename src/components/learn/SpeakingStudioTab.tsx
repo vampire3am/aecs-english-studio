@@ -182,6 +182,8 @@ export function SpeakingStudioTab({ age, onStatsUpdate }: SpeakingStudioTabProps
       });
       const data = await res.json();
       if (!res.ok) {
+        setMessages((prev) => prev.slice(0, -1));
+        setChatInput(content);
         notify(data.error);
         return;
       }

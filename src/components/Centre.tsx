@@ -418,6 +418,7 @@ export default function Centre({
         <section className="box">
           <div className="bar">
             <h2>{q.type}</h2>
+            {q.source && <span className="levelTag">{q.source}</span>}
             {!!q.limit && !step.pending && !step.result && <b role="timer">{left}s remaining</b>}
           </div>
           {guided && <p>{q.tip}</p>}
@@ -429,8 +430,8 @@ export default function Centre({
             'Describe Image',
           ].includes(q.type) && (
             <Image
-              src="/range.svg"
-              alt="A sunset above layered mountain ranges"
+              src={q.pictureAsset?.src || '/range.svg'}
+              alt={q.pictureAsset?.alt || 'Visual prompt for student description'}
               width={760}
               height={360}
             />

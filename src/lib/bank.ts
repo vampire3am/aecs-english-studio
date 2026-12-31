@@ -1,4 +1,5 @@
 import { paths, levels, speakingTasks, writingTasks, type Track, type Skill } from '@/data/paths';
+import { selectPictureAsset } from '@/data/images';
 import { shuffled } from './exercise';
 type Item = [string, string, string, string];
 const placement: Item[] = [
@@ -7,42 +8,96 @@ const placement: Item[] = [
   [
     'Last year we ___ to Pokhara.',
     'went',
-    'go|gone',
+    'go|gone|going',
     'A finished past event takes the simple past.',
   ],
-  ['There isn’t ___ milk left.', 'much', 'many|few', 'Milk is uncountable.'],
-  ['I have known her ___ March.', 'since', 'for|during', 'Since marks the starting point.'],
-  ['If I had time, I ___ help.', 'would', 'will|did', 'A hypothetical condition takes would.'],
-  ['The meeting was called ___ due to snow.', 'off', 'up|over', 'Call off means cancel.'],
+  ['There isn’t ___ milk left.', 'much', 'many|few|several', 'Milk is uncountable.'],
+  ['I have known her ___ March.', 'since', 'for|during|until', 'Since marks the starting point.'],
+  ['If I had time, I ___ help.', 'would', 'will|did|am', 'A hypothetical condition takes would.'],
+  ['The meeting was called ___ due to snow.', 'off', 'up|over|away', 'Call off means cancel.'],
   [
     'By noon tomorrow we ___ finished.',
     'will have',
-    'have|would',
+    'have|would|had',
     'Use future perfect for completion before a future time.',
   ],
   [
     'Rarely ___ such persuasive evidence.',
     'have we seen',
-    'we have seen|we saw',
+    'we have seen|we saw|did we seen',
     'Initial negative adverbs trigger inversion.',
   ],
   [
     'The committee insists that the rule ___ revised.',
     'be',
-    'is being|was being',
+    'is being|was being|to be',
     'The formal mandative subjunctive uses the base form.',
   ],
   [
     'Her endorsement was qualified. What does this imply?',
     'She had reservations',
-    'She held a licence|She agreed unconditionally',
+    'She held a licence|She agreed unconditionally|She retired early',
     'Qualified support has limits.',
   ],
   [
     'The ostensibly impartial report omitted dissent. Which nuance does ostensibly add?',
     'Its neutrality is in doubt',
-    'It is beyond criticism|It is deliberately brief',
+    'It is beyond criticism|It is deliberately brief|It lacks any dates',
     'Ostensibly contrasts appearance with a possible reality.',
+  ],
+];
+const placementAlternate: Item[] = [
+  ['She ___ a doctor.', 'is', 'am|are', 'Use is with singular third-person subjects.'],
+  ['Do you ___ tea every morning?', 'drink', 'drinks|drinking', 'Use the base verb after do.'],
+  [
+    'Two days ago we ___ our cousins.',
+    'visited',
+    'visit|visiting|visits',
+    'Use the past simple for a finished time in the past.',
+  ],
+  ['How ___ luggage can I bring?', 'much', 'many|few|some', 'Luggage is uncountable in English.'],
+  [
+    'They have stayed in Kathmandu ___ three years.',
+    'for',
+    'since|during|from',
+    'For measures duration.',
+  ],
+  [
+    'If she studied more, she ___ pass easily.',
+    'would',
+    'will|did|has',
+    'Second conditional takes would + base verb.',
+  ],
+  ['Please ___ down the form carefully.', 'fill', 'fill up with|make|close', 'Use fill in/out/down as context fits.'],
+  [
+    'By Friday they ___ completed the survey.',
+    'will have',
+    'have been|would be|are',
+    'Future perfect marks completion before a deadline.',
+  ],
+  [
+    'Not once ___ the team abandon its protocol.',
+    'did',
+    'had been|was|were',
+    'Fronted negative phrases require auxiliary-subject inversion.',
+  ],
+  [
+    'It is essential that every file ___ archived.',
+    'be',
+    'is|was|to be',
+    'Use base subjunctive after adjectives of urgency.',
+  ],
+  [
+    'Her praise was tempered by caution. What does this mean?',
+    'Her approval included clear reservations',
+    'She rejected every argument|She had no opinion|She spoke hastily',
+    'Tempered praise is moderated rather than absolute.',
+  ],
+  [
+    'The proposal rested on a tacit assumption. What does tacit indicate?',
+    'Understood without being stated aloud',
+    'Tested in several countries|Backed by legal statute|Written in the appendix',
+    'Tacit describes implied rather than explicit assumptions.',
   ],
 ];
 const texts: [string, string, Item[]][] = [
@@ -207,13 +262,14 @@ const recordings: [string, string, string, Item[]][] = [
     ],
   ],
 ];
-export function build(skill: Skill, track: Track, variant: number) {
+export function build(skill: Skill, track: Track, variant: number, recentPictureIds: string[] = []) {
   const path = paths[track];
   const [name, passage, reading] = texts[variant % texts.length];
   const [recording, direction, script, questions] = recordings[variant % recordings.length];
+  const placementPool = variant % 2 === 1 ? placementAlternate : placement;
   const source =
     skill === 'Placement'
-      ? placement
+      ? placementPool
       : skill === 'Listening'
         ? questions
         : skill === 'Reading'
@@ -234,7 +290,12 @@ export function build(skill: Skill, track: Track, variant: number) {
           ? path.read
           : skill === 'Listening'
             ? 'Listen before answering. Replays are allowed.'
-            : 'Answer two questions at each level. This short language screen is not certification.';
+            : 'Answer two questions at each level. This provisional check is not official certification.';
+  const showPicture =
+    prompt === paths.PTE.speak ||
+    prompt === paths.Duolingo.write ||
+    (variant === 2 && skill === 'Speaking');
+  const pictureAsset = showPicture ? selectPictureAsset(track, recentPictureIds, variant) : undefined;
   return {
     title: skill === 'Reading' ? name : skill === 'Listening' ? recording : track + ' · ' + skill,
     track,
@@ -242,10 +303,8 @@ export function build(skill: Skill, track: Track, variant: number) {
     items,
     passage: skill === 'Reading' || prompt === paths.PTE.write ? passage : undefined,
     prompt,
-    picture:
-      prompt === paths.PTE.speak ||
-      prompt === paths.Duolingo.write ||
-      (variant === 2 && skill === 'Speaking'),
+    picture: showPicture,
+    pictureAsset,
     script: skill === 'Listening' ? script : undefined,
     direction,
     criteria: path.criteria,
@@ -253,11 +312,33 @@ export function build(skill: Skill, track: Track, variant: number) {
     version: 1,
   };
 }
+/**
+ * Scores a 12-item progressive placement test (2 items per tier A1..C2)
+ * without letting a single early slip drop a strong student back to A1.
+ */
 export function place(right: boolean[]) {
-  let level = 0;
+  if (!right.length) return levels[0];
+  let best = 0;
+  let consecutiveMisses = 0;
+  let earnedPoints = 0;
   for (let i = 0; i < 6; i++) {
-    if (!right[2 * i] || !right[2 * i + 1]) break;
-    level = i;
+    const a = Boolean(right[2 * i]);
+    const b = Boolean(right[2 * i + 1]);
+    const pairScore = Number(a) + Number(b);
+    earnedPoints += pairScore;
+    if (pairScore === 0) {
+      consecutiveMisses++;
+      if (consecutiveMisses >= 2 || (i > 0 && earnedPoints < i + 1)) break;
+    } else if (pairScore === 2) {
+      consecutiveMisses = 0;
+      best = i;
+    } else {
+      // Single slip in a tier does not terminate placement if cumulative performance stays strong
+      const possibleSoFar = (i + 1) * 2;
+      if (earnedPoints / possibleSoFar >= 0.7 && i > best) {
+        best = i;
+      }
+    }
   }
-  return levels[level];
+  return levels[best];
 }

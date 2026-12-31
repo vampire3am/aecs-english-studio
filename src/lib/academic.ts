@@ -41,9 +41,9 @@ export async function generateBlock(n: number, previous: string[]) {
   ][n];
   const instructions = objective
     ? (n < 4
-        ? 'Ultra-hard IELTS Band 9 listening. Exactly 20 connected turns of 35–40 words EACH, one string per turn, alternating Sarah then James. No speaker labels. 700–800 words total. One chronological question per pair. Require two clues, paraphrase, inference or reversal. No direct lookup. Both tempting distractors reflect real but superseded, misattributed or conditional details. Keep all options parallel, concise and equally plausible. Prove the unique answer with both clues in one short sentence.'
-        : 'The source array contains exactly ten labelled paragraphs of 85-95 words EACH, forming one coherent 850-950 word article. Do not abbreviate.') +
-      ' Each item has exactly three distinct options, one correct zero-based integer index 0,1,2 and a short evidence-based reason. Vary answer positions.'
+        ? 'IELTS Academic Listening part calibrated across standard Band 6.0 to 8.5 discrimination (not artificially extreme). Exactly 20 connected turns of 32–40 words EACH, one string per turn, alternating Sarah then James. No speaker labels. 650–800 words total. Mix direct detail verification, note-style completion cues, speakers correcting earlier assumptions, and pragmatic inference across distractors. All 3 options must be concise, parallel and plausible. Prove the unique answer with brief evidence from the turn.'
+        : 'The source array contains exactly ten labelled paragraphs of 80–95 words EACH, forming one coherent 800–950 word academic passage. Do not abbreviate. Mix factual detail, paraphrase, paragraph matching, and True/False/Not Given reasoning where indicated.') +
+      ' Each item has three distinct options (or True/False/Not Given when testing statement status), one correct zero-based integer index 0,1,2 and a short evidence-based reason. Vary answer positions.'
     : 'Each item contains only a prompt.';
   const choice = z.object({
     prompt: content,
@@ -88,7 +88,7 @@ export async function generateBlock(n: number, previous: string[]) {
   if (
     (n < 4 && listeningTurns(b.source).length < 4) ||
     new Set(generated.items.map((t) => t.prompt.toLowerCase())).size !== count ||
-    (objective && b.source.trim().split(/\s+/).length < (n < 4 ? 430 : 640))
+    (objective && b.source.trim().split(/\s+/).length < (n < 4 ? 600 : 750))
   )
     throw Error('Incomplete paper');
   return {
@@ -114,7 +114,16 @@ export async function grade(
     const points = blocks
       .flatMap((b) => b.items)
       .filter((t, j) => String(t.correct) === answers[j]).length;
-    return { points, band: rawBand(points, i === 1), feedback: points + ' of 40 correct', answers };
+    const est = rawBand(points, i === 1);
+    const low = Math.max(0, est - 0.5);
+    const high = Math.min(9, est + 0.5);
+    return {
+      points,
+      band: est,
+      bandRange: `${low.toFixed(1)}–${high.toFixed(1)}`,
+      feedback: `${points} of 40 correct (unofficial practice estimate · Band ${low.toFixed(1)}–${high.toFixed(1)})`,
+      answers,
+    };
   }
   if (!audio && !answers.some((s) => s.trim()))
     return { answers, band: 0, feedback: 'No response submitted.' };
