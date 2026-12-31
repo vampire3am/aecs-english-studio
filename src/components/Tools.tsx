@@ -48,14 +48,15 @@ export function Tutor({
 }) {
   const [turns, updateTurns] = useState(history),
     [busy, wait] = useState(false),
+    [explainInNepali, setExplainInNepali] = useState(false),
     [issue, setIssue] = useState(''),
     key = useRef(''),
     fieldRef = useRef<HTMLTextAreaElement>(null);
   return (
     <>
       <StudioHeader label="Gemini · Guided practice" title="AI English Tutor">
-        Ask for a correction or practise a weak skill. Your last four exchanges give the tutor
-        context. Avoid personal details.
+        Ask for a correction or practise a weak skill. Your level, active lesson, recent mistakes
+        and last twelve exchanges give the tutor context. Avoid personal details.
       </StudioHeader>
       <div className="chatLog" aria-live="polite">
         {turns
@@ -96,6 +97,7 @@ export function Tutor({
               question,
               action: 'ask',
               key: key.current,
+              explainInNepali,
             });
             updateTurns((prev) => [...prev, { question, answer }]);
             key.current = '';
@@ -172,7 +174,15 @@ export function Tutor({
             placeholder="How do I know when to use the present perfect?"
           />
         </label>
-        <div className="en-row">
+        <div className="en-row" style={{ gap: 10, flexWrap: 'wrap' }}>
+          <label className="authCheckRow" style={{ margin: 0 }}>
+            <input
+              type="checkbox"
+              checked={explainInNepali}
+              onChange={(e) => setExplainInNepali(e.target.checked)}
+            />
+            <span>Explain in Nepali (नेपालीमा बुझाउनुहोस्)</span>
+          </label>
           {voice && (
             <Dictate
               busy={busy}

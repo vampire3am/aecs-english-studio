@@ -61,7 +61,7 @@ Audited against repository `vampire3am/aecs-english-studio` at commit `8b3752c` 
 
 | ID | Status | Summary (`8b3752c`) | Phase |
 |---|---|---|---|
-| **F01** | **INVESTIGATING** | `/learn/course` jumps straight into quizzes; no structured guided lesson sequence with Nepali draft support. | Phase 4 |
+| **F01** | **FIXED — TEST PASSING** | `drizzle/0009_lessons_curriculum.sql`, `src/lib/lessons.ts`, `src/lib/curriculumService.ts`, `src/components/LessonPlayer.tsx`, `src/app/classes/curriculum/page.tsx`, `src/components/GrammarExplorer.tsx`: built relational `level -> unit -> lesson -> activity` curriculum with 8-stage lesson player, teacher approval console (`/classes/curriculum`), A1 "Daily routines" draft unit (3 lessons), and all 34 grammar module links (`tests/phase4-teach.test.cjs`). | Phase 4 |
 | **F02** | **FIXED — TEST PASSING** | `src/proxy.ts`, `src/app/learn/page.tsx`: legacy `/learn?tab=...` links redirect synchronously (`307`) to the unified studio sections (`tests/phase3-studio.test.cjs`). | Phase 3 |
 | **F03** | **FIXED — TEST PASSING** | `src/app/learn/[section]/page.tsx`: grouped Resources into Core workshops, Language & books, and Assessments & classes with zero `?tab=` URLs (`tests/phase3-studio.test.cjs`). | Phase 3 |
 | **F04** | **FIXED — TEST PASSING** | `src/lib/placement.ts`, `src/app/api/placement/route.ts`, `src/components/PlacementRunner.tsx`, `src/app/placement/page.tsx`, `src/components/Access.tsx`: 15-question adaptive A1–C2 placement test with optional writing/speaking, strengths, focus areas, and direct `"Start here"` onboarding (`tests/phase3-studio.test.cjs`). | Phase 3 |
@@ -71,7 +71,7 @@ Audited against repository `vampire3am/aecs-english-studio` at commit `8b3752c` 
 | **F08** | **INVESTIGATING** | Missing 9 DET task types and 18 PTE Academic task types + TOEFL coverage gaps. | Phase 5 |
 | **F09** | **INVESTIGATING** | Full timed mock exists for IELTS Academic only (DET, PTE, IELTS General mocks missing). | Phase 5 |
 | **F10** | **INVESTIGATING** | Public homepage lacks centrally configured pricing, trainers, contact, and verified partner details. | Phase 7 |
-| **F11** | **INVESTIGATING** | Tutor context remembers only short exchanges and lacks level/lesson/mistake context + `"Explain in Nepali"`. | Phase 4 |
-| **F12** | **INVESTIGATING** | Referenced "10-day English booster" structured curriculum is not yet built. | Phase 4 |
+| **F11** | **FIXED — TEST PASSING** | `src/app/api/journey/route.ts`, `src/components/Tools.tsx`: expanded tutor context to 12 prior turns plus level, active structured lesson progress, and unresolved `notebook` mistakes, with `"Explain in Nepali"` toggle (`tests/phase4-teach.test.cjs`). | Phase 4 |
+| **F12** | **FIXED — TEST PASSING** | `src/lib/lessons.ts`: authored all 10 lessons of the 10-day English booster curriculum in draft (sentence building, tenses, stories, articles/prepositions, dictation, pronunciation contrasts, 60s picture description, 100w linking, summarising, final review/mini-test) gated until teacher approval (`tests/phase4-teach.test.cjs`). | Phase 4 |
 | **F13** | **INVESTIGATING** | Public blue editorial pages and student workspace tokens need full design-system unification. | Phase 7 |
 | **F14** | **INVESTIGATING** | Scroll-reveal sections risk staying invisible without JS/motion. | Phase 7 |

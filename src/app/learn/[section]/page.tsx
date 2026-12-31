@@ -22,6 +22,8 @@ import { getDb } from '@/db';
 import { listings } from '@/lib/catalog';
 import { BOOKS_LIBRARY } from '@/data/books';
 import BookReader from '@/components/BookReader';
+import LessonPlayer from '@/components/LessonPlayer';
+import { getLessonForView, isTeacherOrStaff, listCurriculum } from '@/lib/curriculumService';
 import { exams, bands, skills, today } from '@/data/journey';
 import Link from 'next/link';
 type Props = {
@@ -343,6 +345,44 @@ async function renderPage({ params, searchParams }: Props) {
       </>
     );
   if (section === 'course') {
+    const canReview = await isTeacherOrStaff(db, id, u.email);
+    if (q.lesson) {
+      const detail = await getLessonForView(
+        db,
+        q.lesson,
+        id,
+        canReview && q.preview === 'draft',
+      );
+      if (!detail) {
+        return (
+          <>
+            <Link href="/learn/course">← Back to courses</Link>
+            <section className="box space-y-2">
+              <h2>Lesson pending teacher publication</h2>
+              <p>
+                Structured lessons and Nepali notes remain in draft until an AECS teacher reviews
+                and approves them.
+              </p>
+              {canReview && (
+                <Link className="btn" href="/classes/curriculum">
+                  Open teacher approval console →
+                </Link>
+              )}
+            </section>
+          </>
+        );
+      }
+      return (
+        <>
+          <StudioHeader label={detail.unit.track + ' · ' + detail.unit.level} title={detail.lesson.title}>
+            {detail.lesson.goal}
+          </StudioHeader>
+          <LessonPlayer data={detail} micAllowed={u.age >= threshold} />
+        </>
+      );
+    }
+
+    const curriculum = await listCurriculum(db, id, false);
     const level = bands.find((b) => b === q.level);
     const pool = listings.filter(
       (t) =>
@@ -361,9 +401,62 @@ async function renderPage({ params, searchParams }: Props) {
     if (!level)
       return (
         <>
-          <StudioHeader title="Learn English" label="CEFR">
-            Choose a starting level. You can switch at any time.
+          <StudioHeader title="Learn English" label="Guided lessons & CEFR">
+            Follow teacher-published units lesson by lesson, or practise individual CEFR skills.
           </StudioHeader>
+          <section className="box space-y-4">
+            <div className="bar">
+              <div>
+                <span className="levelTag">Structured curriculum</span>
+                <h2>Guided units &amp; 10-day booster</h2>
+              </div>
+              {canReview && (
+                <Link className="quiet" href="/classes/curriculum">
+                  Teacher review drafts →
+                </Link>
+              )}
+            </div>
+            {curriculum.units.length === 0 ? (
+              <p>
+                Structured lessons (including the A1 Daily routines unit and 10-day booster) are in
+                teacher draft review. Once a teacher publishes a lesson, it appears here automatically.
+              </p>
+            ) : (
+              <div className="space-y-4">
+                {curriculum.units.map((unit) => {
+                  const unitLessons = curriculum.lessons.filter((l) => l.unitId === unit.id);
+                  return (
+                    <div key={unit.id} className="box space-y-3">
+                      <div className="bar">
+                        <b>
+                          {unit.level} · {unit.title}
+                        </b>
+                        <small>{unit.track}</small>
+                      </div>
+                      <p>{unit.description}</p>
+                      <div className="actionStrip" style={{ flexWrap: 'wrap', gap: 8 }}>
+                        {unitLessons.map((lesson) => {
+                          const prog = curriculum.progress.find(
+                            (p) => p.lessonSlug === lesson.slug,
+                          );
+                          return (
+                            <Link
+                              key={lesson.id}
+                              className={prog?.passed ? 'quiet' : 'btn'}
+                              href={'/learn/course?lesson=' + encodeURIComponent(lesson.slug)}
+                            >
+                              {lesson.sortOrder}. {lesson.title}
+                              {prog?.passed ? ' ✓' : ' →'}
+                            </Link>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </section>
           <div className="levelGrid">
             {bands.map((band, j) => {
               const tasks = pool.filter((t) => t.level === band);

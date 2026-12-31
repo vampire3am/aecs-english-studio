@@ -51,6 +51,7 @@ const input = z.discriminatedUnion('action', [
     action: z.literal('ask'),
     key: z.string().uuid(),
     question: z.string().trim().min(2).max(1200),
+    explainInNepali: z.boolean().optional(),
   }),
 ]);
 export const POST = guarded('journey', async (req) => {
@@ -166,16 +167,19 @@ select word,run from checked`);
   const old = await db.select().from(dialogue).where(eq(dialogue.key, key));
   if (old.length)
     return old[0].answer ? Response.json(old[0].answer) : fail('Still processing.', 409);
-  const [p, history, notes] = await Promise.all([
+  const [p, history, notes, activeLesson] = await Promise.all([
     panel(id),
     db
       .select()
       .from(dialogue)
       .where(eq(dialogue.studentId, id))
       .orderBy(desc(dialogue.id))
-      .limit(4),
+      .limit(12),
     db.execute(
-      sql`select entry->>'skill' skill,entry->>'name' topic,misses from notebook where student_id=${id} and not resolved order by misses desc limit 4`,
+      sql`select entry->>'skill' skill,entry->>'name' topic,entry->>'prompt' prompt,misses from notebook where student_id=${id} and not resolved order by misses desc, updated desc limit 6`,
+    ),
+    db.execute(
+      sql`select lesson_slug, stage, guided_score, unit_test_score, passed from lesson_progress where student_id=${id} order by updated_at desc limit 1`,
     ),
   ]);
   const created = await db
@@ -186,16 +190,23 @@ select word,run from checked`);
   if (!created.length) return fail('Already processing.', 409);
   try {
     const metadata = { model };
+    const nepaliNote = d.explainInNepali
+      ? ' Also explain the core grammar or vocabulary point clearly in simple Nepali (Devanagari script) alongside English examples inside lesson or followUp so a Nepali learner grasps the nuance immediately.'
+      : '';
     const answer = await structured(
       'tutor',
-      'Act as a supportive English teacher. Answer directly in the first sentence. For simple questions keep the lesson under 90 words. Use the chosen level, latest question, previous turns, available tasks and mistakes. Give one worked example, explain a correction, propose targeted practice and ask one follow-up. For next activity explain the strongest evidence or say there is none. Return JSON with strings lesson, exercise, followUp. ' +
+      'Act as a supportive English teacher. Answer directly in the first sentence. For simple questions keep the lesson under 110 words. Use the student level, current structured lesson, latest question, previous 12 turns, available tasks and recent mistakes. Give one worked example, explain any correction, propose targeted practice and ask one follow-up.' +
+        nepaliNote +
+        ' For next activity explain the strongest evidence or say there is none. Return JSON with strings lesson, exercise, followUp. ' +
         JSON.stringify({
           goal: p.goal,
+          currentLesson: activeLesson.rows[0] || null,
           stats: p.stats,
           recent: p.recent,
-          plan: p.plan.filter((t) => t.state === 'Planned' && t.day <= today()).slice(0, 4),
+          plan: p.plan.filter((t) => t.state === 'Planned' && t.day <= today(p.timeZone)).slice(0, 4),
           notes: notes.rows,
           history: history.reverse().map(({ question, answer }) => ({ question, answer })),
+          explainInNepali: !!d.explainInNepali,
           question: d.question,
         }),
       z.object({

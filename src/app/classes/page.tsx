@@ -40,6 +40,12 @@ async function Groups() {
       <Title label="Classes" title="Shared work">
         Only responses you submit here are shared with your teacher.{' '}
         <Link href="/study">My study plan</Link>
+        {(staff || org.rows.some((o) => ['teacher', 'manager'].includes(String(o.role)))) && (
+          <>
+            {' · '}
+            <Link href="/classes/curriculum">Review draft curriculum &amp; Nepali notes →</Link>
+          </>
+        )}
       </Title>
       {staff && <Form action="organisation" />}
       {!org.rows.length && <p>Ask your school to add your verified email.</p>}

@@ -361,3 +361,78 @@ export const listeningClips = pgTable('listening_clips', {
   lease: text('lease').notNull(),
   started: timestamp('started').defaultNow().notNull(),
 });
+
+export const curriculumUnits = pgTable('curriculum_units', {
+  id: serial('id').primaryKey(),
+  slug: text('slug').notNull().unique(),
+  level: text('level').notNull(),
+  track: text('track').notNull().default('CEFR'),
+  title: text('title').notNull(),
+  description: text('description').notNull(),
+  nepaliNotes: text('nepali_notes').notNull().default(''),
+  authorId: integer('author_id').references(() => students.id, { onDelete: 'set null' }),
+  reviewerId: integer('reviewer_id').references(() => students.id, { onDelete: 'set null' }),
+  status: text('status').notNull().default('draft'),
+  version: integer('version').notNull().default(1),
+  createdAt: timestamp('created_at').defaultNow().notNull(),
+  updatedAt: timestamp('updated_at').defaultNow().notNull(),
+});
+
+export const curriculumLessons = pgTable('curriculum_lessons', {
+  id: serial('id').primaryKey(),
+  unitId: integer('unit_id')
+    .notNull()
+    .references(() => curriculumUnits.id, { onDelete: 'cascade' }),
+  slug: text('slug').notNull().unique(),
+  sortOrder: integer('sort_order').notNull().default(1),
+  title: text('title').notNull(),
+  goal: text('goal').notNull(),
+  warmup: text('warmup').notNull(),
+  explanation: text('explanation').notNull(),
+  explanationNepali: text('explanation_nepali').notNull().default(''),
+  audioUrl: text('audio_url').notNull().default(''),
+  workedExample: text('worked_example').notNull(),
+  speakingWritingPrompt: text('speaking_writing_prompt').notNull(),
+  grammarSlugs: jsonb('grammar_slugs').$type<string[]>().notNull().default([]),
+  authorId: integer('author_id').references(() => students.id, { onDelete: 'set null' }),
+  reviewerId: integer('reviewer_id').references(() => students.id, { onDelete: 'set null' }),
+  status: text('status').notNull().default('draft'),
+  version: integer('version').notNull().default(1),
+  createdAt: timestamp('created_at').defaultNow().notNull(),
+  updatedAt: timestamp('updated_at').defaultNow().notNull(),
+});
+
+export const curriculumActivities = pgTable('curriculum_activities', {
+  id: serial('id').primaryKey(),
+  lessonId: integer('lesson_id')
+    .notNull()
+    .references(() => curriculumLessons.id, { onDelete: 'cascade' }),
+  kind: text('kind').notNull(),
+  sortOrder: integer('sort_order').notNull().default(1),
+  prompt: text('prompt').notNull(),
+  options: jsonb('options').$type<string[]>().notNull().default([]),
+  answer: text('answer').notNull(),
+  tip: text('tip').notNull().default(''),
+  nepaliNotes: text('nepali_notes').notNull().default(''),
+  authorId: integer('author_id').references(() => students.id, { onDelete: 'set null' }),
+  reviewerId: integer('reviewer_id').references(() => students.id, { onDelete: 'set null' }),
+  status: text('status').notNull().default('draft'),
+  version: integer('version').notNull().default(1),
+});
+
+export const lessonProgress = pgTable(
+  'lesson_progress',
+  {
+    id: serial('id').primaryKey(),
+    studentId: owner(),
+    lessonSlug: text('lesson_slug').notNull(),
+    stage: text('stage').notNull().default('goal'),
+    guidedScore: integer('guided_score').notNull().default(0),
+    unitTestScore: integer('unit_test_score').notNull().default(0),
+    passed: boolean('passed').notNull().default(false),
+    productionResponse: text('production_response').notNull().default(''),
+    spacedReviewDue: timestamp('spaced_review_due'),
+    updatedAt: timestamp('updated_at').defaultNow().notNull(),
+  },
+  (t) => [uniqueIndex('lesson_progress_student_lesson_uidx').on(t.studentId, t.lessonSlug)],
+);

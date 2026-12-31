@@ -15,6 +15,8 @@ import {
   type Difficulty,
   type GrammarTopic,
 } from '@/data/curriculum';
+import { GRAMMAR_TO_LESSON } from '@/lib/lessons';
+import Link from 'next/link';
 import { ChallengeModal } from './learn/ChallengeModal';
 
 const SUBGROUP_TABS = [
@@ -225,14 +227,24 @@ export function GrammarExplorer({ defaultAge = 14 }: { defaultAge?: number }) {
                 </div>
               </div>
 
-              <button
-                type="button"
-                onClick={() => setActiveTopic(topic)}
-                className="mt-6 w-full inline-flex items-center justify-center gap-2 rounded-2xl border-[#1a3385] bg-[#1754d8] px-4 py-2.5 text-xs font-extrabold text-white hover:bg-[#1e3a96] active:translate-y-1 transition"
-              >
-                <Play className="h-4 w-4 fill-white" />
-                Practice {topic.title}
-              </button>
+              <div className="mt-6 flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setActiveTopic(topic)}
+                  className="flex-1 inline-flex items-center justify-center gap-2 rounded-2xl border-[#1a3385] bg-[#1754d8] px-4 py-2.5 text-xs font-extrabold text-white hover:bg-[#1e3a96] active:translate-y-1 transition"
+                >
+                  <Play className="h-4 w-4 fill-white" />
+                  Practice {topic.title}
+                </button>
+                {GRAMMAR_TO_LESSON[topic.slug] && (
+                  <Link
+                    href={'/learn/course?lesson=' + encodeURIComponent(GRAMMAR_TO_LESSON[topic.slug])}
+                    className="inline-flex items-center justify-center rounded-2xl border border-slate-200 px-3 py-2.5 text-xs font-bold text-[#1754d8] hover:bg-blue-50 transition"
+                  >
+                    Lesson →
+                  </Link>
+                )}
+              </div>
             </article>
           );
         })}
