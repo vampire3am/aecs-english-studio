@@ -202,7 +202,7 @@ export default function ExamMockRunner({
   if (report) {
     return (
       <section className="box space-y-5">
-        <span className="levelTag">{report.estimateLabel}</span>
+        <span className="levelTag">Beta · {report.estimateLabel}</span>
         <h2>
           {paper.title} · {report.averagePercent}% overall accuracy
         </h2>

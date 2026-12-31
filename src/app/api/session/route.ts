@@ -14,6 +14,7 @@ import { wav } from '@/lib/wav';
 import { shuffled } from '@/lib/exercise';
 import { alignWords, matchShortAnswer } from '@/lib/answer';
 import { dailyProgressSql } from '@/lib/streak';
+import { buildTrustworthyReview } from '@/lib/feedbackFormat';
 import type { PictureAsset } from '@/data/images';
 import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
@@ -325,8 +326,22 @@ export const POST = guarded('session', async (req) => {
         undefined,
         assessmentModel,
       );
-      const { correction, explanation, ...rest } = result;
-      review = rest;
+        const { correction, explanation, ...rest } = result;
+      const trust = buildTrustworthyReview({
+        response,
+        scores: {
+          grammar: rest.grammar,
+          task: rest.task,
+          vocabulary: rest.vocabulary,
+          organisation: rest.organisation,
+        },
+        strength: rest.strength,
+        weakness: rest.weakness,
+        correction,
+        practice: rest.practice,
+        example: rest.example,
+      });
+      review = { ...rest, ...trust };
       reason = explanation;
       solution = correction;
     } catch {

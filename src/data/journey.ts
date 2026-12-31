@@ -106,6 +106,13 @@ export type Mark = {
     weakness: string;
     example: string;
     practice: string;
+    beta?: boolean;
+    estimateLabel?: string;
+    scoreRange?: string;
+    strengths?: [string, string];
+    priorityFixes?: Array<{ quote: string; issue: string; fix: string }>;
+    improvedVersion?: string;
+    exercise?: string;
   };
   model?: string;
   version?: string;

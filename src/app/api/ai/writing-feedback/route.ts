@@ -10,6 +10,7 @@ import { z } from 'zod';
 
 import { getStudentSession } from '@/lib/auth';
 import { evaluateWritingWithAI } from '@/lib/gemini';
+import { buildTrustworthyReview } from '@/lib/feedbackFormat';
 import type { Difficulty } from '@/data/curriculum';
 
 const writingSchema = z.object({
@@ -71,14 +72,29 @@ async function handle(req: Request) {
         await db.execute(sql`delete from events where key=${key} and not used`);
         return fail('AI grading is unavailable. Download your draft or retry later.', 503);
       }
+      const structuredFeedback = buildTrustworthyReview({
+        response: parsed.data.submission,
+        scores: {
+          grammar: Math.round(result.metrics.grammaticalRange / 25),
+          task: Math.round(result.metrics.taskResponse / 25),
+          vocabulary: Math.round(result.metrics.lexicalFluency / 25),
+          organisation: Math.round(result.metrics.cohesionCoherence / 25),
+        },
+        strengths: result.strengths,
+        weaknesses: result.weaknesses,
+        priorityFixes: result.tips.map((t) => ({ fix: t })),
+        improvedVersion: result.correctedVersion,
+        exercise: result.exercise,
+      });
+      const enriched = { ...result, ...structuredFeedback };
       const xpEarned = Math.round(result.score / 3);
       const student = await reward(
         id,
         key,
         xpEarned,
-        sql`saved as (insert into writing_submissions(student_id,prompt,submission,ai_feedback,score,analysis) select student_id,${parsed.data.prompt},${parsed.data.submission},${result.feedback},${result.score},${JSON.stringify(result)}::jsonb from claimed)`,
+        sql`saved as (insert into writing_submissions(student_id,prompt,submission,ai_feedback,score,analysis) select student_id,${parsed.data.prompt},${parsed.data.submission},${result.feedback},${result.score},${JSON.stringify(enriched)}::jsonb from claimed)`,
       );
-      return NextResponse.json({ ...result, xpEarned: student ? xpEarned : 0, student });
+      return NextResponse.json({ ...enriched, xpEarned: student ? xpEarned : 0, student });
     } catch {
       console.error('Writing feedback error:');
       return NextResponse.json({ error: 'Failed to evaluate writing' }, { status: 500 });

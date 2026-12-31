@@ -75,3 +75,13 @@ Audited against repository `vampire3am/aecs-english-studio` at commit `8b3752c` 
 | **F12** | **FIXED — TEST PASSING** | `src/lib/lessons.ts`: authored all 10 lessons of the 10-day English booster curriculum in draft (sentence building, tenses, stories, articles/prepositions, dictation, pronunciation contrasts, 60s picture description, 100w linking, summarising, final review/mini-test) gated until teacher approval (`tests/phase4-teach.test.cjs`). | Phase 4 |
 | **F13** | **INVESTIGATING** | Public blue editorial pages and student workspace tokens need full design-system unification. | Phase 7 |
 | **F14** | **INVESTIGATING** | Scroll-reveal sections risk staying invisible without JS/motion. | Phase 7 |
+
+---
+
+## Phase 6 Trustworthy AI Feedback & Calibration Status
+
+| Requirement | Status | Summary & Evidence |
+|---|---|---|
+| Structured AI feedback (`scoreRange`, 2 strengths, 3 quoted priority fixes, rewrite, exercise, beta label, answer preservation) | **FIXED — TEST PASSING** | `src/lib/feedbackFormat.ts`, `src/app/api/session/route.ts`, `src/app/api/ai/writing-feedback/route.ts`, `src/components/Centre.tsx`, `src/components/ExamMockRunner.tsx` (`tests/phase6-ai-eval.test.cjs`). |
+| Teacher calibration (`30` writing + `30` speaking teacher-marked samples) | **BLOCKED — REASON DOCUMENTED** | `scripts/eval-teacher-calibration.mjs` & `docs/calibration/README.md` implemented and verified (`MAE` evaluation passes with `samples.json` fixtures); production dataset (`docs/calibration/samples.json`) requires 30 writing and 30 speaking samples graded by AECS teachers. AI estimates remain labelled `"beta"` & `"unofficial practice estimate"`. |
+| `"Ask a teacher to review"` workflow | **FIXED — TEST PASSING** | `src/app/api/classes/review-request/route.ts`, `src/components/Centre.tsx`: verifies active class enrolment (`403` otherwise) and files pending submission under teacher queue on `/classes` (`tests/phase6-ai-eval.test.cjs`). |

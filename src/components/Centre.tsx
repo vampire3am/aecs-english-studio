@@ -31,15 +31,40 @@ type Open = Question & {
 type Ticket = Open | { activate: true; key: string } | { deferred: true };
 type Step = { pending?: boolean; q: Open; text: string; result?: Mark };
 export function Feedback({ r }: { r: Mark }) {
+  const [teacherStatus, setTeacherStatus] = useState('');
+  const [sendingReview, setSendingReview] = useState(false);
+
+  async function askTeacher() {
+    setSendingReview(true);
+    setTeacherStatus('');
+    try {
+      const res = await fetch('/api/classes/review-request', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          prompt: r.prompt || r.name,
+          response: r.response,
+          aiSummary: r.review?.estimateLabel || r.review?.scoreRange || '',
+        }),
+      });
+      const json = await res.json();
+      setTeacherStatus(json.message || json.error || 'Request processed.');
+    } catch {
+      setTeacherStatus('Could not reach class review service.');
+    } finally {
+      setSendingReview(false);
+    }
+  }
+
   return (
-    <section className="box">
+    <section className="box space-y-2">
       <h2>
         {r.total
           ? r.correct === r.total
             ? 'Correct'
             : 'Let’s correct this'
           : r.review
-            ? 'Language feedback'
+            ? 'Language feedback (beta)'
             : 'Response saved'}
       </h2>
       {r.total > 0 && (
@@ -50,20 +75,62 @@ export function Feedback({ r }: { r: Mark }) {
       <p>Original · {r.response.replaceAll('|', ' → ')}</p>
       {r.solution && (
         <b>
-          {r.total ? 'Answer' : 'Revision'} · {r.solution.replaceAll('|', ' → ')}
+          {r.total ? 'Answer' : 'Improved version'} · {r.solution.replaceAll('|', ' → ')}
         </b>
       )}
       <p>{r.reason}</p>
       {r.acoustic && <AudioResult report={r.acoustic} />}
       {r.review && (
-        <>
-          <small>Transcript or writing · AI estimate out of 4 per criterion. Text only.</small>
-          {Object.entries(r.review).map(([k, v]) => (
-            <p key={k}>
-              <b className="capitalize">{k}</b> · {v}
+        <div className="space-y-2">
+          <small>
+            {r.review.estimateLabel ||
+              'Unofficial practice estimate (beta) · Transcript/writing evaluation.'}
+          </small>
+          {r.review.scoreRange && (
+            <p>
+              <b>Estimated score range ·</b> {r.review.scoreRange}
             </p>
-          ))}
-        </>
+          )}
+          {r.review.strengths && (
+            <div>
+              <b>2 Strengths</b>
+              <ul>
+                {r.review.strengths.map((s, idx) => (
+                  <li key={idx}>{s}</li>
+                ))}
+              </ul>
+            </div>
+          )}
+          {r.review.priorityFixes && (
+            <div>
+              <b>3 Priority fixes</b>
+              <ul>
+                {r.review.priorityFixes.map((f, idx) => (
+                  <li key={idx}>
+                    “{f.quote}” — {f.issue} <b>Fix:</b> {f.fix}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+          {r.review.exercise && (
+            <p>
+              <b>Recommended exercise ·</b> {r.review.exercise}
+            </p>
+          )}
+          <p>
+            <small>
+              Criteria · Grammar {r.review.grammar}/4 · Task {r.review.task}/4 · Vocabulary{' '}
+              {r.review.vocabulary}/4 · Organisation {r.review.organisation}/4
+            </small>
+          </p>
+          <div className="en-row" style={{ gap: 10 }}>
+            <button type="button" className="quiet" disabled={sendingReview} onClick={askTeacher}>
+              {sendingReview ? 'Sending to teacher…' : 'Ask a teacher to review'}
+            </button>
+            {teacherStatus && <small role="status">{teacherStatus}</small>}
+          </div>
+        </div>
       )}
     </section>
   );
