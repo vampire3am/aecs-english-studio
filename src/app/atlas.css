@@ -848,47 +848,27 @@ body:has(.landingRoot) :is(header.top, footer) :is(a, button, small, b, span) {
   transform: translateX(5px);
 }
 
-/* Signature AECS Paper Plane + Real 3D Staggered Frosted Glass Stage */
 .heroShowcase {
   position: relative;
   perspective: 1200px;
   transform-style: preserve-3d;
   padding-top: 28px;
 }
-.heroPlaneWrap {
-  position: absolute;
-  top: -42px;
-  right: -24px;
-  width: clamp(260px, 34vw, 430px);
-  pointer-events: none;
-  z-index: 0;
-  transform: translate3d(0, 0, -30px) rotateZ(-2deg);
-  transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+.studioSignature {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 16px;
+  font-size: 15px;
+  font-weight: 750;
 }
-.heroShowcase:hover .heroPlaneWrap {
-  transform: translate3d(10px, -8px, -10px) rotateZ(1deg);
+.studioSignature::before {
+  content: '';
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: url(/aecs-studio.png) center/cover;
 }
-.heroPlane {
-  width: 100%;
-  height: auto;
-  filter: drop-shadow(0 18px 28px rgba(34, 91, 231, 0.18));
-}
-@media (prefers-reduced-motion: no-preference) {
-  .heroPlane {
-    animation: plane-arrive 1s cubic-bezier(0.22, 1, 0.36, 1) backwards;
-  }
-  @keyframes plane-arrive {
-    from {
-      opacity: 0;
-      transform: translate(-36px, 24px) scale(0.92);
-    }
-    to {
-      opacity: 1;
-      transform: translate(0, 0) scale(1);
-    }
-  }
-}
-
 .glassStage {
   position: relative;
   z-index: 1;
@@ -1163,11 +1143,7 @@ body:has(.landingRoot) :is(header.top, footer) :is(a, button, small, b, span) {
   .heroShowcase {
     padding-top: 72px;
   }
-  .heroPlaneWrap {
-    top: -6px;
-    right: -8px;
-    width: 240px;
-  }
+
   .glassStage {
     max-width: 100%;
   }

@@ -7,7 +7,7 @@ async function DirectTutor() {
   if (await getStudentSession()) redirect('/learn/tutor');
   return null;
 }
-export const metadata = { title: 'AI English tutor | AECS English' };
+export const metadata = { title: 'AI English tutor | AECS English Studio' };
 export default function TutorGuide() {
   return (
     <PublicPage>

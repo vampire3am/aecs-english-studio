@@ -1,7 +1,7 @@
 import { PublicPage, Intro, More } from '@/components/PublicStudio';
 import { listings } from '@/lib/catalog';
 import { exams } from '@/data/journey';
-export const metadata = { title: 'Exam preparation | AECS English' };
+export const metadata = { title: 'Exam preparation | AECS English Studio' };
 const info = [
   ['det', 'Decide whether a word is real, type what you hear and describe a picture.'],
   ['pte', 'Practise sentence order, dictation and accurate reading under time pressure.'],

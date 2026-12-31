@@ -1,7 +1,7 @@
 import { lessons, modules, listings } from '@/lib/catalog';
 import { PublicPage, Intro, More } from '@/components/PublicStudio';
 import Link from 'next/link';
-export const metadata = { title: 'English courses from A1 to C2 | AECS English' };
+export const metadata = { title: 'English courses from A1 to C2 | AECS English Studio' };
 export default function Pathways() {
   return (
     <PublicPage>

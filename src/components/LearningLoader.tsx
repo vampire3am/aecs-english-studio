@@ -26,11 +26,7 @@ export function LearningLoader() {
           />
           <g className="paper-wing">
             <circle cx="99" cy="32" r="31" fill="white" />
-            <g transform="translate(82 17)">
-              <path fill="#225be7" d="M0 10L34 0 13 29 10 16Z" />
-              <path fill="#112e74" d="M10 16L34 0 13 29Z" />
-              <path fill="#538cff" d="M34 0L13 19 26 26Z" />
-            </g>
+            <image href="/aecs-studio.png" x="71" y="4" width="56" height="56" clipPath="circle(28px at 99px 32px)" />
           </g>
         </svg>
         <span>Opening your workspace</span>

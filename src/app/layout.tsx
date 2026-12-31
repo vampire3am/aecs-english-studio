@@ -27,7 +27,7 @@ const jetbrainsMono = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  title: 'AECS English | Abroad Education Consultancy Services',
+  title: 'AECS English Studio | Abroad Education Consultancy Services',
   description:
     'Guiding Your Career — Global English practice and assessment platform by AECS (Abroad Education Consultancy Services). Train across Reading, Writing, Speaking, Listening, and Grammar for IELTS, PTE, Duolingo, and Master’s admissions.',
 };

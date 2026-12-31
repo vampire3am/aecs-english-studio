@@ -3129,3 +3129,20 @@ select::picker-icon {
 .studioShell.cabin .work :is(.moduleChoices, .examGrid) > .box > .bar {
   width: 100%;
 }
+
+.brand .studioMark {
+  flex: none;
+  border-radius: 50%;
+}
+.brand span {
+  line-height: 1.08;
+}
+.brand span b, .studio > header .brand span b {
+  display: block;
+  font-size: 0.66em;
+  letter-spacing: -0.015em;
+  margin-top: 2px;
+}
+@media (max-width: 600px) {
+  .brand .studioMark { width: 30px; height: 30px; }
+}

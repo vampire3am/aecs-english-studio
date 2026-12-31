@@ -90,7 +90,7 @@ export default function Home() {
   return (
     <PublicPage>
       <div className="landingRoot">
-        {/* 12-Column Daylight WebGL Hero: One Big Line, Paper Plane, 3D Staggered Glass, One Button */}
+        {/* 12-Column Daylight WebGL Hero: One Big Line, 3D Staggered Glass, One Button */}
         <section className="heroDay">
           <WebGLHero />
           <div className="wrap grid12 heroGrid">
