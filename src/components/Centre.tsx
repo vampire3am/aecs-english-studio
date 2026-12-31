@@ -102,6 +102,8 @@ export default function Centre({
     [timed, time] = useState(preset),
     [count, size] = useState(course && !skill ? 4 : preset ? 2 : chosen || examRoom ? 5 : 10),
     [guided, guide] = useState(!preset);
+  const continuous = count === 0 && !series && !preset;
+  const [offset, setOffset] = useState(0);
   const [queue, setQueue] = useState<Listing[]>([]),
     [steps, save] = useState<Step[]>([]),
     [index, move] = useState(0),
@@ -167,7 +169,7 @@ export default function Centre({
       recording.current?.stop();
     };
   }, [q, step?.result]);
-  const upcoming = queue[index + 1];
+  const upcoming = queue[index + 1] ?? (continuous ? queue[0] : undefined);
   const alreadyOpened = !!steps[index + 1];
   useEffect(() => {
     if (!activeKey || series || !upcoming || alreadyOpened || ahead.current?.after === activeKey)
@@ -268,8 +270,8 @@ export default function Centre({
   }, [q, series, busy, intent, chosen, preset, list, timed, course, skill]);
   function buildSet() {
     if (course && !skill)
-      return begin(Array.from({ length: count }, (_, i) => list[i % list.length]));
-    if (preset) return begin(Array.from({ length: count }, (_, i) => list[i % list.length]));
+      return begin(Array.from({ length: count || 4 }, (_, i) => list[i % list.length]));
+    if (preset) return begin(Array.from({ length: count || 4 }, (_, i) => list[i % list.length]));
     const pool = [...list];
     for (let i = pool.length - 1; i > 0; i--) {
       const j = Math.floor(Math.random() * (i + 1));
@@ -278,14 +280,14 @@ export default function Centre({
     const prepared = first.current;
     const match = prepared?.timed === timed ? pool.findIndex((v) => v.id === prepared.id) : -1;
     if (match > 0) [pool[0], pool[match]] = [pool[match], pool[0]];
-    return begin(Array.from({ length: count }, (_, i) => pool[i % pool.length]));
+    return begin(Array.from({ length: count || 4 }, (_, i) => pool[i % pool.length]));
   }
-  async function begin(items: Listing[], i = 0) {
+  async function begin(items: Listing[], i = 0, extend = false) {
     wait(true);
     warn('');
     try {
       const item = items[i];
-      const after = i ? steps[i - 1].q.key : undefined;
+      const after = extend ? steps[index].q.key : i ? steps[i - 1].q.key : undefined;
       const warm = after && ahead.current?.after === after ? ahead.current.task : null;
       const entry = first.current;
       const picked =
@@ -323,6 +325,7 @@ export default function Centre({
       ahead.current = null;
       const s = { q: { ...item, ...opened, end: Date.now() + opened.limit * 1000 }, text: '' };
       save(i ? [...steps, s] : [s]);
+      if (!i) setOffset((old) => (extend ? old + queue.length : 0));
       setQueue(items);
       move(i);
       tick(opened.limit);
@@ -376,7 +379,8 @@ export default function Centre({
       <>
         <div className="bar">
           <b>
-            Question {index + 1} of {queue.length} · {q.skill}
+            Question {offset + index + 1}
+            {continuous ? ' · Continuous' : ' of ' + queue.length} · {q.skill}
           </b>
           <button
             className="quiet"
@@ -408,7 +412,9 @@ export default function Centre({
               : 'Starting at this task’s level'}
           </span>
         </div>
-        <progress value={steps.filter((s) => s.result).length} max={queue.length} />
+        {!continuous && (
+          <progress value={steps.filter((s) => s.result).length} max={queue.length} />
+        )}
         <section className="box">
           <div className="bar">
             <h2>{q.type}</h2>
@@ -583,7 +589,7 @@ export default function Centre({
                 onClick={() => {
                   if (steps[index + 1]) move(index + 1);
                   else if (index + 1 < queue.length) void begin(queue, index + 1);
-                  else void begin(queue);
+                  else void begin(queue, 0, continuous);
                 }}
               >
                 Next question
@@ -593,7 +599,7 @@ export default function Centre({
                 Continue rehearsal
               </Link>
             )}
-            {step.result && !series && index === queue.length - 1 && (
+            {step.result && !series && !continuous && index === queue.length - 1 && (
               <Link className="quiet" href="/learn/progress">
                 See progress
               </Link>
@@ -605,7 +611,7 @@ export default function Centre({
   }
   if (examRoom && !series) {
     const taskTypes = Array.from(new Set((chosen ? [chosen] : list).map((t) => t.type)));
-    const countChoices = course && !skill ? [4, 8, 12, 16] : [1, 2, 3, 5, 10, 20];
+    const countChoices = course && !skill ? [4, 8, 12, 16, 0] : [1, 2, 3, 5, 10, 20, 0];
     return (
       <div className="practiceLayout">
         <section className="box examSetup setupMain" onChangeCapture={() => setIntent(true)}>
@@ -635,7 +641,7 @@ export default function Centre({
                       data-active={count === n}
                       onClick={() => size(n)}
                     >
-                      {n}
+                      {n || 'Continuous'}
                     </button>
                   ))}
                 </div>
@@ -659,10 +665,10 @@ export default function Centre({
               {...signal}
               disabled={busy || !list.length}
               onClick={() =>
-                chosen ? begin(Array.from({ length: count }, () => chosen)) : buildSet()
+                chosen ? begin(Array.from({ length: count || 4 }, () => chosen)) : buildSet()
               }
             >
-              {busy ? 'Preparing…' : `Start practice · ${count}`}
+              {busy ? 'Preparing…' : `Start practice · ${count || 'Continuous'}`}
             </button>
           </div>
         </section>
@@ -710,6 +716,7 @@ export default function Centre({
             <label>
               Questions
               <select value={count} onChange={(e) => size(Number(e.target.value))}>
+                <option value="0">Continuous</option>
                 {[2, 5, 10, 15, 20].map((n) => (
                   <option key={n}>{n}</option>
                 ))}
@@ -722,9 +729,9 @@ export default function Centre({
               {...signal}
               className="btn"
               disabled={busy}
-              onClick={() => begin(Array.from({ length: count }, () => chosen))}
+              onClick={() => begin(Array.from({ length: count || 4 }, () => chosen))}
             >
-              Start set · {count}
+              Start set · {count || 'Continuous'}
             </button>
             <Link href="/learn/practice">Change skill</Link>
           </div>
@@ -849,7 +856,7 @@ export default function Centre({
           <div className="segGroup">
             <span className="segLabel">Questions</span>
             <div className="segPills" role="group" aria-label="Question count">
-              {[1, 2, 3, 5, 10, 20].map((n) => (
+              {[1, 2, 3, 5, 10, 20, 0].map((n) => (
                 <button
                   key={n}
                   type="button"
@@ -858,7 +865,7 @@ export default function Centre({
                   data-active={count === n}
                   onClick={() => size(n)}
                 >
-                  {n}
+                  {n || 'Continuous'}
                 </button>
               ))}
             </div>
@@ -881,7 +888,7 @@ export default function Centre({
               : 'No match. Change your preferences or reset.'}
           </span>
           <button {...signal} className="btn" disabled={busy || !list.length} onClick={buildSet}>
-            Start set · {count}
+            Start set · {count || 'Continuous'}
           </button>
         </div>
       </section>

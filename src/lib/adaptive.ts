@@ -271,10 +271,9 @@ export async function newQuestion(student: number, q: Item) {
     const content = script || (mode === 'order' ? answer : undefined) || prompt;
     const fingerprint = createHash('sha256').update(normalize(content)).digest('hex');
     if (
-      pass < 2 &&
       (
         await db.execute(
-          sql`select 1 from assessments where student_id=${student} and spec->>'fingerprint'=${fingerprint} limit 1`,
+          sql`select 1 from assessments where student_id=${student} and (spec->>'fingerprint'=${fingerprint} or (spec->>'id'=${q.id} and lower(spec->>'prompt')=lower(${prompt}) and coalesce(spec->>'script','')=${script || ''})) limit 1`,
         )
       ).rows.length
     )

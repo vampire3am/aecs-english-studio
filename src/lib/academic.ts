@@ -6,9 +6,31 @@ const content = z.string().trim().min(1).max(900);
 export async function generateBlock(n: number, previous: string[]) {
   const count = counts[n];
   const objective = n < 7;
+  const setting = [
+    'wildlife conservation',
+    'urban planning',
+    'renewable energy',
+    'public health',
+    'marine ecology',
+    'creative industries',
+    'heritage restoration',
+    'sports science',
+    'transport',
+    'local food networks',
+    'design research',
+    'astronomy',
+    'rural education',
+    'agricultural innovation',
+    'archaeology',
+    'aviation',
+    'logistics',
+    'robotics',
+    'community services',
+    'environmental law',
+  ][Math.floor(Math.random() * 20)];
   const task = [
-    'Negotiate a booking. Conflicting prices, conditional fees, corrected dates and final commitments.',
-    'Co-host a public tour. Reconcile route changes, exceptions and restricted access.',
+    'Resolve changing arrangements for a service. Conflicting prices, conditional fees, corrected dates and final commitments.',
+    'Explain a public programme. Reconcile route changes, exceptions and restricted access.',
     'Debate university research methods. Distinguish tentative proposals from agreed revisions.',
     'Co-present a research lecture. Challenge causal claims, confounders and limits of evidence.',
     'Accessible descriptive academic passage on a scientific process. Mix factual and paraphrase questions.',
@@ -36,7 +58,9 @@ export async function generateBlock(n: number, previous: string[]) {
       task +
       ' ' +
       instructions +
-      ' Exactly ' +
+      ' Context: ' +
+      setting +
+      '. Exactly ' +
       count +
       ' items. No answers in source or prompts. Do not reuse topics. Use fictional data. JSON only. ' +
       JSON.stringify({ avoid: previous, variation: crypto.randomUUID() }),

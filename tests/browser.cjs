@@ -325,7 +325,10 @@ async function main() {
           assert.ok((await p.locator('.jRing svg').boundingBox()).width >= 130);
           await p.getByRole('button', { name: 'Course map', exact: true }).click();
           assert.equal(await p.locator('.jMap a').count(), 6);
-          assert.equal(await p.locator('.jMap a').last().getAttribute('href'), '/learn/course?level=C2');
+          assert.equal(
+            await p.locator('.jMap a').last().getAttribute('href'),
+            '/learn/course?level=C2',
+          );
           await p.getByRole('button', { name: 'Study plan', exact: true }).click();
           assert.equal(await p.locator('[name=target]').inputValue(), 'IELTS 7');
           await p.getByRole('button', { name: 'This week', exact: true }).click();
@@ -455,6 +458,23 @@ async function main() {
     assert.equal(openings.length, 2);
     p.off('request', record);
     console.log('Two-question set, one background request, no duplicate or extra request');
+    await p.goto(url + '/learn/practice?item=unit0r');
+    await p
+      .locator('main select')
+      .filter({ has: p.locator('option[value="0"]') })
+      .selectOption('0');
+    await p.getByText('Start set', { exact: false }).click();
+    for (let n = 1; n <= 5; n++) {
+      await p
+        .getByText('Question ' + n + ' · Continuous', { exact: false })
+        .first()
+        .waitFor();
+      if (n === 5) break;
+      await p.locator('input[type=radio]').first().check();
+      await p.getByText('Submit answer').click();
+      await p.getByRole('button', { name: 'Next question' }).click();
+    }
+    console.log('Continuous practice crossed the batch boundary');
     await openTask('unit0s');
     await p.getByText('Record for myself').click();
     await p.getByText('Stop recording').waitFor();
@@ -544,6 +564,19 @@ async function main() {
     for (const [i, name] of ['Listening', 'Reading', 'Writing', 'Speaking'].entries()) {
       await p.getByText('Start ' + name, { exact: true }).click();
       await p.getByRole('timer').waitFor();
+      if (!i) {
+        const claim = p.waitForResponse(
+          (r) =>
+            r.url().endsWith('/api/academic') && r.request().postDataJSON()?.action === 'audio',
+        );
+        await p.getByRole('button', { name: 'Play once' }).click();
+        const claimed = await (await claim).json();
+        assert.ok(claimed.played.includes(0) && !claimed.script);
+        await p.locator('.listenStrip audio').evaluate((a) => {
+          a.currentTime = a.duration - 0.25;
+        });
+        await p.getByRole('button', { name: 'Played', exact: true }).waitFor();
+      }
       const parts = p.locator('.mock .actionStrip button');
       assert.equal(await parts.count(), [4, 3, 2, 3][i]);
       for (let j = 0; j < [4, 3, 2, 3][i]; j++) {

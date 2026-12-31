@@ -1,3 +1,4 @@
+import { warmNext } from './neuralAudio';
 import { sql } from 'drizzle-orm';
 import { getDb } from '@/db';
 import { type Block, type Paper, visible, counts } from '@/data/mock';
@@ -67,10 +68,33 @@ export async function replenish(id: number, key: string) {
   if (!row) return false;
   const blocks: Block[] = JSON.parse(String(row.blocks));
   const lease = String(row.lease);
-  const block = await generateBlock(
-    blocks.length,
-    blocks.map((b) => b.title),
+  if (await warmNext(blocks.slice(0, 4).map((b) => b.source))) {
+    await db.execute(
+      sql`update academic_papers set created_at=now()-interval '121 seconds' where id=0 and created_at=${lease}::timestamp`,
+    );
+    return true;
+  }
+  const recent = await db.execute(
+    sql`select blocks->${blocks.length}::integer->>'title' title from academic_papers where id>0 order by id desc limit 8`,
   );
+  const block = await generateBlock(blocks.length, [
+    ...blocks.map((b) => b.title),
+    ...recent.rows.map((r) => String(r.title)),
+  ]);
+  // A different example or topic must not conceal a repeated question with the same choices.
+  const duplicate = await db.execute(sql`
+    select 1 from academic_papers p
+    cross join lateral jsonb_array_elements(p.blocks->${blocks.length}::int->'items') prior
+    join jsonb_array_elements(${JSON.stringify(block.items)}::jsonb) fresh
+      on lower(prior->>'prompt')=lower(fresh->>'prompt')
+      and (prior->'options') @> (fresh->'options')
+    where p.id>0 limit 1`);
+  if (duplicate.rows.length) {
+    await db.execute(
+      sql`update academic_papers set created_at=now()-interval '121 seconds' where id=0 and created_at=${lease}::timestamp`,
+    );
+    throw Error('Duplicate question');
+  }
   const updated = await db.execute(sql`
  update academic_papers set blocks=${JSON.stringify([...blocks, block])}::jsonb,
  id=case when ${blocks.length}::int=8 then nextval(pg_get_serial_sequence('academic_papers','id'))::int else 0 end,

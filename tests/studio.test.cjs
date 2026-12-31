@@ -343,16 +343,21 @@ test('student progress and grading on a disposable database', { timeout: 75000 }
     assert.equal(paper.blocks[0].items[0].correct, -1);
     if (!k) {
       assert.equal(paper.blocks[0].source, '');
-      const fetchClip=()=>fetch(url+'academic',{method:'POST',headers:{cookie,'content-type':'application/json'},body:JSON.stringify({action:'clip',key:paper.key,part:0,piece:0})});
-      const firstClip=await fetchClip();
-      assert.equal(firstClip.status,200);
-      assert.equal(firstClip.headers.get('content-type'),'audio/mpeg');
-      const bytes=Buffer.from(await firstClip.arrayBuffer());
-      assert.ok(bytes.length>10000);
-      assert.deepEqual(Buffer.from(await (await fetchClip()).arrayBuffer()),bytes);
+      const fetchClip = () =>
+        fetch(url + 'academic', {
+          method: 'POST',
+          headers: { cookie, 'content-type': 'application/json' },
+          body: JSON.stringify({ action: 'clip', key: paper.key, part: 0, piece: 0 }),
+        });
+      const firstClip = await fetchClip();
+      assert.equal(firstClip.status, 200);
+      assert.equal(firstClip.headers.get('content-type'), 'audio/mpeg');
+      const bytes = Buffer.from(await firstClip.arrayBuffer());
+      assert.ok(bytes.length > 10000);
+      assert.deepEqual(Buffer.from(await (await fetchClip()).arrayBuffer()), bytes);
       await mock('audio', { part: 0 });
-      assert.equal((await fetchClip()).status,409);
-      assert.ok(paper.script);
+      assert.equal((await fetchClip()).status, 409);
+      assert.equal(paper.script, undefined);
       await mock('audio', { part: 0 }, 409);
     }
     const answers = Array([40, 40, 2, 3][k]).fill(k < 2 ? '0' : 'I can explain this topic.');
@@ -375,9 +380,9 @@ test('student progress and grading on a disposable database', { timeout: 75000 }
   await mock('submit', { answers: [] }, 409);
   const quick = { action: 'begin', key: randomUUID() };
   await api('academic', quick, 409);
-  for (let i = 0; i < 9; i++) {
+  for (let i = 0; i < 26; i++) {
     const stock = await api('academic', { action: 'stock', key: paper.key });
-    assert.equal(stock.more, i < 8);
+    if (!stock.more) break;
   }
   const started = await api('academic', quick);
   assert.equal(started.blocks.length, 4);

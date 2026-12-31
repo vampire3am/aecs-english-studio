@@ -280,7 +280,9 @@ global.fetch = async (url, options) => {
         ? {
             inlineData: {
               mimeType: 'audio/L16;rate=24000',
-              data: Buffer.alloc(input.includes('sample sample')?600000:4800).toString('base64'),
+              data: Buffer.alloc(input.includes('sample sample') ? 600000 : 4800).toString(
+                'base64',
+              ),
             },
           }
         : { text: JSON.stringify(answer) };

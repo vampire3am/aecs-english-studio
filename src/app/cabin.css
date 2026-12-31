@@ -2936,3 +2936,196 @@ select::picker-icon {
     flex-wrap: wrap;
   }
 }
+
+/* Keep page headings, controls and content on the same grid. */
+.studioShell.cabin .studentBody {
+  --gutter: clamp(24px, 3.4vw, 56px);
+  --canvas: 1250px;
+}
+.studioShell.cabin .studentBody .studentBar {
+  padding-inline: calc(var(--gutter) + max(0px, (100% - var(--canvas))/2));
+  gap: 12px;
+}
+.studioShell.cabin .studentBody .work {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: var(--canvas);
+  padding-inline: var(--gutter);
+}
+.studioShell.cabin .work :is(.skyPanel, .mock, .profilePage .auth, .tutorDesk) {
+  margin-inline: 0;
+  max-width: none;
+  width: 100%;
+  min-width: 0;
+}
+.studioShell.cabin .work .skyPanel {
+  padding: 0;
+  margin-block: 0 22px;
+  text-align: left;
+}
+.studioShell.cabin .work .skyPanel p {
+  max-width: 72ch;
+  margin: 7px 0 0;
+  line-height: 1.6;
+}
+.studioShell.cabin
+  .work
+  :is(.box, .sheet, .actionStrip, .bar, .segGroup, .line, fieldset, .quickSkills)
+  > * {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.studioShell.cabin .work :is(h1, h2, h3, legend, label, p, small, .btn, .quiet) {
+  word-break: normal;
+  text-wrap: pretty;
+}
+.studioShell.cabin .work :is(.btn, .quiet, .go) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  line-height: 1.4;
+}
+.studioShell.cabin .work :is(.segPills, .toggleRow, .actionStrip, .launchRound) {
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.studioShell.cabin .work .segPills {
+  display: flex;
+}
+.studioShell.cabin .work .segPills button {
+  flex: none;
+  min-height: 38px;
+}
+.studioShell.cabin .work :is(.moduleChoices, .examGrid, .resourceLinks) > .box {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+}
+.studioShell.cabin .work :is(.moduleChoices, .examGrid, .resourceLinks) > .box > :last-child {
+  margin-top: auto;
+}
+.studioShell.cabin .work .mock > a:first-child {
+  display: inline-flex;
+  margin-bottom: 20px;
+}
+.studioShell.cabin .mock .line.bar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding-block: 15px;
+}
+.studioShell.cabin .mock .line.bar span {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  color: var(--grey);
+}
+.studioShell.cabin .mock .box > h2 {
+  margin: 0 0 10px;
+}
+.studioShell.cabin .mock .box > p {
+  max-width: 75ch;
+  line-height: 1.65;
+  margin: 12px 0 20px;
+}
+.studioShell.cabin .mock .actionStrip {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  margin-block: 16px;
+}
+.studioShell.cabin .mock .actionStrip button {
+  width: 100%;
+  padding-inline: 4px;
+  white-space: nowrap;
+}
+.studioShell.cabin .mock fieldset.line {
+  display: grid;
+  gap: 7px;
+  padding: 0;
+  margin: 24px 0 0;
+  border: 0;
+}
+.studioShell.cabin .mock fieldset.line legend {
+  width: 100%;
+  font-size: 16px;
+  line-height: 1.5;
+  margin: 0;
+  padding: 0 0 12px;
+}
+.studioShell.cabin .mock fieldset.line label {
+  border: 1px solid var(--edge);
+  padding: 12px 14px;
+  line-height: 1.55;
+  align-items: flex-start;
+}
+.studioShell.cabin .mock fieldset.line input[type='radio'] {
+  margin-top: 2px;
+}
+.studioShell.cabin .mock fieldset.line label:has(:checked) {
+  border-color: var(--mark);
+}
+.listenStrip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+  background: var(--pale);
+  padding: 16px;
+  border-radius: 14px;
+  margin-top: 18px;
+}
+.listenStrip small {
+  display: block;
+  margin-top: 4px;
+  color: var(--grey);
+}
+@media (max-width: 900px) {
+  .studioShell.cabin .studentBody {
+    --gutter: clamp(16px, 4vw, 24px);
+  }
+  .studioShell.cabin .studentBody .studentBar {
+    gap: 7px;
+  }
+  .studioShell.cabin .work .mockClock {
+    top: 62px;
+  }
+}
+@media (max-width: 600px) {
+  .studioShell.cabin .work .mock .box {
+    padding: 16px;
+  }
+  .studioShell.cabin .studentBody .studentBar a:not(:has(svg)) {
+    display: none;
+  }
+  .studioShell.cabin .work .mock .actionStrip {
+    gap: 5px;
+  }
+  .studioShell.cabin .work .mock .actionStrip button {
+    font-size: 12px;
+    min-height: 42px;
+  }
+  .studioShell.cabin .mock .line.bar {
+    font-size: 13px;
+    gap: 6px;
+  }
+  .studioShell.cabin .mock .listenStrip button {
+    width: 100%;
+  }
+  .studioShell.cabin .work .mockClock {
+    font-size: 12px;
+    padding: 12px 9px;
+    gap: 4px;
+  }
+  .studioShell.cabin .work .bar.launchRound .btn {
+    width: 100%;
+  }
+}
+
+.studioShell.cabin .work :is(.moduleChoices, .examGrid) > .box > .bar {
+  width: 100%;
+}

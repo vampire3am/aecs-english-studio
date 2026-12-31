@@ -1,4 +1,4 @@
-import { pieces, renderClip } from '@/lib/neuralAudio';
+import { cachedPart, warmNext, pieces, renderClip } from '@/lib/neuralAudio';
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import { sql } from 'drizzle-orm';
@@ -15,6 +15,7 @@ export const maxDuration = 120;
 const input = z
   .object({
     action: z.enum([
+      'prime',
       'clip',
       'begin',
       'stock',
@@ -77,6 +78,10 @@ export const POST = guarded('academic', async (req) => {
   const p: Paper = JSON.parse(String(row.spec)),
     i = p.reviews.length,
     now = Date.now();
+  if (d.action === 'prime') {
+    if (i || p.start || p.blocks.length !== 9) return fail('Paper unavailable.', 409);
+    return Response.json({ more: await warmNext(p.blocks.slice(0, 4).map((b) => b.source)) });
+  }
   if (d.action === 'clip') {
     if (
       i !== 0 ||
@@ -91,13 +96,14 @@ export const POST = guarded('academic', async (req) => {
     const part = parts[d.piece];
     if (!part) return fail('Invalid clip.', 400);
     try {
-      const data = await renderClip(part);
+      const cached = d.piece === 0 ? await cachedPart(p.blocks[d.part].source) : null;
+      const data = cached ?? (await renderClip(part));
       if (!data) return Response.json({ pending: true }, { status: 202 });
       return new Response(new Uint8Array(data), {
         headers: {
           'Content-Type': 'audio/mpeg',
           'Cache-Control': 'private, no-store',
-          'X-Clip-Count': String(parts.length),
+          'X-Clip-Count': String(cached ? 1 : parts.length),
         },
       });
     } catch {
@@ -107,8 +113,7 @@ export const POST = guarded('academic', async (req) => {
   if (d.action === 'load') return Response.json(visible(key, p, now));
   if (i >= 4 || p.revision !== d.revision) return fail('This test changed. Reload to resume.', 409);
   const blocks = p.blocks.slice(boundaries[i], boundaries[i + 1]);
-  let script = '',
-    summary = null;
+  let summary = null;
   if (d.action === 'prepare') {
     if (p.blocks.length >= 9) return fail('Paper ready.', 409);
     try {
@@ -146,7 +151,7 @@ export const POST = guarded('academic', async (req) => {
       const n = d.part;
       if (i !== 0 || !remaining || n === undefined || p.played.includes(n))
         return fail('This part is unavailable.', 409);
-      script = blocks[n].source;
+
       p.played.push(n);
     } else {
       if (
@@ -204,5 +209,5 @@ export const POST = guarded('academic', async (req) => {
     sql`with changed as (update assessments set spec=${JSON.stringify(p)}::jsonb where key=${key} and student_id=${id} and kind='Academic mock' and (spec->>'revision')::int=${d.revision} returning student_id), recorded as (insert into assessments(key,student_id,kind,spec,result,submitted) select ${crypto.randomUUID()},student_id,${sections[i]},${JSON.stringify({ mock: key, path: 'IELTS Academic' })}::jsonb,${JSON.stringify(summary)}::jsonb,now() from changed where ${!!summary}::boolean) select student_id from changed`,
   );
   if (!updated.rows.length) return fail('Test changed. Reload to resume.', 409);
-  return Response.json({ ...visible(key, p, Date.now()), script });
+  return Response.json(visible(key, p, Date.now()));
 });

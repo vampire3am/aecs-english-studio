@@ -34,7 +34,7 @@ function compress(raw: string, words: number) {
   for (let i = 0; i < samples.length; i += 1152)
     out.push(encoder.encodeBuffer(samples.subarray(i, i + 1152)));
   out.push(encoder.flush());
-  return Buffer.concat(out.map(chunk=>Buffer.from(chunk)));
+  return Buffer.concat(out.map((chunk) => Buffer.from(chunk)));
 }
 export async function renderClip(piece: ReturnType<typeof pieces>[number]) {
   const { text, hash } = piece,
@@ -54,10 +54,42 @@ export async function renderClip(piece: ReturnType<typeof pieces>[number]) {
     );
     return mp3;
   } catch (e) {
-    console.warn('clip.failed',e instanceof Error ? e.message.slice(0,95) : 'unknown');
+    console.warn('clip.failed', e instanceof Error ? e.message.slice(0, 95) : 'unknown');
     await db.execute(
       sql`delete from listening_clips where hash=${hash} and lease=${lease} and mp3 is null`,
     );
     throw e;
   }
+}
+
+export async function cachedPart(source: string) {
+  const chunks = pieces(source);
+  const rows = (
+    await getDb().execute(
+      sql`select hash,mp3 from listening_clips where hash in (${sql.join(
+        chunks.map((c) => sql`${c.hash}`),
+        sql`,`,
+      )}) and mp3 is not null`,
+    )
+  ).rows;
+  const files = new Map(rows.map((r) => [r.hash, String(r.mp3)]));
+  if (chunks.some((c) => !files.has(c.hash))) return null;
+  const data = Buffer.concat(chunks.map((c) => Buffer.from(files.get(c.hash)!, 'base64')));
+  return data.length < 4000000 ? data : null;
+}
+export async function warmNext(sources: string[]) {
+  const clips = sources.flatMap(pieces);
+  if (!clips.length) return false;
+  const ready = (
+    await getDb().execute(
+      sql`select hash from listening_clips where hash in (${sql.join(
+        clips.map((c) => sql`${c.hash}`),
+        sql`,`,
+      )}) and mp3 is not null`,
+    )
+  ).rows;
+  const next = clips.find((c) => !ready.some((r) => r.hash === c.hash));
+  if (!next) return false;
+  if (!(await renderClip(next))) throw Error('Audio preparation in progress');
+  return true;
 }

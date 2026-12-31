@@ -4,10 +4,9 @@ import { post } from './request';
 import { sections, durations, overall, boundaries, type View } from '@/data/mock';
 import Link from 'next/link';
 import StudioHeader from './StudioHeader';
-import { speakBrowser, stopSpeaking } from '@/lib/speech';
+import ListeningPlayer from './ListeningPlayer';
 import { useRouter } from 'next/navigation';
-const api = (data: object) =>
-  post<View & { script?: string }>(data, 'academic', AbortSignal.timeout(115000));
+const api = (data: object) => post<View>(data, 'academic', AbortSignal.timeout(115000));
 export default function Mock({
   attempts,
   ready,
@@ -23,7 +22,7 @@ export default function Mock({
   const mounted = useRef(true);
   useEffect(() => {
     mounted.current = true;
-    window.speechSynthesis?.getVoices();
+
     return () => {
       mounted.current = false;
     };
@@ -37,22 +36,23 @@ export default function Mock({
     let stopped = false;
     async function fill() {
       // Leave an unused paper ready without holding up the timer, audio or saves.
+      let failures = 0;
       while (!stopped) {
-        const result = await post<{ more: boolean }>(
-          { action: 'stock', key: running },
-          'academic',
-          AbortSignal.timeout(115000),
-        );
-        if (!result.more) break;
+        try {
+          const result = await post<{ more: boolean }>(
+            { action: 'stock', key: running },
+            'academic',
+            AbortSignal.timeout(115000),
+          );
+          if (!result.more) break;
+          failures = 0;
+        } catch {
+          if (++failures > 2) break;
+          await new Promise((resolve) => setTimeout(resolve, 125000));
+        }
       }
     }
-    const timer = setTimeout(
-      () =>
-        void fill().catch(() => {
-          /* Retry on the next module or resume. */
-        }),
-      15000,
-    );
+    const timer = setTimeout(() => void fill(), 15000);
     return () => {
       stopped = true;
       clearTimeout(timer);
@@ -134,6 +134,15 @@ export default function Mock({
         retries = 0;
         set(paper);
       }
+      if (mounted.current && paper.section === 0 && !paper.blocks.length) {
+        wait('Preparing Sarah and James…');
+        while (
+          mounted.current &&
+          (await post<{ more: boolean }>({ action: 'prime', key: paper.key }, 'academic')).more
+        ) {
+          /* Each response commits one clip. */
+        }
+      }
     } catch (e) {
       if (begin) set(undefined);
       if (begin && (e as { status?: number }).status === 409) markEmpty(true);
@@ -150,7 +159,7 @@ export default function Mock({
         Full mock · Unofficial band estimate
       </StudioHeader>
       {error && <p role="alert">{error}</p>}
-      {!v || v.ready < 9 ? (
+      {!v || v.ready < 9 || (v.section === 0 && !v.blocks.length && !!(busy || error)) ? (
         <>
           <section className="box">
             <h2>Four timed modules</h2>
@@ -169,7 +178,7 @@ export default function Mock({
               </div>
             ))}
             <p>
-              Listen once. Sarah and James use your device’s English voices. For speaking, use a
+              Listen once to Sarah and James. The recordings load as you read. For speaking, use a
               microphone in a WebM-compatible browser or submit a transcript. Review all answers
               after the final module.
             </p>
@@ -277,7 +286,6 @@ function Module({
     [busy, wait] = useState(''),
     [error, warn] = useState(''),
     [remaining, tick] = useState(pending ? durations[0] * 60 : initial.remaining),
-    [playing, play] = useState(false),
     [recording, record] = useState(false),
     [clip, saveClip] = useState<Blob>();
   const revision = useRef(initial.revision),
@@ -296,7 +304,6 @@ function Module({
   }, [active, v, pending]);
   useEffect(
     () => () => {
-      stopSpeaking();
       rec.current?.stream.getTracks().forEach((t) => t.stop());
     },
     [],
@@ -325,7 +332,6 @@ function Module({
       });
       revision.current = next.revision;
       if (action === 'submit') {
-        stopSpeaking();
         advance(next);
         return;
       }
@@ -333,19 +339,6 @@ function Module({
       if (action === 'start') change(next.draft);
       tick(next.remaining);
       set(next);
-      if (next.script) {
-        play(true);
-        speakBrowser(next.script, {
-          dialogue: true,
-          accent: 'en-GB',
-          rate: 1,
-          onEnd: () => play(false),
-          onError: () => {
-            play(false);
-            warn('Playback failed. Check your browser speech settings.');
-          },
-        });
-      }
     } catch (e) {
       warn((e as Error).message);
     } finally {
@@ -474,19 +467,17 @@ function Module({
       <section className="box">
         <h2>{b.title}</h2>
         {i === 0 ? (
-          <button
-            className="quiet"
-            disabled={pending || playing || !!busy || !remaining || v.played.includes(part)}
-            onClick={() => {
-              if (!window.speechSynthesis) {
-                warn('Speech playback unavailable. Change browser.');
-                return;
-              }
-              void send('audio');
-            }}
-          >
-            {playing ? 'Playing…' : v.played.includes(part) ? 'Played' : 'Play once'}
-          </button>
+          pending ? (
+            <p role="status">Opening recording…</p>
+          ) : (
+            <ListeningPlayer
+              paper={v.key}
+              part={part}
+              played={v.played}
+              disabled={!!busy || !remaining}
+              claim={() => void send('audio')}
+            />
+          )
         ) : (
           <p className="passage">{b.source}</p>
         )}
