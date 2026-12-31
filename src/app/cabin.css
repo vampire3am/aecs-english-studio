@@ -3137,7 +3137,7 @@ select::picker-icon {
 .brand span {
   line-height: 1.08;
 }
-.brand span b, .studio > header .brand span b {
+.brand span b {
   display: block;
   font-size: 0.66em;
   letter-spacing: -0.015em;

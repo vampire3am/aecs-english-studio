@@ -673,14 +673,8 @@ footer small {
   .studio h1 {
     font-size: 30px;
   }
-  .studio .brand b {
-    display: none;
-  }
 }
 @media (max-width: 380px) {
-  .top .brand b {
-    display: none;
-  }
   .hero .actions svg {
     display: none;
   }
@@ -752,9 +746,6 @@ footer small {
   .studio > header .tabular-nums > div,
   .studio > header .tabular-nums > button {
     padding-inline: 8px;
-  }
-  .studio > header .brand b {
-    display: inline;
   }
   .studio > header .tabular-nums a {
     font-size: 13px;
