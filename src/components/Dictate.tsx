@@ -1,6 +1,7 @@
 'use client';
 import { Mic, Square } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
+import { ACCENT_OPTIONS, readAccent, writeAccent, type AccentCode } from '@/lib/accent';
 type Speech = {
   start(): void;
   stop(): void;
@@ -19,6 +20,7 @@ export default function Dictate({
 }) {
   const rec = useRef<Speech | null>(null);
   const [state, set] = useState('');
+  const [accent, setAccent] = useState<AccentCode>(() => readAccent());
   useEffect(
     () => () => {
       rec.current?.abort();
@@ -48,7 +50,7 @@ export default function Dictate({
       return;
     try {
       const r = new Engine();
-      r.lang = 'en-US';
+      r.lang = accent;
       rec.current = r;
       r.onresult = (e) => {
         if (rec.current === r) insert(e.results[0][0].transcript);
@@ -68,6 +70,22 @@ export default function Dictate({
   };
   return (
     <>
+      <select
+        aria-label="Speech recognition accent"
+        value={accent}
+        disabled={busy}
+        onChange={(e) => {
+          const next = e.target.value as AccentCode;
+          setAccent(next);
+          writeAccent(next);
+        }}
+      >
+        {ACCENT_OPTIONS.map((o) => (
+          <option key={o.code} value={o.code}>
+            {o.label}
+          </option>
+        ))}
+      </select>
       <button type="button" className="quiet" disabled={busy} onClick={start}>
         {state === 'Listening' ? (
           <>

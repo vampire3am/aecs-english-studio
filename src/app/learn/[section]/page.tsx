@@ -20,6 +20,8 @@ import { panel } from '@/lib/activity';
 import { sql } from 'drizzle-orm';
 import { getDb } from '@/db';
 import { listings } from '@/lib/catalog';
+import { BOOKS_LIBRARY } from '@/data/books';
+import BookReader from '@/components/BookReader';
 import { exams, bands, skills, today } from '@/data/journey';
 import Link from 'next/link';
 type Props = {
@@ -73,45 +75,91 @@ async function renderPage({ params, searchParams }: Props) {
   if (section === 'centre') return <MyCentre id={id} age={u.age} />;
   if (section === 'help') return <Help />;
   if (section === 'updates') return <Updates id={id} />;
-  if (section === 'resources')
+  if (section === 'resources') {
+    const selectedBook = q.book
+      ? BOOKS_LIBRARY.find((b) => b.slug === q.book && b.minAge <= u.age)
+      : undefined;
+    if (selectedBook) {
+      const doneRows = await db.execute(
+        sql`select key from events where student_id=${id} and kind='chapter' and used and key like ${'chapter:' + id + ':' + selectedBook.slug + ':%'}`,
+      );
+      const completedChapters = doneRows.rows
+        .map((r) => Number(String(r.key).split(':').pop()))
+        .filter(Number.isFinite);
+      return (
+        <>
+          <StudioHeader label="Reading studio" title={selectedBook.title}>
+            By {selectedBook.author} · {selectedBook.genre}
+          </StudioHeader>
+          <BookReader book={selectedBook} completedChapters={completedChapters} />
+        </>
+      );
+    }
+    const groups = [
+      {
+        heading: 'Core workshops',
+        items: [
+          ['Reading workshop', '/learn/practice?skill=Reading'],
+          ['Writing coach', '/learn/practice?skill=Writing'],
+          ['Speaking and roleplay', '/learn/practice?skill=Speaking'],
+          ['Listening workshop', '/learn/practice?skill=Listening'],
+        ],
+      },
+      {
+        heading: 'Language & books',
+        items: [
+          ['Grammar reference', '/grammar'],
+          ['Vocabulary cards', '/learn/words'],
+          ['Reading library', '/library'],
+          ['Revision notebook', '/learn/notebook'],
+        ],
+      },
+      {
+        heading: 'Assessments & classes',
+        items: [
+          ['Adaptive placement test', '/placement'],
+          ['Skills & assessment lab', '/lab'],
+          ['Scheduled reviews', '/study'],
+          ['Classroom & teachers', '/classes'],
+          ['Attempt history', '/history'],
+        ],
+      },
+    ];
+    let iconIdx = 0;
     return (
       <>
         <StudioHeader label="Study library" title="Resources">
-          Choose a workshop, look up a rule or revisit your previous work.
+          Choose a workshop, language reference or assessment tool.
         </StudioHeader>
         <div className="actionStrip">
-          <Link href="/learn/tutor">Ask about a topic →</Link>
+          <Link href="/learn/tutor">Ask tutor about a topic →</Link>
           <Link href="/learn/notebook">Review mistakes →</Link>
           <Link href="/learn/plan">Today’s plan →</Link>
         </div>
         <Guides />
-        <div className="en-split resourceLinks">
-          {[
-            ['Reading workshop', '/learn?tab=reading'],
-            ['Writing coach', '/learn?tab=writing'],
-            ['Speaking and roleplay', '/learn?tab=speaking'],
-            ['Listening workshop', '/learn?tab=listening'],
-            ['Grammar practice', '/learn?tab=arena'],
-            ['Vocabulary and spelling', '/learn?tab=vocab'],
-            ['General knowledge check', '/learn?tab=exam'],
-            ['Mastery', '/learn?tab=mastery'],
-            ['Library', '/library'],
-            ['Grammar reference', '/grammar'],
-            ['Classroom', '/classes'],
-            ['Placement and skills lab', '/lab'],
-            ['Scheduled reviews', '/study'],
-            ['Previous work', '/history'],
-          ].map(([title, to], i) => (
-            <Link className="box" href={to} key={to}>
-              <span>
-                <ResourceIcon index={i} />
-              </span>
-              {title} <b>↗</b>
-            </Link>
+        <div className="space-y-6">
+          {groups.map((grp) => (
+            <section key={grp.heading} className="space-y-3">
+              <h2>{grp.heading}</h2>
+              <div className="en-split resourceLinks">
+                {grp.items.map(([title, to]) => {
+                  const idx = iconIdx++;
+                  return (
+                    <Link className="box" href={to} key={to}>
+                      <span>
+                        <ResourceIcon index={idx} />
+                      </span>
+                      {title} <b>↗</b>
+                    </Link>
+                  );
+                })}
+              </div>
+            </section>
           ))}
         </div>
       </>
     );
+  }
   if (section === 'notebook') {
     const { rows } = await db.execute(
       sql`select id,entry::text,misses,updated::date::text as day,resolved::int as done from notebook where student_id=${id} order by resolved,misses desc,updated desc,id limit 21 offset ${offset}`,
@@ -337,7 +385,7 @@ async function renderPage({ params, searchParams }: Props) {
               );
             })}
           </div>
-          <Link href="/lab">Check your starting level →</Link>
+          <Link href="/placement">Check your starting level →</Link>
         </>
       );
     const url = '/learn/course?level=' + level;

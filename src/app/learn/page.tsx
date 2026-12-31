@@ -6,13 +6,28 @@ import Overview from '@/components/Overview';
 import { panel } from '@/lib/activity';
 import { Suspense } from 'react';
 import { redirect } from 'next/navigation';
-import { eq, sql } from 'drizzle-orm';
-import { getDb } from '@/db';
-import { students, grammarProgress } from '@/db/schema';
 import { getStudentSession } from '@/lib/auth';
-import { LearnDashboard } from '@/components/learn/LearnDashboard';
-import { BOOKS_LIBRARY } from '@/data/books';
-type Props = { searchParams: Promise<{ tab?: string }> };
+
+type Props = { searchParams: Promise<{ tab?: string; book?: string }> };
+
+const LEGACY_TAB_MAP: Record<string, string> = {
+  reading: '/learn/practice?skill=Reading',
+  writing: '/learn/practice?skill=Writing',
+  speaking: '/learn/practice?skill=Speaking',
+  listening: '/learn/practice?skill=Listening',
+  arena: '/grammar',
+  grammar: '/grammar',
+  vocab: '/learn/words',
+  exam: '/learn/exams',
+  mastery: '/learn/progress',
+  books: '/learn/resources',
+  library: '/learn/resources',
+  plan: '/learn/plan',
+  journey: '/learn/plan',
+  tutor: '/learn/tutor',
+  placement: '/placement',
+};
+
 async function Studio(props: Props) {
   const content = await renderPage(props);
   return (
@@ -23,51 +38,23 @@ async function Studio(props: Props) {
   );
 }
 async function renderPage({ searchParams }: Props) {
-  const { tab } = await searchParams;
+  const { tab, book } = await searchParams;
   const s = await getStudentSession();
-  if (!s) redirect('/login' + (tab ? '?tab=' + encodeURIComponent(tab) : ''));
-  if (!tab) {
-    const [data, groups] = await Promise.all([panel(s.studentId), classFeed(s.studentId)]);
-    return (
-      <Workspace>
-        <Overview data={data} groups={groups} />
-      </Workspace>
-    );
+  if (!s) {
+    const dest = tab ? LEGACY_TAB_MAP[tab] || '/learn' : '/learn';
+    redirect('/login?next=' + encodeURIComponent(dest));
   }
-  const db = getDb();
-  const [[row], gp, { rows }] = await Promise.all([
-    db
-      .select({
-        id: students.id,
-        email: students.email,
-        age: students.age,
-        fullName: students.fullName,
-        level: students.level,
-        xp: students.xp,
-        hearts: students.hearts,
-        streak: students.streak,
-      })
-      .from(students)
-      .where(eq(students.id, s.studentId)),
-    db.select().from(grammarProgress).where(eq(grammarProgress.studentId, s.studentId)),
-    db.execute(
-      sql`select key from events where student_id=${s.studentId} and kind='chapter' and used`,
-    ),
-  ]);
-  if (!row) redirect('/login');
-  const completed = BOOKS_LIBRARY.filter((b) =>
-    b.chapters.every((_, i) =>
-      rows.some((r) => r.key === ['chapter', row.id, b.slug, i + 1].join(':')),
-    ),
-  );
+  if (tab) {
+    const target = LEGACY_TAB_MAP[tab] || '/learn';
+    if (book && target === '/learn/resources') {
+      redirect('/learn/resources?book=' + encodeURIComponent(book));
+    }
+    redirect(target);
+  }
+  const [data, groups] = await Promise.all([panel(s.studentId), classFeed(s.studentId)]);
   return (
     <Workspace>
-      <LearnDashboard
-        initialTab={tab}
-        initialStudent={row}
-        initialGrammarProgress={gp}
-        initialCompletedBookSlugs={completed.map((b) => b.slug)}
-      />
+      <Overview data={data} groups={groups} />
     </Workspace>
   );
 }

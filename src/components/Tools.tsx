@@ -242,10 +242,24 @@ export function Tutor({
     </>
   );
 }
+function targetChoicesFor(path: string): string[] {
+  if (path === 'Duolingo English Test')
+    return Array.from({ length: 31 }, (_, i) => String(10 + i * 5));
+  if (path === 'IELTS Academic' || path === 'IELTS General Training')
+    return Array.from({ length: 19 }, (_, i) => (i * 0.5).toFixed(1));
+  if (path === 'PTE Academic')
+    return Array.from({ length: 81 }, (_, i) => String(10 + i));
+  if (path === 'TOEFL iBT')
+    return Array.from({ length: 25 }, (_, i) => String(i * 5));
+  return [...bands];
+}
+
 export function Plan({ data: d }: { data: Panel }) {
   const { goal: g } = d,
     { run, status, busy } = useSave(),
     [stage, set] = useState(0),
+    [selectedPath, setSelectedPath] = useState(g.path),
+    [targetScore, setTargetScore] = useState(g.target),
     [minutes, changeMinutes] = useState(g.minutes),
     [days, changeDays] = useState(g.days);
   const [chosenDay, pickDay] = useState('');
@@ -373,16 +387,43 @@ export function Plan({ data: d }: { data: Panel }) {
               <span data-active={!!stage}>02 &nbsp; Daily routine</span>
             </div>
             <div className="goalGrid" hidden={!!stage}>
-              {select('path', 'Learning pathway', exams)}
+              <label>
+                Learning pathway
+                <select
+                  name="path"
+                  value={selectedPath}
+                  onChange={(e) => {
+                    const nextPath = e.target.value;
+                    setSelectedPath(nextPath);
+                    const opts = targetChoicesFor(nextPath);
+                    if (!opts.includes(targetScore)) {
+                      setTargetScore(opts[Math.floor(opts.length * 0.65)] || opts[0]);
+                    }
+                  }}
+                >
+                  {exams.map((v) => (
+                    <option key={v}>{v}</option>
+                  ))}
+                </select>
+              </label>
               {select('level', 'Current estimated level', bands)}
               <label>
-                Target level or exam score
-                <input
-                  placeholder="For example, B2 or IELTS 7"
+                Target score or level
+                <select
                   name="target"
-                  maxLength={80}
-                  defaultValue={g.target}
-                />
+                  value={
+                    targetChoicesFor(selectedPath).includes(targetScore)
+                      ? targetScore
+                      : targetChoicesFor(selectedPath)[Math.floor(targetChoicesFor(selectedPath).length * 0.65)]
+                  }
+                  onChange={(e) => setTargetScore(e.target.value)}
+                >
+                  {targetChoicesFor(selectedPath).map((v) => (
+                    <option key={v} value={v}>
+                      {v}
+                    </option>
+                  ))}
+                </select>
               </label>
               <label>
                 Exam date (optional)
@@ -454,7 +495,7 @@ export function Plan({ data: d }: { data: Panel }) {
           </form>
 
           <div className="actionStrip">
-            <Link href="/lab">Check my starting level →</Link>
+            <Link href="/placement">Take adaptive placement test →</Link>
             <Link href="/learn/centre">Connect my centre →</Link>
           </div>
         </section>

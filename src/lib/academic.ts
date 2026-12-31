@@ -71,6 +71,9 @@ export async function generateBlock(n: number, previous: string[]) {
         : z.string().min(1).max(10000),
       items: z.array(shape).length(count),
     }),
+    undefined,
+    undefined,
+    { budget: 'system' },
   );
   const b = {
     ...generated,
@@ -109,6 +112,7 @@ export async function grade(
   blocks: Block[],
   answers: string[],
   audio?: string,
+  audioMime = 'audio/webm',
 ): Promise<Review> {
   if (i < 2) {
     const points = blocks
@@ -155,6 +159,8 @@ export async function grade(
         .length(answers.length),
     }),
     audio,
+    undefined,
+    { audioMime, budget: 'student' },
   );
   const scores = result.parts.map((t, j) => (!audio && !answers[j].trim() ? 0 : t.band));
   const band =

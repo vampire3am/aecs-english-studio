@@ -5,6 +5,7 @@ import { AudioResult } from './AudioResult';
 import { Playback, Recorder } from './AudioPractice';
 import Image from 'next/image';
 import { useState, useEffect, useRef, useMemo } from 'react';
+import { ACCENT_OPTIONS, readAccent, writeAccent, type AccentCode } from '@/lib/accent';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { exams, type Listing, type Mark, type Question } from '@/data/journey';
@@ -215,7 +216,7 @@ export default function Centre({
       return;
     const r = new Engine();
     recording.current = r;
-    r.lang = 'en-US';
+    r.lang = readAccent();
     r.onresult = (e) => write((v) => (v + ' ' + e.results[0][0].transcript).trim());
     r.onerror = () => warn('No audio captured. Try typing instead.');
     r.onend = () => listening(false);
@@ -548,12 +549,26 @@ export default function Centre({
                       measured.
                     </p>
                     {mic && (
-                      <button
-                        className="quiet"
-                        onClick={() => (active ? recording.current?.stop() : speak())}
-                      >
-                        {active ? 'Stop' : 'Dictate sentence'}
-                      </button>
+                      <div className="en-row" style={{ gap: 8, flexWrap: 'wrap' }}>
+                        <select
+                          aria-label="Speech recognition accent"
+                          defaultValue={readAccent()}
+                          onChange={(e) => writeAccent(e.target.value as AccentCode)}
+                        >
+                          {ACCENT_OPTIONS.map((o) => (
+                            <option key={o.code} value={o.code}>
+                              {o.label}
+                            </option>
+                          ))}
+                        </select>
+                        <button
+                          type="button"
+                          className="quiet"
+                          onClick={() => (active ? recording.current?.stop() : speak())}
+                        >
+                          {active ? 'Stop' : 'Dictate sentence'}
+                        </button>
+                      </div>
                     )}
                   </>
                 )}

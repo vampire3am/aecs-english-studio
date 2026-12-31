@@ -287,7 +287,9 @@ function Module({
     [error, warn] = useState(''),
     [remaining, tick] = useState(pending ? durations[0] * 60 : initial.remaining),
     [recording, record] = useState(false),
-    [clip, saveClip] = useState<Blob>();
+    [clip, saveClip] = useState<Blob>(),
+    [clipMime, setClipMime] = useState<'audio/webm' | 'audio/mp4' | 'audio/ogg'>('audio/webm'),
+    [micStatus, setMicStatus] = useState('');
   const revision = useRef(initial.revision),
     lock = useRef(false),
     rec = useRef<MediaRecorder | null>(null),
@@ -328,7 +330,7 @@ function Module({
         key: v.key,
         revision: revision.current,
         ...(action === 'start' ? {} : action === 'audio' ? { part } : { answers }),
-        ...(audio ? { audio, consent: true } : {}),
+        ...(audio ? { audio, audioMime: clipMime, consent: true } : {}),
       });
       revision.current = next.revision;
       if (action === 'submit') {
@@ -379,10 +381,20 @@ function Module({
       return;
     let stream;
     try {
-      if (!MediaRecorder.isTypeSupported('audio/webm;codecs=opus')) throw Error();
+      const candidates = [
+        ['audio/mp4;codecs=mp4a.40.2', 'audio/mp4'],
+        ['audio/mp4', 'audio/mp4'],
+        ['audio/webm;codecs=opus', 'audio/webm'],
+        ['audio/webm', 'audio/webm'],
+        ['audio/ogg;codecs=opus', 'audio/ogg'],
+        ['audio/ogg', 'audio/ogg'],
+      ] as const;
+      const chosen = candidates.find(([mime]) => MediaRecorder.isTypeSupported(mime));
+      if (!chosen) throw Error();
+      const [recorderMime, baseMime] = chosen;
       stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       const r = new MediaRecorder(stream, {
-        mimeType: 'audio/webm;codecs=opus',
+        mimeType: recorderMime,
         audioBitsPerSecond: 20000,
       });
       const chunks: Blob[] = [];
@@ -390,11 +402,12 @@ function Module({
       r.onstop = () => {
         r.stream.getTracks().forEach((t) => t.stop());
         record(false);
-        const data = new Blob(chunks);
+        const data = new Blob(chunks, { type: baseMime });
         if (data.size > 2900000 || !data.size) {
           warn('Recording unavailable. Submit a transcript.');
           return;
         }
+        setClipMime(baseMime);
         saveClip(data);
       };
       rec.current = r;
@@ -402,7 +415,22 @@ function Module({
       record(true);
     } catch {
       stream?.getTracks().forEach((t) => t.stop());
-      warn('Use a browser supporting WebM and microphone access, or type your transcript.');
+      warn('Use a browser supporting WebM or MP4 recording and microphone access, or type your transcript.');
+    }
+  }
+  async function testMic() {
+    let stream: MediaStream | undefined;
+    try {
+      if (typeof MediaRecorder === 'undefined') {
+        setMicStatus('Recording is unavailable on this browser. You can still type a transcript.');
+        return;
+      }
+      stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      setMicStatus('Microphone ready for WebM/MP4 recording.');
+    } catch {
+      setMicStatus('Microphone permission blocked or missing. Allow microphone access or type your transcript.');
+    } finally {
+      stream?.getTracks().forEach((t) => t.stop());
     }
   }
   if (!active)
@@ -422,6 +450,14 @@ function Module({
             ][i]
           }
         </p>
+        {i === 3 && (
+          <div className="en-row" style={{ marginBottom: 12 }}>
+            <button type="button" className="quiet" onClick={testMic}>
+              Test microphone
+            </button>
+            {micStatus && <small role="status">{micStatus}</small>}
+          </div>
+        )}
         {error && <p role="alert">{error}</p>}
         <button className="btn" disabled={!!busy} onClick={() => send('start')}>
           Start {sections[i]}

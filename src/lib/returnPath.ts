@@ -2,14 +2,14 @@ export function returnPath(value: string | null) {
   if (
     !value ||
     value.length > 1024 ||
-    !/^\/(?:account|learn(?:\/(?:practice|plan|course|exams|tutor|progress|notebook|words|resources|rehearsal|centre|help|updates))?)(?:\?|$)/.test(
+    !/^\/(?:account|lab|placement|study|history|classes|library|admin|learn(?:\/(?:practice|plan|course|exams|tutor|progress|notebook|words|resources|rehearsal|centre|help|updates))?)(?:\?|$)/.test(
       value,
     )
   )
     return '';
   const url = new URL(value, 'https://studio.invalid');
   const params = new URLSearchParams();
-  for (const key of ['tab', 'item', 'skill', 'path', 'preset', 'level', 'key', 'page', 'next']) {
+  for (const key of ['tab', 'item', 'skill', 'path', 'preset', 'level', 'key', 'page', 'next', 'book']) {
     const v = url.searchParams.get(key);
     if (v && v.length <= 100) params.set(key, v);
   }

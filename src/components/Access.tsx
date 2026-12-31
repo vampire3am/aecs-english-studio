@@ -151,7 +151,10 @@ export default function Access({
         const target = new URLSearchParams(location.search).get('tab');
         const next = new URLSearchParams(location.search).get('next');
         location.replace(
-          returnPath(next) || '/learn' + (target ? '?tab=' + encodeURIComponent(target) : ''),
+          returnPath(next) ||
+            (action === 'register'
+              ? '/placement'
+              : '/learn' + (target ? '?tab=' + encodeURIComponent(target) : '')),
         );
         return;
       }
@@ -176,9 +179,14 @@ export default function Access({
         <CheckCircle2 size={40} />
         <h1>You have been registered.</h1>
         <p>{message}</p>
-        <Link className="primary" href={'/login' + destination}>
-          Continue to sign in →
-        </Link>
+        <div className="en-row" style={{ gap: 10, flexWrap: 'wrap' }}>
+          <Link className="primary" href={'/login?next=' + encodeURIComponent('/placement')}>
+            Start with placement test →
+          </Link>
+          <Link className="quiet" href={'/login' + destination}>
+            I know my level — continue to sign in →
+          </Link>
+        </div>
         <button
           type="button"
           onClick={() => {
@@ -266,8 +274,11 @@ export default function Access({
                 <option value="beginner">Beginner</option>
                 <option value="easy">Elementary</option>
                 <option value="intermediate">Intermediate</option>
-                {confirmAgeVal >= 13 && <option value="hard">Advanced</option>}
+                <option value="hard">Advanced</option>
               </select>
+              {confirmAgeVal > 0 && confirmAgeVal < 13 && (
+                <small>Under-13 learners require guardian consent before opening Advanced AI tasks.</small>
+              )}
             </label>
             <button className="primary mt-2" disabled={busy} type="submit">
               {busy ? 'Please wait…' : 'Confirm profile & age'}
@@ -324,8 +335,11 @@ export default function Access({
               <option value="beginner">Beginner</option>
               <option value="easy">Elementary</option>
               <option value="intermediate">Intermediate</option>
-              {(profile?.age ?? age) >= 13 && <option value="hard">Advanced</option>}
+              <option value="hard">Advanced</option>
             </select>
+            {(profile?.age ?? age) > 0 && (profile?.age ?? age) < 13 && (
+              <small>Under-13 accounts need guardian approval before Advanced AI tasks unlock.</small>
+            )}
           </label>
         )}
         {signup && !isGoogleSignup && (

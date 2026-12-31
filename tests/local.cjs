@@ -148,12 +148,20 @@ global.fetch = async (url, options) => {
     const writing = input.includes('mock-essay');
     if (writing) process.send?.({ writing: true });
     const audio = JSON.parse(input).contents?.[0]?.parts?.find((p) => p.inlineData)?.inlineData;
-    if (
-      audio &&
-      (audio.mimeType !== 'audio/wav' ||
-        Buffer.from(audio.data, 'base64').toString('ascii', 0, 4) !== 'RIFF')
-    )
-      throw Error('Invalid audio');
+    if (audio) {
+      const bytes = Buffer.from(audio.data, 'base64');
+      const okWav = audio.mimeType === 'audio/wav' && bytes.toString('ascii', 0, 4) === 'RIFF';
+      const okWebm =
+        audio.mimeType === 'audio/webm' &&
+        bytes[0] === 0x1a &&
+        bytes[1] === 0x45 &&
+        bytes[2] === 0xdf &&
+        bytes[3] === 0xa3;
+      const okMp4 =
+        audio.mimeType === 'audio/mp4' && bytes.subarray(4, 8).toString('ascii') === 'ftyp';
+      const okOgg = audio.mimeType === 'audio/ogg' && bytes.toString('ascii', 0, 4) === 'OggS';
+      if (!okWav && !okWebm && !okMp4 && !okOgg) throw Error('Invalid audio');
+    }
     let generated;
     if (input.includes('Create an original IELTS Academic practice paper part.')) {
       if (simulateBusy) {

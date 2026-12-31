@@ -25,43 +25,42 @@ import {
   X,
 } from 'lucide-react';
 const links = [
-  ['', 'Home', House],
-  ['/plan', 'My Journey', CalendarDays],
-  ['/practice', 'Practice Centre', Shapes],
-  ['/course', 'Learn English', BookOpen],
-  ['/exams', 'Exam Preparation', GraduationCap],
-  ['/tutor', 'AI Tutor', MessagesSquare],
-  ['/progress', 'Progress', ChartNoAxesCombined],
-  ['/notebook', 'Revision', NotebookPen],
-  ['/words', 'Vocabulary', Layers],
-  ['/resources', 'Resources', Folder],
+  ['/learn', 'Home', House, 'Learning'],
+  ['/learn/course', 'Learn', BookOpen, ''],
+  ['/learn/practice', 'Practice', Shapes, ''],
+  ['/learn/exams', 'Exams', GraduationCap, ''],
+  ['/learn/tutor', 'Tutor', MessagesSquare, ''],
+  ['/learn/progress', 'Progress', ChartNoAxesCombined, 'My space'],
+  ['/learn/plan', 'My Journey', CalendarDays, ''],
+  ['/learn/notebook', 'Revision', NotebookPen, ''],
+  ['/learn/words', 'Vocabulary', Layers, ''],
+  ['/learn/resources', 'Resources', Folder, ''],
+  ['/placement', 'Placement', GraduationCap, ''],
 ] as const;
 function Navigation({ path }: { path?: string }) {
   const [intent, setIntent] = useState<string>();
   return (
     <>
-      {links.map(([to, label, Icon]) => (
-        <span className="navItem" key={to}>
-          {['', '/progress'].includes(to) && (
-            <span className="navGroup">{to === '' ? 'Learning' : 'My space'}</span>
-          )}
+      {links.map(([href, label, Icon, group]) => (
+        <span className="navItem" key={href}>
+          {group && <span className="navGroup">{group}</span>}
           <Link
             title={label}
-            onPointerEnter={() => setIntent(to)}
-            onFocus={() => setIntent(to)}
-            onTouchStart={() => setIntent(to)}
+            onPointerEnter={() => setIntent(href)}
+            onFocus={() => setIntent(href)}
+            onTouchStart={() => setIntent(href)}
             prefetch={
               path &&
-              path !== '/learn' + to &&
-              (intent === to ||
-                (path === '/learn' && (to === '/plan' || to === '/practice')) ||
-                (path === '/learn/plan' && to === '/practice') ||
-                (path === '/learn/practice' && to === '/progress'))
+              path !== href &&
+              (intent === href ||
+                (path === '/learn' && (href === '/learn/course' || href === '/learn/practice')) ||
+                (path === '/learn/plan' && href === '/learn/practice') ||
+                (path === '/learn/practice' && href === '/learn/progress'))
                 ? true
                 : null
             }
-            href={'/learn' + to}
-            aria-current={path === '/learn' + to ? 'page' : undefined}
+            href={href}
+            aria-current={path === href ? 'page' : undefined}
           >
             <Icon />
             {label}
@@ -71,20 +70,29 @@ function Navigation({ path }: { path?: string }) {
     </>
   );
 }
-function Pocket() {
+function Pocket({ onMore }: { onMore: () => void }) {
   const path = usePathname();
   return (
     <div className="pocket">
-      {[links[0], links[1], links[2], links[5], links[6]].map(([to, , Icon], i) => (
-        <Link
-          key={to}
-          aria-current={path === '/learn' + to ? 'page' : undefined}
-          href={'/learn' + to}
-        >
-          <Icon />
-          {['Home', 'Journey', 'Practice', 'Tutor', 'Progress'][i]}
-        </Link>
-      ))}
+      {[
+        ['/learn', 'Home', House],
+        ['/learn/course', 'Learn', BookOpen],
+        ['/learn/practice', 'Practice', Shapes],
+        ['/learn/exams', 'Exams', GraduationCap],
+      ].map(([href, label, Icon]) => {
+        const ItemIcon = Icon as typeof House;
+        const target = String(href);
+        return (
+          <Link key={target} aria-current={path === target ? 'page' : undefined} href={target}>
+            <ItemIcon />
+            {String(label)}
+          </Link>
+        );
+      })}
+      <button type="button" onClick={onMore} aria-label="More studio tools">
+        <Menu />
+        More
+      </button>
     </div>
   );
 }
@@ -105,7 +113,7 @@ function readNight() {
 function Location() {
   const path = usePathname();
   const name =
-    links.find(([to]) => '/learn' + to === path)?.[1] ||
+    links.find(([href]) => href === path)?.[1] ||
     (
       {
         '/account': 'Profile',
@@ -217,7 +225,7 @@ export default function WorkspaceShell({
         <main className="work">{children}</main>
       </div>
       <Suspense fallback={null}>
-        <Pocket />
+        <Pocket onMore={() => set((prev) => !prev)} />
       </Suspense>
     </div>
   );

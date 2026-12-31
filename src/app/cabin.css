@@ -840,7 +840,8 @@
     border-top: 1px solid var(--edge);
     padding: 9px 0 max(10px, env(safe-area-inset-bottom));
   }
-  .pocket a {
+  .pocket a,
+  .pocket button {
     color: var(--mark);
     display: grid;
     justify-items: center;
@@ -848,6 +849,10 @@
     gap: 4px;
     min-width: 60px;
     font-weight: 700;
+    background: transparent;
+    border: 0;
+    padding: 0;
+    cursor: pointer;
   }
   .pocket svg {
     width: 21px;
@@ -2873,7 +2878,8 @@ select::picker-icon {
   .studioShell.cabin aside .brand {
     margin: 0;
   }
-  .studioShell .pocket a {
+  .studioShell .pocket a,
+  .studioShell .pocket button {
     min-width: 51px;
     font-size: 10px;
   }

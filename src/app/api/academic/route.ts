@@ -7,6 +7,7 @@ import { getStudentSession } from '@/lib/auth';
 import { guarded } from '@/lib/guard';
 import { threshold } from '@/lib/consent';
 import { fail } from '@/lib/practice';
+import { hasQuotaHeadroom } from '@/lib/provider';
 import { grade, generateBlock } from '@/lib/academic';
 import { boundaries, sections, durations, left, visible, type Paper } from '@/data/mock';
 import { startReady, replenish } from '@/lib/academicBank';
@@ -36,11 +37,22 @@ const input = z
     audio: z
       .string()
       .max(3900000)
-      .regex(/^GkXf[oO][A-Za-z0-9+/]+=*$/)
+      .regex(/^[A-Za-z0-9+/]+=*$/)
       .optional(),
+    audioMime: z.enum(['audio/webm', 'audio/mp4', 'audio/ogg']).optional().default('audio/webm'),
     consent: z.literal(true).optional(),
   })
   .strict();
+
+function validAudioHeader(base64: string, mime: 'audio/webm' | 'audio/mp4' | 'audio/ogg') {
+  const head = Buffer.from(base64.slice(0, 32), 'base64');
+  if (head.length < 8) return false;
+  if (mime === 'audio/webm')
+    return head[0] === 0x1a && head[1] === 0x45 && head[2] === 0xdf && head[3] === 0xa3;
+  if (mime === 'audio/mp4')
+    return head.subarray(4, 8).toString('ascii') === 'ftyp';
+  return head.subarray(0, 4).toString('ascii') === 'OggS';
+}
 export const POST = guarded('academic', async (req) => {
   const u = await getStudentSession();
   if (!u) return fail('Sign in first.', 401);
@@ -62,6 +74,8 @@ export const POST = guarded('academic', async (req) => {
   const key = d.key;
   if (!key) return fail('Missing test.', 400);
   if (d.action === 'begin') {
+    if (!(await hasQuotaHeadroom(id, 2)))
+      return fail('Your daily AI allowance is nearly full. Retry later so your scoring calls can complete.', 429);
     const ready = await startReady(id, key, d.paper);
     return ready
       ? Response.json(ready)
@@ -143,6 +157,8 @@ export const POST = guarded('academic', async (req) => {
     }
   } else if (d.action === 'start') {
     if (p.start || p.blocks.length !== 9) return fail('Module unavailable.', 409);
+    if (i >= 2 && !(await hasQuotaHeadroom(id, 2)))
+      return fail('Daily AI marking allowance is low. Resume when your allowance resets so marking can finish.', 429);
     p.start = now;
     p.draft = blocks.flatMap((b) => b.items.map(() => ''));
   } else {
@@ -162,7 +178,7 @@ export const POST = guarded('academic', async (req) => {
         (i < 2 && d.answers.some((a) => !/^([012]?)$/.test(a)))
       )
         return fail('Invalid answers.', 400);
-      if (d.audio && (i !== 3 || !d.consent || d.action !== 'submit'))
+      if (d.audio && (i !== 3 || !d.consent || d.action !== 'submit' || !validAudioHeader(d.audio, d.audioMime)))
         return fail('Invalid recording.', 400);
       const late = now > p.start + durations[i] * 60000 + 5000;
       if (!late) p.draft = d.answers;
@@ -172,7 +188,13 @@ export const POST = guarded('academic', async (req) => {
           return fail('Retry with the original recording from this tab.', 409);
         let result;
         try {
-          result = await grade(i, blocks, p.draft, late && !p.retryAudio ? undefined : d.audio);
+          result = await grade(
+            i,
+            blocks,
+            p.draft,
+            late && !p.retryAudio ? undefined : d.audio,
+            d.audioMime,
+          );
         } catch (err) {
           // Keep on-time answers across scoring outages. Never store the recording.
           if (!late) {

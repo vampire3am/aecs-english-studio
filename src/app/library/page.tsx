@@ -50,7 +50,7 @@ export default function LibraryPage() {
 
                   <div className="md:col-span-2 md:text-right">
                     <Link
-                      href="/learn"
+                      href={'/learn/resources?book=' + encodeURIComponent(book.slug)}
                       className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#1754d8] hover:text-[#1754d8] transition"
                     >
                       <BookOpen className="h-3.5 w-3.5" /> Open in Studio
@@ -96,7 +96,7 @@ export default function LibraryPage() {
 
                   <div className="md:col-span-2 md:text-right">
                     <Link
-                      href="/learn"
+                      href={'/learn/resources?book=' + encodeURIComponent(book.slug)}
                       className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#1754d8] hover:text-slate-900 transition"
                     >
                       <BookOpen className="h-3.5 w-3.5" /> Open in Studio

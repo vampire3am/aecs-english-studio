@@ -47,7 +47,15 @@ export async function renderClip(piece: ReturnType<typeof pieces>[number]) {
  on conflict(hash) do update set started=now(),lease=excluded.lease where listening_clips.mp3 is null and listening_clips.started<now()-interval '120 seconds' returning hash`);
   if (!claimed.rows.length) return null;
   try {
-    const raw = await generate('listening', listeningSpeech(text), true);
+    const raw = await generate(
+      'listening',
+      listeningSpeech(text),
+      true,
+      undefined,
+      undefined,
+      undefined,
+      { budget: 'system' },
+    );
     const mp3 = compress(raw, text.split(/\s+/).length);
     await db.execute(
       sql`update listening_clips set mp3=${mp3.toString('base64')} where hash=${hash} and lease=${lease}`,

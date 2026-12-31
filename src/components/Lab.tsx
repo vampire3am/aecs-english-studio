@@ -3,6 +3,7 @@ import { useState, useEffect, useRef } from 'react';
 import { paths, speaking, genres, type Track, type PublicTask, type Skill } from '@/data/paths';
 import Link from 'next/link';
 import Image from 'next/image';
+import { ACCENT_OPTIONS, readAccent, writeAccent, type AccentCode } from '@/lib/accent';
 type Result = {
   seconds: number;
   total: number;
@@ -66,7 +67,7 @@ export default function Lab({ mic }: { mic: boolean }) {
       return;
     const r = new Engine();
     recording.current = r;
-    r.lang = 'en-US';
+    r.lang = readAccent();
     r.onresult = (e) => write((v) => (v + ' ' + e.results[0][0].transcript).trim());
     r.onerror = () => warn('No audio captured. Try typing instead.');
     r.onend = () => listening(false);
@@ -217,12 +218,26 @@ export default function Lab({ mic }: { mic: boolean }) {
                     vocabulary. Only submitted text is evaluated. No pronunciation score.
                   </p>
                   {mic && skill === 'Speaking' && (
-                    <button
-                      className="secondary"
-                      onClick={() => (active ? recording.current?.stop() : speak())}
-                    >
-                      {active ? 'Stop listening' : 'Dictate a sentence'}
-                    </button>
+                    <div className="en-row" style={{ gap: 8, marginBottom: 8 }}>
+                      <select
+                        aria-label="Speech recognition accent"
+                        defaultValue={readAccent()}
+                        onChange={(e) => writeAccent(e.target.value as AccentCode)}
+                      >
+                        {ACCENT_OPTIONS.map((o) => (
+                          <option key={o.code} value={o.code}>
+                            {o.label}
+                          </option>
+                        ))}
+                      </select>
+                      <button
+                        type="button"
+                        className="secondary"
+                        onClick={() => (active ? recording.current?.stop() : speak())}
+                      >
+                        {active ? 'Stop listening' : 'Dictate a sentence'}
+                      </button>
+                    </div>
                   )}
                   <label className="block">
                     {skill === 'Speaking' ? 'Review your transcript' : 'Your response'}
