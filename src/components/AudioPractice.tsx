@@ -109,7 +109,16 @@ export function Recorder({ task }: { task?: string }) {
         stream.getTracks().forEach((t) => t.stop());
         return;
       }
-      const r = new MediaRecorder(stream);
+      const candidates = [
+        'audio/mp4;codecs=mp4a.40.2',
+        'audio/mp4',
+        'audio/webm;codecs=opus',
+        'audio/webm',
+        'audio/ogg;codecs=opus',
+        'audio/ogg',
+      ];
+      const mimeType = candidates.find((m) => MediaRecorder.isTypeSupported(m));
+      const r = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream);
       recorder.current = r;
       const chunks: Blob[] = [];
       r.ondataavailable = (e) => chunks.push(e.data);

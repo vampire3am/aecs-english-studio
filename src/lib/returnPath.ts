@@ -9,7 +9,7 @@ export function returnPath(value: string | null) {
     return '';
   const url = new URL(value, 'https://studio.invalid');
   const params = new URLSearchParams();
-  for (const key of ['tab', 'item', 'skill', 'path', 'preset', 'level', 'key', 'page', 'next', 'book']) {
+  for (const key of ['tab', 'item', 'skill', 'path', 'preset', 'level', 'key', 'page', 'next', 'book', 'task', 'lesson']) {
     const v = url.searchParams.get(key);
     if (v && v.length <= 100) params.set(key, v);
   }

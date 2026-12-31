@@ -23,6 +23,8 @@ import { listings } from '@/lib/catalog';
 import { BOOKS_LIBRARY } from '@/data/books';
 import BookReader from '@/components/BookReader';
 import LessonPlayer from '@/components/LessonPlayer';
+import ExamMockRunner from '@/components/ExamMockRunner';
+import { buildExamMockPaper, type ExamName } from '@/data/examBlueprints';
 import { getLessonForView, isTeacherOrStaff, listCurriculum } from '@/lib/curriculumService';
 import { exams, bands, skills, today } from '@/data/journey';
 import Link from 'next/link';
@@ -205,6 +207,39 @@ async function renderPage({ params, searchParams }: Props) {
   }
   if (section === 'rehearsal') return <Rehearsal id={id} mic={u.age >= threshold} query={q} />;
   if (section === 'exams') {
+    const suitePaths: ExamName[] = [
+      'Duolingo English Test',
+      'PTE Academic',
+      'IELTS General Training',
+      'TOEFL iBT',
+    ];
+    if (
+      q.path &&
+      suitePaths.includes(q.path as ExamName) &&
+      (q.preset === 'full' || q.task)
+    ) {
+      const targetExam = q.path as ExamName;
+      const paper = buildExamMockPaper(targetExam, q.task);
+      return (
+        <>
+          <div className="examTrail">
+            <Link href="/learn/exams">← Exams</Link>
+            <Link href={'/learn/exams?path=' + encodeURIComponent(targetExam)}>
+              {targetExam} modules
+            </Link>
+          </div>
+          <StudioHeader label="Practice simulation" title={paper.title}>
+            {paper.scaleLabel} · Instructions, strategy, worked examples and audio recording included.
+          </StudioHeader>
+          <ExamMockRunner
+            initialPaper={paper}
+            mode={q.task ? 'task' : 'mock'}
+            taskId={q.task}
+            micAllowed={u.age >= threshold}
+          />
+        </>
+      );
+    }
     if (q.path === 'IELTS Academic' && q.preset === 'full') {
       const [available, rows] = await Promise.all([
         u.age >= threshold ? firstSheet(id) : null,
@@ -233,9 +268,21 @@ async function renderPage({ params, searchParams }: Props) {
           Get fresh Gemini questions each round or rehearse under exam conditions. Scores are
           unofficial.
         </StudioHeader>
-        <div className="actionStrip">
+        <div className="actionStrip" style={{ flexWrap: 'wrap', gap: 8 }}>
+          <Link href="/learn/exams?path=Duolingo%20English%20Test&preset=full">
+            DET · Full mock (13 types) →
+          </Link>
+          <Link href="/learn/exams?path=PTE%20Academic&preset=full">
+            PTE Academic · Full mock (22 types) →
+          </Link>
           <Link href="/learn/exams?path=IELTS%20Academic&preset=full">
             IELTS Academic · Full mock →
+          </Link>
+          <Link href="/learn/exams?path=IELTS%20General%20Training&preset=full">
+            IELTS General Training · Full mock →
+          </Link>
+          <Link href="/learn/exams?path=TOEFL%20iBT&preset=full">
+            TOEFL iBT · Practice mock →
           </Link>
           <Link href="/learn/rehearsal">Resume or review timed rehearsals →</Link>
         </div>

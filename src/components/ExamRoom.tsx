@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { exams, skills, bands } from '@/data/journey';
 import { listings } from '@/lib/catalog';
+import { ALL_EXAM_BLUEPRINTS } from '@/data/examBlueprints';
 import { SkillIcon } from './SkillIcon';
 import StudioHeader from './StudioHeader';
 import Centre from './Centre';
@@ -26,6 +27,8 @@ export default function ExamRoom({
   const selected = moduleTasks.find((t) => t.id === q.item);
   if ((q.item && !selected) || (skill && !moduleTasks.length)) notFound();
   const pair = skill === 'Writing' && path.startsWith('IELTS') && q.preset === 'timed';
+  const blueprints = ALL_EXAM_BLUEPRINTS.filter((b) => b.exam === path);
+  const fullMockSupported = path !== 'CEFR';
   return (
     <>
       <div className="examTrail">
@@ -34,12 +37,12 @@ export default function ExamRoom({
       </div>
       <StudioHeader title={path + (skill ? ' · ' + skill : '')} label="Exam practice">
         {skill
-          ? 'Answer each question to see feedback. These are practice results.'
-          : 'Choose a module for fresh Gemini questions, or rehearse against the clock.'}
+          ? 'Answer each question to see feedback. These are unofficial practice estimates.'
+          : 'Choose an official task type with instructions & worked examples, or take a full timed mock.'}
       </StudioHeader>
-      {!skill && path === 'IELTS Academic' && (
+      {!skill && fullMockSupported && (
         <Link className="go" href={base + '&preset=full'}>
-          Full mock · Four timed modules →
+          Full mock · Timed {path} simulation →
         </Link>
       )}
       {skill ? (
@@ -113,6 +116,34 @@ export default function ExamRoom({
               </Link>
             )}
           </div>
+          {blueprints.length > 0 && (
+            <section className="box space-y-4" style={{ marginTop: 18 }}>
+              <div>
+                <span className="levelTag">{blueprints.length} Official formats covered</span>
+                <h2>All {path} Task Types &amp; Interactive Guides</h2>
+                <p>
+                  Every task includes step-by-step instructions, strategy, a worked example,
+                  untimed or timed practice, and speaking microphone recording.
+                </p>
+              </div>
+              <div className="en-split">
+                {blueprints.map((bp) => (
+                  <Link
+                    key={bp.id}
+                    className="box"
+                    href={base + '&task=' + encodeURIComponent(bp.id)}
+                  >
+                    <div className="bar">
+                      <span className="levelTag">{bp.skill}</span>
+                      <small>{bp.timedSeconds}s target</small>
+                    </div>
+                    <b>{bp.name}</b>
+                    {bp.officialCount && <small>{bp.officialCount}</small>}
+                  </Link>
+                ))}
+              </div>
+            </section>
+          )}
         </>
       )}
     </>

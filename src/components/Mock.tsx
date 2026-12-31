@@ -218,16 +218,18 @@ function Report({ v, close }: { v: View; close: () => void }) {
   return (
     <>
       <section className="box">
+        <span className="levelTag">Unofficial practice estimate</span>
         <h2>Estimated overall band · {overall(v.reviews).toFixed(1)}</h2>
         <p>
-          Practice estimate only. Raw score boundaries vary by paper. Writing Task 2 counts twice.
-          The overall mean is rounded to the nearest half band.
+          Unofficial practice estimate only. Raw score boundaries vary by paper. Writing Task 2
+          counts twice. The overall mean is rounded to the nearest half band.
         </p>
         {v.reviews.map((r, i) => (
           <div className="line bar" key={i}>
             <b>{sections[i]}</b>
             <span>
-              {r.points !== undefined ? r.points + '/40 · ' : ''} Band {r.band.toFixed(1)}
+              {r.points !== undefined ? r.points + '/40 · ' : ''}
+              {r.bandRange ? `Band ${r.bandRange} (est. ${r.band.toFixed(1)})` : `Band ${r.band.toFixed(1)}`}
             </span>
           </div>
         ))}
