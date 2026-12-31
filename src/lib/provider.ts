@@ -75,9 +75,11 @@ export async function generate(
         ]),
       ].slice(0, feature === 'adaptive' ? 4 : 3)
     : feature === 'listening'
-      ? [primary]
+      ? [...new Set([primary, 'gemini-3.8-flash-lite-tts'])]
       : [primary, primary];
+  const started = Date.now();
   for (const [n, selected] of models.entries()) {
+    if (speech && n && Date.now() - started > 22000) throw Error('Provider busy');
     if (
       process.env.AI_DAILY_CALLS &&
       !(await consume('provider:' + user.studentId, Number(process.env.AI_DAILY_CALLS), 86400))
@@ -142,7 +144,11 @@ export async function generate(
         speech ? process.env.AUDIO_USD_PER_MILLION : process.env.AI_BLENDED_USD_PER_MILLION,
       );
       const output = speech
-        ? Buffer.concat((response.candidates?.[0]?.content?.parts||[]).flatMap(p=>p.inlineData?.data?[Buffer.from(p.inlineData.data,'base64')]:[])).toString('base64')
+        ? Buffer.concat(
+            (response.candidates?.[0]?.content?.parts || []).flatMap((p) =>
+              p.inlineData?.data ? [Buffer.from(p.inlineData.data, 'base64')] : [],
+            ),
+          ).toString('base64')
         : response.text;
       if (!output || (!speech && output.length > 60000)) throw Error('Empty response');
       if (!speech) JSON.parse(output);
@@ -166,6 +172,7 @@ export async function generate(
         status: status ?? null,
         reason: error instanceof Error ? error.message.slice(0, 140) : 'unknown',
       });
+      if (speech && status === 429 && n === models.length - 1) throw Error('Provider limit');
       if (academic && status === 429 && n === models.length - 1) {
         const message = error instanceof Error ? error.message : '';
         throw Error(
