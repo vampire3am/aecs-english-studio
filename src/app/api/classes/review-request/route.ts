@@ -35,23 +35,13 @@ export const POST = guarded('classes/review-request', async (req) => {
   }
 
   const classId = Number(enrol.class_id);
-  const existingTask = (
+  const taskLabel = `Teacher review request · ${parsed.data.prompt.replace(/\s+/g, ' ').slice(0, 80)}`;
+  const created = (
     await db.execute(
-      sql`select id from tasks where class_id = ${classId} and kind = 'Writing' and instructions = 'Student-requested AI review checks' order by id desc limit 1`,
+      sql`insert into tasks(class_id, kind, instructions) values(${classId}, 'Writing', ${taskLabel}) returning id`,
     )
   ).rows[0];
-
-  let taskId: number;
-  if (existingTask) {
-    taskId = Number(existingTask.id);
-  } else {
-    const created = (
-      await db.execute(
-        sql`insert into tasks(class_id, kind, instructions) values(${classId}, 'Writing', 'Student-requested AI review checks') returning id`,
-      )
-    ).rows[0];
-    taskId = Number(created.id);
-  }
+  const taskId = Number(created.id);
 
   const submissionPayload =
     `Prompt: ${parsed.data.prompt}\n` +
@@ -59,7 +49,7 @@ export const POST = guarded('classes/review-request', async (req) => {
     `Student Answer:\n${parsed.data.response}`;
 
   await db.execute(
-    sql`insert into class_work(task, student_id, submission) values(${taskId}, ${session.studentId}, ${submissionPayload}) on conflict do nothing`,
+    sql`insert into class_work(task, student_id, submission) values(${taskId}, ${session.studentId}, ${submissionPayload})`,
   );
 
   return Response.json({
