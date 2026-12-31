@@ -1,5 +1,10 @@
 import ClassExport from '@/components/ClassExport';
 import { Header, Footer, Title } from '@/components/Site';
+
+export const metadata = {
+  title: 'Classes & Teacher Review | AECS English Studio',
+  robots: { index: false, follow: false },
+};
 import Form from '@/components/ClassForm';
 import { getStudentSession } from '@/lib/auth';
 import { getDb } from '@/db';

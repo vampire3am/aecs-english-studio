@@ -17,6 +17,13 @@ import { WebGLHero } from '@/components/WebGLHero';
 import { KineticText } from '@/components/KineticText';
 import { HeroGlassStage } from '@/components/HeroGlassStage';
 import { AnswerButton } from '@/components/AnswerButton';
+import { SITE_BUSINESS_SETTINGS } from '@/data/siteSettings';
+
+export const metadata = {
+  title: 'AECS English Studio | Learn English & Exam Preparation',
+  description:
+    'Guided A1–C2 English lessons, natural listening and pronunciation practice, and DET, PTE Academic, IELTS & TOEFL mock preparation.',
+};
 
 const paths = [
   {
@@ -44,33 +51,33 @@ const paths = [
 
 const glassStack = [
   {
-    tag: 'CEFR C2 · Inference',
-    title: 'Server-verified reading & logic',
-    detail: 'Passages and answers remain server-side until submission.',
+    tag: 'CEFR A1–C2',
+    title: 'Structured guided lessons & practice',
+    detail: 'Follow step-by-step explanations, worked examples, and answers saved securely.',
     stat: 'A1 → C2',
   },
   {
-    tag: 'Neural Female Voice',
-    title: 'Natural British, US & AU audio',
-    detail: 'Listen in clear Studio neural speech or compare your pronunciation.',
-    stat: '24 kHz WAV',
+    tag: 'Clear Voice Practice',
+    title: 'Natural British, US & Australian audio',
+    detail: 'Practise listening and record your voice for unofficial pronunciation clarity tips.',
+    stat: 'Audio Studio',
   },
   {
-    tag: 'Timed Exam Mock',
-    title: 'IELTS Academic · 4 modules',
-    detail: 'Recoverable 9-part generation with criteria-based band estimates.',
-    stat: 'Band 0–9',
+    tag: 'Full Exam Mocks',
+    title: 'DET, PTE Academic, IELTS & TOEFL',
+    detail: 'Resumable timed mocks and strategy guides for every exam format.',
+    stat: 'Practice Suite',
   },
 ];
 
 const questions = [
   [
     'Can I try a lesson before signing up?',
-    'Yes. The interactive sample below covers all four skills and gives immediate explanations. Sign in when you want to save attempts, create a study plan or use the AI tutor.',
+    'Yes. The interactive sample below covers Reading, Writing, Listening, and Speaking—including open writing and local microphone playback—with no login needed.',
   ],
   [
-    'Where should I start if I don’t know my level?',
-    'Open the Skills Lab from your student resources and take the placement activity. Use that estimate to choose your starting level.',
+    'Where should I start if I do not know my level?',
+    'Create an account and take the 15-minute adaptive placement check at /placement to receive a provisional A1–C2 level and a starting unit.',
   ],
   [
     'Can I change my goal or daily study time?',
@@ -105,12 +112,18 @@ export default function Home() {
 
             <div className="colSpan5 heroCopy">
               <p className="leadCopy">
-                Unlimited server-graded practice, natural voice coaching, and A1–C2 exam readiness
-                in one quiet studio.
+                Structured English lessons, clear speaking practice, and DET, PTE, IELTS &amp;
+                TOEFL exam preparation in one focused studio.
               </p>
               <div className="heroAction">
                 <AnswerButton href="/learn/plan" label="Start practising" />
               </div>
+              {SITE_BUSINESS_SETTINGS.officialDetPartner.confirmed &&
+                SITE_BUSINESS_SETTINGS.officialDetPartner.badgeLabel && (
+                  <small className="quietLabel">
+                    {SITE_BUSINESS_SETTINGS.officialDetPartner.badgeLabel}
+                  </small>
+                )}
             </div>
 
             <div className="colSpan7">
@@ -240,6 +253,48 @@ export default function Home() {
             </div>
           </div>
         </section>
+
+        {/* Verified Centre Details (shown only when confirmed by owner in siteSettings.ts) */}
+        {(SITE_BUSINESS_SETTINGS.trainers.some((t) => t.confirmed) ||
+          SITE_BUSINESS_SETTINGS.pricing.some((p) => p.confirmed) ||
+          SITE_BUSINESS_SETTINGS.address.confirmed ||
+          SITE_BUSINESS_SETTINGS.phone.confirmed) && (
+          <section className="wrap sectionBlock" id="centre-details">
+            <div className="grid12 cardsGrid">
+              {SITE_BUSINESS_SETTINGS.trainers
+                .filter((t) => t.confirmed)
+                .map((t) => (
+                  <article key={t.name} className="colSpan4 quietCard">
+                    <h3>{t.name}</h3>
+                    <p>{t.role}</p>
+                    <small>{t.credentials}</small>
+                  </article>
+                ))}
+              {SITE_BUSINESS_SETTINGS.pricing
+                .filter((p) => p.confirmed)
+                .map((p) => (
+                  <article key={p.name} className="colSpan4 quietCard">
+                    <h3>
+                      {p.name} · {p.priceNpr}
+                    </h3>
+                    <p>{p.summary}</p>
+                  </article>
+                ))}
+              {(SITE_BUSINESS_SETTINGS.address.confirmed ||
+                SITE_BUSINESS_SETTINGS.phone.confirmed) && (
+                <article className="colSpan4 quietCard">
+                  <h3>{SITE_BUSINESS_SETTINGS.legalEntity}</h3>
+                  {SITE_BUSINESS_SETTINGS.address.confirmed && (
+                    <p>{SITE_BUSINESS_SETTINGS.address.value}</p>
+                  )}
+                  {SITE_BUSINESS_SETTINGS.phone.confirmed && (
+                    <p>{SITE_BUSINESS_SETTINGS.phone.value}</p>
+                  )}
+                </article>
+              )}
+            </div>
+          </section>
+        )}
 
         {/* 12-column FAQ */}
         <section className="wrap sectionBlock scrollReveal" id="faq">

@@ -1,5 +1,8 @@
 import { Header, Footer, Title } from '@/components/Site';
 import Link from 'next/link';
+
+export const metadata = { title: 'Practice Guides & Formats | AECS English Studio' };
+
 export default function Practice() {
   return (
     <>

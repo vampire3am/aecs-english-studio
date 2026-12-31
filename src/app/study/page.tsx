@@ -1,5 +1,10 @@
 import { Header, Footer, Title } from '@/components/Site';
 import Study from '@/components/Study';
+
+export const metadata = {
+  title: 'Study Reviews & Accuracy | AECS English Studio',
+  robots: { index: false, follow: false },
+};
 import { getStudentSession } from '@/lib/auth';
 import { getDb } from '@/db';
 import { sql } from 'drizzle-orm';

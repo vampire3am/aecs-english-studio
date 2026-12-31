@@ -1,5 +1,10 @@
 import { Suspense } from 'react';
 import { getStudentSession } from '@/lib/auth';
+
+export const metadata = {
+  title: 'Staff Operations Console | AECS English Studio',
+  robots: { index: false, follow: false },
+};
 import { getDb } from '@/db';
 import { sql, eq } from 'drizzle-orm';
 import { students } from '@/db/schema';

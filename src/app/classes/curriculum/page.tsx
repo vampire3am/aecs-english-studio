@@ -1,5 +1,10 @@
 import { Suspense } from 'react';
 import { redirect } from 'next/navigation';
+
+export const metadata = {
+  title: 'Curriculum Draft Approval | AECS English Studio',
+  robots: { index: false, follow: false },
+};
 import { Header, Footer, Title } from '@/components/Site';
 import { getStudentSession } from '@/lib/auth';
 import { getDb } from '@/db';

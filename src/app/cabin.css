@@ -1001,11 +1001,11 @@
   background: var(--pale);
 }
 .cabin progress::-webkit-progress-value {
-  background: #655fe5;
+  background: var(--accent);
   border-radius: 99px;
 }
 .cabin progress::-moz-progress-bar {
-  background: #655fe5;
+  background: var(--accent);
   border-radius: 99px;
 }
 .cabin .quickSkills button {
@@ -2093,27 +2093,28 @@ select::picker-icon {
   }
 }
 
-/* Student workspace */
+/* Student workspace unified with public studio editorial system */
 .studioShell.cabin.desk {
-  --ink: #192139;
+  --ink: #0e2347;
   --paper: #fff;
-  --grey: #606981;
-  --edge: #e3e6ef;
-  --pale: #efefff;
-  --mark: #4944bd;
-  --accent: #504bd3;
-  background: #f7f8fc;
+  --grey: #465d77;
+  --edge: #d8e4f0;
+  --pale: #edf3ff;
+  --mark: #1748c2;
+  --accent: #1754d8;
+  background: #f5f8fc;
   font-size: 14px;
   letter-spacing: -0.012em;
 }
 .studioShell.cabin.desk[data-night='true'] {
-  --ink: #f4f5fe;
-  --grey: #b3bad2;
-  --edge: #303650;
-  --paper: #1a2034;
-  --pale: #2c3053;
-  --mark: #bbbaff;
-  background: #101524;
+  --ink: #eef4ff;
+  --grey: #a7b8d4;
+  --edge: #243452;
+  --paper: #131d33;
+  --pale: #1b2a4a;
+  --mark: #7ba6ff;
+  --accent: #3b76f6;
+  background: #0b1324;
 }
 .studioShell.cabin .work {
   max-width: 1250px;
@@ -2121,6 +2122,7 @@ select::picker-icon {
   min-width: 0;
 }
 .studioShell .work :is(h1, h2, h3, strong) {
+  font-family: var(--font-display);
   text-wrap: pretty;
   overflow-wrap: anywhere;
 }
@@ -2439,8 +2441,8 @@ select::picker-icon {
   border-radius: 13px;
   display: grid;
   place-items: center;
-  color: #544ac6;
-  background: #efedff;
+  color: #1754d8;
+  background: #edf3ff;
 }
 .skillMark svg {
   width: 20px;

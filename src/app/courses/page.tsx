@@ -1,6 +1,9 @@
 import { Header, Footer, Title } from '@/components/Site';
 import Link from 'next/link';
 import { ArrowRight } from 'lucide-react';
+
+export const metadata = { title: 'English Skills & Curriculum | AECS English Studio' };
+
 export default function Courses() {
   return (
     <>

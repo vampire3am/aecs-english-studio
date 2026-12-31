@@ -4,6 +4,8 @@ import { Header, Title, Footer } from '@/components/Site';
 import { BOOKS_LIBRARY } from '@/data/books';
 import { DIFFICULTY_META } from '@/data/curriculum';
 
+export const metadata = { title: 'Reading Library | AECS English Studio' };
+
 export default function LibraryPage() {
   const adultBooks = BOOKS_LIBRARY.filter((b) => b.minAge >= 13);
   const youthBooks = BOOKS_LIBRARY.filter((b) => b.minAge < 13);

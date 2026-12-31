@@ -1,5 +1,10 @@
 import { Header, Footer, Title } from '@/components/Site';
 import Lab from '@/components/Lab';
+
+export const metadata = {
+  title: 'Skills Assessment Lab | AECS English Studio',
+  robots: { index: false, follow: false },
+};
 import { getStudentSession } from '@/lib/auth';
 import { redirect } from 'next/navigation';
 import { Suspense } from 'react';

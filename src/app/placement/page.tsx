@@ -1,5 +1,10 @@
 import { Suspense } from 'react';
 import { redirect } from 'next/navigation';
+
+export const metadata = {
+  title: 'Adaptive Placement Check | AECS English Studio',
+  robots: { index: false, follow: false },
+};
 import { sql } from 'drizzle-orm';
 import { getDb } from '@/db';
 import { getStudentSession } from '@/lib/auth';

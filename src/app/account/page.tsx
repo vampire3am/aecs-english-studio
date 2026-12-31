@@ -1,5 +1,10 @@
 import { getStudentSession } from '@/lib/auth';
 import { students } from '@/db/schema';
+
+export const metadata = {
+  title: 'Account & Profile | AECS English Studio',
+  robots: { index: false, follow: false },
+};
 import { eq } from 'drizzle-orm';
 import { getDb } from '@/db';
 import { redirect } from 'next/navigation';

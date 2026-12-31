@@ -1,4 +1,7 @@
 import { Header, Footer, Title } from '@/components/Site';
+
+export const metadata = { title: 'Privacy & Data Protection | AECS English Studio' };
+
 export default function Privacy() {
   return (
     <>

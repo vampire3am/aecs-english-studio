@@ -1,5 +1,10 @@
 import { getStudentSession } from '@/lib/auth';
 import { getDb } from '@/db';
+
+export const metadata = {
+  title: 'Attempt History | AECS English Studio',
+  robots: { index: false, follow: false },
+};
 import { eq, desc, sql } from 'drizzle-orm';
 import { writingSubmissions as w, examResults as e, questionHistory as q } from '@/db/schema';
 import { Suspense } from 'react';
