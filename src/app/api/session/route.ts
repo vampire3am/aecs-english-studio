@@ -65,7 +65,7 @@ export const POST = guarded('session', async (req) => {
       key,
       claim: q.started === null || undefined,
       limit: q.limit,
-      speech: q.type === 'Read aloud' && user!.age >= 18 && available(),
+      speech: q.type === 'Read aloud' && user!.ageConfirmed && user!.age >= 18 && available(),
       tip: q.tip,
       focus: q.focus,
       evidence: q.evidence,
@@ -99,7 +99,8 @@ export const POST = guarded('session', async (req) => {
       );
       if (!check.rows.length) return fail('Check your current rehearsal question.', 409);
     }
-    if (user.age < threshold) return fail('AI activities are unavailable for this age group.', 403);
+    if (!user.ageConfirmed || user.age < threshold)
+      return fail('Confirm your age in Account before using AI practice activities.', 403);
     if (!available())
       return fail('This session needs attention. Open Resources for a guided lesson.', 503);
     const warm = d.starter === 'warm';

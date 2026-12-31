@@ -26,7 +26,8 @@ export async function generate(
 ) {
   const user = await getStudentSession();
   const apiKey = process.env.GEMINI_API_KEY || process.env.GOOGLE_GENERATIVE_AI_API_KEY;
-  if (!user || user.age < threshold || !apiKey || prompt.length > 24000) throw Error('Unavailable');
+  if (!user || !user.ageConfirmed || user.age < threshold || !apiKey || prompt.length > 24000)
+    throw Error('Unavailable');
   const contents = prompt
     .replace(/[\w.+-]+@[\w.-]+\.[a-z]+/gi, '[email]')
     .replace(/\b\d{8,}\b/g, '[number]');

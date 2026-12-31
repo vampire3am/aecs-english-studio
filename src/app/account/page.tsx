@@ -7,16 +7,21 @@ import Workspace from '@/components/Workspace';
 import { Suspense } from 'react';
 import Link from 'next/link';
 import Access from '@/components/Access';
+import { readDeleteReauth } from '@/lib/googleAuth';
+
 async function Profile() {
   const s = await getStudentSession();
   if (!s) redirect('/login?next=%2Faccount');
   const [row] = await getDb()
-    .select({ verified: students.verified })
+    .select({ verified: students.verified, version: students.version })
     .from(students)
     .where(eq(students.id, s.studentId));
+  const reauth = await readDeleteReauth();
+  const deleteReauthReady = Boolean(reauth && reauth.studentId === s.studentId && reauth.version === row?.version);
+
   return (
     <>
-      {row.verified &&
+      {row?.verified &&
         process.env.STAFF_EMAILS?.toLowerCase()
           .split(',')
           .map((x) => x.trim())
@@ -35,9 +40,11 @@ async function Profile() {
         profile={{
           fullName: s.fullName,
           age: s.age,
+          ageConfirmed: s.ageConfirmed,
           email: s.email,
           level: s.level,
-          verified: row.verified,
+          verified: Boolean(row?.verified),
+          deleteReauthReady,
         }}
       />
     </>

@@ -1,6 +1,5 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { getDb } from '@/db';
-import { events } from '@/db/schema';
 import { sql } from 'drizzle-orm';
 import { resolveAppUrl, sendEmail } from '@/lib/mail';
 export const policy = process.env.CONSENT_POLICY_VERSION || 'v1';
@@ -19,9 +18,23 @@ export async function invite(id: number, email: string, version: number, kind = 
   const appUrl = resolveAppUrl();
   if (!RESEND_API_KEY || !MAIL_FROM || !appUrl) throw Error('mail unavailable');
   const code = randomBytes(32).toString('hex');
-  await getDb()
-    .insert(events)
-    .values({ key: digest(code), studentId: id, kind, data: JSON.stringify({ policy, version }) });
+  const { rows } = await getDb().execute(
+    sql`insert into events(key,student_id,kind,data)
+      select ${digest(code)},${id},${kind},${JSON.stringify({ policy, version })}
+      where not exists(
+        select 1 from events
+        where student_id=${id} and kind=${kind} and created_at>now()-interval '10 minutes'
+      )
+      and (
+        select count(*) from events
+        where student_id=${id} and kind=${kind} and created_at>now()-interval '24 hours'
+      ) < 5
+      returning key`,
+  );
+  if (!rows.length) {
+    console.warn('consent.invite.throttled', { studentId: id, kind });
+    return false;
+  }
   const ok = await sendEmail({
     to: email,
     subject: 'AECS guardian request',
@@ -30,6 +43,7 @@ export async function invite(id: number, email: string, version: number, kind = 
       new URL('/guardian#' + code, appUrl),
   });
   if (!ok) throw Error('delivery failed');
+  return true;
 }
 export async function decision(code: string, approve: boolean) {
   if (approve && process.env.GUARDIAN_FLOW_APPROVED !== 'true') return false;

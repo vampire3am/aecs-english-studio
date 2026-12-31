@@ -42,7 +42,7 @@ const schema = z.object({
 export const POST = guarded('pronunciation', async (req) => {
   const u = await getStudentSession();
   if (!u) return fail('Sign in again.', 401);
-  if (u.age < 18) return fail('Adult access only.', 403);
+  if (!u.ageConfirmed || u.age < 18) return fail('Adult access only.', 403);
   if (!available()) return fail('Speech feedback unavailable.', 503);
   const input = z
     .object({

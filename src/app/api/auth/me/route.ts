@@ -22,6 +22,7 @@ export async function GET() {
         fullName: students.fullName,
         email: students.email,
         age: students.age,
+        ageConfirmed: students.ageConfirmed,
         level: students.level,
         xp: students.xp,
         streak: students.streak,

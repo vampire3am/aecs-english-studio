@@ -44,7 +44,8 @@ const input = z
 export const POST = guarded('academic', async (req) => {
   const u = await getStudentSession();
   if (!u) return fail('Sign in first.', 401);
-  if (u.age < threshold) return fail('AI practice is unavailable for this account.', 403);
+  if (!u.ageConfirmed || u.age < threshold)
+    return fail('AI practice is unavailable until your age is confirmed.', 403);
   const parsed = input.safeParse(await req.json());
   if (!parsed.success) return fail('Invalid mock request.', 400);
   const d = parsed.data,

@@ -99,7 +99,7 @@ export const POST = guarded('assessment', async (req) => {
   let rubric;
   if (!right.length) {
     if (d.response.length < 10) return fail('Provide a longer response.');
-    if (user.age >= threshold)
+    if (user.ageConfirmed && user.age >= threshold)
       try {
         rubric = await structured(
           'rubric',

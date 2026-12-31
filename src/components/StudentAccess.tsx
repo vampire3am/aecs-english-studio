@@ -1,6 +1,13 @@
 import Access from './Access';
 import { Header, Footer } from './Site';
-export default function StudentAccess({ mode }: { mode: 'login' | 'register' }) {
+
+export default function StudentAccess({
+  mode,
+  googlePending,
+}: {
+  mode: 'login' | 'register';
+  googlePending?: { email: string; fullName: string };
+}) {
   return (
     <>
       <Header />
@@ -19,7 +26,7 @@ export default function StudentAccess({ mode }: { mode: 'login' | 'register' }) 
                 : 'Choose a goal, practise all four skills and track your progress as you go.'}
             </p>
           </div>
-          <Access mode={mode} />
+          <Access mode={mode} googlePending={googlePending} />
         </div>
       </main>
       <Footer />

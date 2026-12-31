@@ -25,7 +25,7 @@ async function handle(req: Request) {
   try {
     if (!isDatabaseConfigured()) {
       return NextResponse.json(
-        { error: 'Database is not configured yet. Connect Neon Postgres first.' },
+        { error: 'Service is temporarily unavailable. Please try again in a few minutes.' },
         { status: 503 },
       );
     }
@@ -54,7 +54,7 @@ async function handle(req: Request) {
       return NextResponse.json(
         {
           error:
-            'Email delivery is not configured on this server yet. Enter a password or continue with Google.',
+            'Email delivery is currently unavailable. Please enter a password or continue with Google.',
         },
         { status: 503 },
       );
@@ -84,6 +84,7 @@ async function handle(req: Request) {
         guardian,
         passwordHash: await hashPassword(initialSecret),
         age,
+        ageConfirmed: true,
         level: age < 13 && level === 'hard' ? 'easy' : level,
         xp: 50, // Welcome bonus XP
         streak: 1,

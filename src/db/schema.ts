@@ -24,6 +24,8 @@ export const students = pgTable('students', {
   track: text('track').default('General').notNull(),
   band: text('band'),
   verified: boolean('verified').default(false).notNull(),
+  googleSub: text('google_sub').unique(),
+  ageConfirmed: boolean('age_confirmed').default(false).notNull(),
   version: integer('version').default(0).notNull(),
   passwordHash: text('password_hash').notNull(),
   age: integer('age').notNull(),

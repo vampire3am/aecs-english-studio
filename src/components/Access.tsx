@@ -27,7 +27,7 @@ function useGoogleError() {
   const code = new URLSearchParams(search).get('googleError');
   const map: Record<string, string> = {
     setup:
-      'Google sign-in is not configured on this server yet. Add GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET in Vercel Environment Variables.',
+      'Google sign-in is temporarily unavailable. Please sign in or register using your email below.',
     cancelled: 'Google sign-in was cancelled. Pick an account or continue with email below.',
     verified_email: 'Please select a Google account with a verified email address.',
     blocked: 'This account is restricted. Contact the studio.',
@@ -35,6 +35,14 @@ function useGoogleError() {
     failed: 'Could not complete Google sign-in. Please retry.',
   };
   return code ? map[code] || map.failed : '';
+}
+function useSearchFlag(param: string) {
+  const search = useSyncExternalStore(
+    subscribe,
+    () => location.search,
+    () => '',
+  );
+  return new URLSearchParams(search).get(param);
 }
 function GoogleMark() {
   return (
@@ -69,41 +77,59 @@ const titles = {
 export default function Access({
   mode,
   profile,
+  googlePending,
 }: {
   mode: keyof typeof titles;
-  profile?: { fullName: string; level: string; email: string; verified: boolean; age: number };
+  profile?: {
+    fullName: string;
+    level: string;
+    email: string;
+    verified: boolean;
+    age: number;
+    ageConfirmed?: boolean;
+    deleteReauthReady?: boolean;
+  };
+  googlePending?: { email: string; fullName: string };
 }) {
   const [message, notice] = useState(''),
     [busy, wait] = useState(false),
     [age, setAge] = useState(0),
+    [confirmAgeVal, setConfirmAgeVal] = useState(profile?.age || 18),
     [visible, reveal] = useState(false),
     [setPasswordByEmail, togglePasswordByEmail] = useState(false),
     [pending, confirmSignup] = useState(false);
   const destination = useDestination();
   const googleError = useGoogleError();
+  const deleteError = useSearchFlag('deleteError');
+  const deleteTokenFlag = useSearchFlag('deleteToken');
+  const confirmFlag = useSearchFlag('confirm');
   const signup = mode === 'register',
     login = mode === 'login',
     recover = mode === 'recover',
     account = mode === 'account';
+  const isGoogleSignup = signup && Boolean(googlePending);
   async function run(action: string, data: Record<string, unknown> = {}) {
     wait(true);
     notice('');
     try {
-      const response = await fetch(
-        '/api/auth/' +
-          (action === 'login' || action === 'register' || action === 'logout' ? action : 'account'),
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            ...data,
-            guardian: data.guardian || undefined,
-            setPasswordByEmail: signup ? setPasswordByEmail : undefined,
-            action,
-            token: location.hash.slice(1),
-          }),
-        },
-      );
+      const endpoint =
+        action === 'googleComplete'
+          ? '/api/auth/google/complete'
+          : '/api/auth/' +
+            (action === 'login' || action === 'register' || action === 'logout'
+              ? action
+              : 'account');
+      const response = await fetch(endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          ...data,
+          guardian: data.guardian || undefined,
+          setPasswordByEmail: signup && !isGoogleSignup ? setPasswordByEmail : undefined,
+          action,
+          token: location.hash.slice(1),
+        }),
+      });
       const result = await response.json();
       if (!response.ok) {
         notice(result.error || 'Could not complete that request. Try again.');
@@ -112,6 +138,13 @@ export default function Access({
       if (result.pending) {
         if (signup) confirmSignup(true);
         notice(result.message);
+        if (action === 'confirmAge') {
+          location.replace('/login');
+        }
+        return;
+      }
+      if (action === 'googleComplete' && result.destination) {
+        location.replace(result.destination);
         return;
       }
       if (action === 'register' || action === 'login') {
@@ -122,12 +155,12 @@ export default function Access({
         );
         return;
       }
-      if (action === 'logout') {
+      if (action === 'logout' || action === 'delete' || action === 'reset' || action === 'verify') {
         location.replace('/login');
         return;
       }
-      if (action === 'delete' || action === 'reset' || action === 'verify') {
-        location.replace('/login');
+      if (action === 'confirmAge') {
+        location.replace('/account');
         return;
       }
       notice(result.message || 'Changes saved.');
@@ -169,7 +202,7 @@ export default function Access({
         </p>
       )}
       {recover && <p>Enter your account email to request a one-time link, or sign in with Google.</p>}
-      {(login || signup || recover) && (
+      {(login || (signup && !isGoogleSignup) || recover) && (
         <div className="googleAuthBlock">
           <a className="googleAuthBtn" href={'/api/auth/google' + destination}>
             <GoogleMark />
@@ -181,10 +214,74 @@ export default function Access({
           </div>
         </div>
       )}
+      {isGoogleSignup && googlePending && (
+        <p className="identity" role="status">
+          <b>Google verified</b>
+          {googlePending.email} · Confirm your name, age and starting level to finish creating your account.
+        </p>
+      )}
+      {account && profile && profile.ageConfirmed === false && (
+        <section className="box mt-4 mb-6" aria-label="Confirm your profile and age">
+          <h2>{confirmFlag ? 'Confirm your name and age to continue' : 'Confirm your age'}</h2>
+          <p>
+            Please confirm your full name and age before opening AI practice or speech recording.
+          </p>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              run('confirmAge', Object.fromEntries(new FormData(e.currentTarget)));
+            }}
+          >
+            <label>
+              Full name
+              <input
+                required
+                name="fullName"
+                defaultValue={profile.fullName}
+                minLength={2}
+                maxLength={80}
+              />
+            </label>
+            <label>
+              Age
+              <input
+                required
+                name="age"
+                type="number"
+                min={6}
+                max={99}
+                value={confirmAgeVal || ''}
+                onChange={(e) => setConfirmAgeVal(Number(e.target.value))}
+              />
+            </label>
+            {confirmAgeVal > 0 && confirmAgeVal < 18 && (
+              <label>
+                Guardian email (required below your regional consent age)
+                <input name="guardian" type="email" required={confirmAgeVal < 13} />
+              </label>
+            )}
+            <label>
+              Practice level
+              <select name="level" defaultValue={profile.level}>
+                <option value="beginner">Beginner</option>
+                <option value="easy">Elementary</option>
+                <option value="intermediate">Intermediate</option>
+                {confirmAgeVal >= 13 && <option value="hard">Advanced</option>}
+              </select>
+            </label>
+            <button className="primary mt-2" disabled={busy} type="submit">
+              {busy ? 'Please wait…' : 'Confirm profile & age'}
+            </button>
+          </form>
+        </section>
+      )}
       <form
         onSubmit={(e) => {
           e.preventDefault();
-          run(mode, Object.fromEntries(new FormData(e.currentTarget)));
+          run(
+            isGoogleSignup ? 'googleComplete' : mode,
+            Object.fromEntries(new FormData(e.currentTarget)),
+          );
         }}
       >
         {(signup || account) && (
@@ -194,13 +291,13 @@ export default function Access({
               required
               name="fullName"
               autoComplete="name"
-              defaultValue={profile?.fullName}
+              defaultValue={googlePending?.fullName || profile?.fullName}
               minLength={2}
               maxLength={80}
             />
           </label>
         )}
-        {(login || signup || recover) && (
+        {(login || (signup && !isGoogleSignup) || recover) && (
           <label>
             Email
             <input type="email" required name="email" autoComplete="email" />
@@ -231,7 +328,7 @@ export default function Access({
             </select>
           </label>
         )}
-        {signup && (
+        {signup && !isGoogleSignup && (
           <label className="authCheckRow">
             <input
               type="checkbox"
@@ -241,7 +338,7 @@ export default function Access({
             <span>Email me a link to set my password</span>
           </label>
         )}
-        {((signup && !setPasswordByEmail) || login || mode === 'reset') && (
+        {((signup && !isGoogleSignup && !setPasswordByEmail) || login || mode === 'reset') && (
           <div className="entryPassword">
             <label htmlFor="entry-password">
               {login ? 'Password' : 'Password · 10 characters minimum'}
@@ -320,24 +417,68 @@ export default function Access({
             <Link href="/privacy">Privacy →</Link>
             <Link href="/guardian">Guardian consent →</Link>
           </div>
-          <details className="mt-6 danger">
+          <details
+            className="mt-6 danger"
+            open={Boolean(profile?.deleteReauthReady || deleteTokenFlag || deleteError)}
+          >
             <summary>Delete account</summary>
             <p>This permanently removes your account and saved work.</p>
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                if (confirm('Permanently delete this account and all saved work?'))
-                  run('delete', Object.fromEntries(new FormData(e.currentTarget)));
-              }}
-            >
-              <label>
-                Current password
-                <input name="password" type="password" required />
-              </label>
-              <button className="mt-4 text-red-700" disabled={busy}>
-                Delete permanently
-              </button>
-            </form>
+            {deleteError === 'mismatch' && (
+              <p role="status">
+                Please sign in with the Google account linked to this profile to confirm deletion.
+              </p>
+            )}
+            {profile?.deleteReauthReady || deleteTokenFlag ? (
+              <div className="mt-3">
+                <p>
+                  {profile?.deleteReauthReady
+                    ? 'Google re-authentication confirmed.'
+                    : 'Email deletion link loaded.'}
+                </p>
+                <button
+                  type="button"
+                  className="mt-2 text-red-700"
+                  disabled={busy}
+                  onClick={() => {
+                    if (confirm('Permanently delete this account and all saved work?'))
+                      run('delete');
+                  }}
+                >
+                  Confirm permanent deletion
+                </button>
+              </div>
+            ) : (
+              <>
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    if (confirm('Permanently delete this account and all saved work?'))
+                      run('delete', Object.fromEntries(new FormData(e.currentTarget)));
+                  }}
+                >
+                  <label>
+                    Current password
+                    <input name="password" type="password" required />
+                  </label>
+                  <button className="mt-4 text-red-700" disabled={busy}>
+                    Delete permanently
+                  </button>
+                </form>
+                <div className="en-row accountActions mt-4">
+                  <a className="quiet" href="/api/auth/google?purpose=delete">
+                    Re-authenticate with Google to delete
+                  </a>
+                  <button
+                    type="button"
+                    className="quiet"
+                    disabled={busy}
+                    onClick={() => run('sendDelete')}
+                  >
+                    Email me a deletion link
+                  </button>
+                </div>
+              </>
+            )}
           </details>
         </>
       )}

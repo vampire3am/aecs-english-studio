@@ -64,6 +64,13 @@ test('student progress and grading on a disposable database', { timeout: 75000 }
     return JSON.parse(body);
   }
   await api('health');
+  const fixture = async (command) => {
+    const message = require('node:events').once(proc, 'message', {
+      signal: AbortSignal.timeout(4000),
+    });
+    proc.send(command);
+    return (await message)[0];
+  };
   const { SignJWT } = await import('jose');
   const oldToken = await new SignJWT({ studentId: 1 })
     .setProtectedHeader({ alg: 'HS256' })
@@ -102,8 +109,14 @@ test('student progress and grading on a disposable database', { timeout: 75000 }
   await api('auth/login', child, 401);
   await api('auth/guardian', { action: 'approve', code: consentCode });
   await api('auth/login', child);
+  // Cooldown suppresses an immediate duplicate request within 10 minutes
+  await api('auth/guardian', { action: 'request', email: child.email });
+  await pause(80);
+  assert.equal(code, consentCode);
+  await fixture('expireGuardianCooldown');
   await api('auth/guardian', { action: 'request', email: child.email });
   await pause(120);
+  assert.notEqual(code, consentCode);
   await api('auth/guardian', { action: 'withdraw', code });
   await api('auth/me', undefined, 401);
   await api('auth/login', child, 401);
@@ -219,13 +232,6 @@ test('student progress and grading on a disposable database', { timeout: 75000 }
   await api('ai/vocab-pack', {});
   const duePage = await (await fetch(new URL('/study', url), { headers: { cookie } })).text();
   assert.ok(duePage.includes('Able to recover quickly'));
-  const fixture = async (command) => {
-    const message = require('node:events').once(proc, 'message', {
-      signal: AbortSignal.timeout(4000),
-    });
-    proc.send(command);
-    return (await message)[0];
-  };
   const { card } = await fixture('fixtures');
   const recall = { action: 'review', item: card.id, answer: card.solution };
   assert.match((await api('study', recall)).message, /Correct/);

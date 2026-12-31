@@ -82,7 +82,7 @@ export const POST = guarded('classes', async (req) => {
       break;
     case 'share':
     case 'stopSharing':
-      if (a.action === 'share' && u.age < 18)
+      if (a.action === 'share' && (!u.ageConfirmed || u.age < 18))
         return fail('Sharing is available for adult learners only.', 403);
       query = sql`insert into events(key,student_id,kind,data) select 'weekly:'||e.id,e.student_id,'share_week',${a.action === 'share' ? 'yes' : 'no'} from enrolments e join classes c on c.id=e.class_id join members m on m.org_id=c.org_id and m.student_id=e.student_id and m.role='student' where e.class_id=${a.group} and e.student_id=${s} and ${owner} on conflict(key) do update set data=excluded.data,created_at=now() where events.student_id=excluded.student_id and events.kind='share_week'`;
       break;

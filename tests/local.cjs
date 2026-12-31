@@ -31,7 +31,34 @@ process.on('message', async (m) => {
     );
     process.send({ changed: true });
   }
+  if (m === 'expireGuardianCooldown') {
+    await db.exec(
+      "update events set created_at=created_at-interval '15 minutes' where kind='guardian'",
+    );
+    process.send({ cooldownCleared: true });
+  }
+  if (m === 'ageGuardianDay') {
+    await db.exec(
+      "update events set created_at=created_at-interval '25 hours' where kind='guardian'",
+    );
+    process.send({ dayCleared: true });
+  }
 });
+let googleKeysPromise;
+async function getGoogleKeys() {
+  if (!googleKeysPromise) {
+    googleKeysPromise = (async () => {
+      const { generateKeyPair, exportJWK } = await import('jose');
+      const pair = await generateKeyPair('ES256');
+      const jwk = await exportJWK(pair.publicKey);
+      jwk.kid = 'test-google-key';
+      jwk.alg = 'ES256';
+      jwk.use = 'sig';
+      return { privateKey: pair.privateKey, jwk };
+    })();
+  }
+  return googleKeysPromise;
+}
 const orderedTasks = new Set();
 let noteRetry = true;
 let outage = true;
@@ -42,8 +69,37 @@ global.fetch = async (url, options) => {
     String(url) === 'https://api.resend.com/emails' &&
     process.env.RESEND_API_KEY === 'test-only'
   ) {
-    process.send?.({ token: JSON.parse(options.body).text.split('#')[1] });
+    const mail = JSON.parse(options.body);
+    process.send?.({
+      token: mail.text.split('#')[1],
+      emailSent: { to: mail.to?.[0] ?? mail.to, subject: mail.subject, text: mail.text },
+    });
     return Response.json({ ok: true });
+  }
+  if (String(url?.url ?? url).startsWith('https://www.googleapis.com/oauth2/v3/certs')) {
+    const { jwk } = await getGoogleKeys();
+    return Response.json({ keys: [jwk] });
+  }
+  if (String(url?.url ?? url).startsWith('https://oauth2.googleapis.com/token')) {
+    const bodyText = String(options?.body ?? (await url.clone().text()));
+    const params = new URLSearchParams(bodyText);
+    const claims = JSON.parse(Buffer.from(params.get('code') || '', 'base64url').toString('utf8'));
+    const { privateKey } = await getGoogleKeys();
+    const { SignJWT } = await import('jose');
+    const id_token = await new SignJWT({
+      sub: claims.sub,
+      email: claims.email,
+      name: claims.name,
+      email_verified: claims.email_verified,
+      nonce: claims.nonce,
+    })
+      .setProtectedHeader({ alg: 'ES256', kid: 'test-google-key' })
+      .setIssuer('https://accounts.google.com')
+      .setAudience(process.env.GOOGLE_CLIENT_ID || 'test-google-client-id')
+      .setIssuedAt()
+      .setExpirationTime('10m')
+      .sign(privateKey);
+    return Response.json({ id_token });
   }
   if (String(url?.url ?? url).includes('generativelanguage.googleapis.com')) {
     const data = options?.body ?? (await url.clone().text());

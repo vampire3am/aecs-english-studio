@@ -17,7 +17,7 @@ async function handle(req: Request) {
   try {
     if (!isDatabaseConfigured()) {
       return NextResponse.json(
-        { error: 'Database is not configured yet. Connect Neon Postgres first.' },
+        { error: 'Service is temporarily unavailable. Please try again in a few minutes.' },
         { status: 503 },
       );
     }
@@ -61,6 +61,7 @@ async function handle(req: Request) {
       email: student.email,
       fullName: student.fullName,
       age: student.age,
+      ageConfirmed: student.ageConfirmed,
       level: student.level,
     });
 

@@ -4,23 +4,24 @@ import { createRemoteJWKSet, jwtVerify, type JWTPayload } from 'jose';
 import crypto from 'node:crypto';
 import { eq, sql } from 'drizzle-orm';
 import { getDb, isDatabaseConfigured } from '@/db';
-import { students } from '@/db/schema';
-import { hashPassword, setStudentSessionCookie } from '@/lib/auth';
+import { students, type Student } from '@/db/schema';
+import { clearStudentSessionCookie, getStudentSession, hashPassword, setStudentSessionCookie } from '@/lib/auth';
 import { admitted } from '@/lib/consent';
+import {
+  DELETE_REAUTH_COOKIE,
+  GOOGLE_PENDING_COOKIE,
+  OAUTH_COOKIE,
+  cookieOptions,
+  getGoogleSecretKey,
+  sealToken,
+} from '@/lib/googleAuth';
 import { consume } from '@/lib/guard';
-import { isMailConfigured, resolveAppUrl, sendRegistrationEmail } from '@/lib/mail';
+import { resolveAppUrl } from '@/lib/mail';
 import { utcDailyProgressSql } from '@/lib/practice';
 import { returnPath } from '@/lib/returnPath';
-import { OAUTH_COOKIE } from '../route';
 
 const GOOGLE_JWKS = createRemoteJWKSet(new URL('https://www.googleapis.com/oauth2/v3/certs'));
 const digest = (v: string) => crypto.createHash('sha256').update(v).digest('hex');
-
-function getSecretKey(): Uint8Array | null {
-  const secret = process.env.AUTH_SECRET || process.env.JWT_SECRET;
-  if (!secret || secret.length < 32) return null;
-  return new TextEncoder().encode(secret);
-}
 
 function redirectLogin(appUrl: string, reason: string) {
   const u = new URL('/login', appUrl);
@@ -38,7 +39,7 @@ export async function GET(req: Request) {
 
   const clientId = process.env.GOOGLE_CLIENT_ID;
   const clientSecret = process.env.GOOGLE_CLIENT_SECRET;
-  const key = getSecretKey();
+  const key = getGoogleSecretKey();
   if (!clientId || !clientSecret || !key) return redirectLogin(appUrl, 'setup');
 
   const errParam = reqUrl.searchParams.get('error');
@@ -95,11 +96,14 @@ export async function GET(req: Request) {
     if (
       payload.email_verified !== true ||
       typeof payload.email !== 'string' ||
+      typeof payload.sub !== 'string' ||
+      !payload.sub ||
       payload.nonce !== statePayload.nonce
     ) {
       return redirectLogin(appUrl, 'verified_email');
     }
 
+    const sub = payload.sub.trim();
     const email = payload.email.trim().toLowerCase();
     const fullName = String(payload.name || email.split('@')[0] || 'Student')
       .trim()
@@ -114,88 +118,187 @@ export async function GET(req: Request) {
     if (!allowed) return redirectLogin(appUrl, 'failed');
 
     const db = getDb();
-    const today = new Date().toISOString().slice(0, 10);
-    let [student] = await db.select().from(students).where(eq(students.email, email)).limit(1);
+
+    // Handle fresh Google re-authentication for B03 account deletion.
+    if (statePayload.purpose === 'delete') {
+      const current = await getStudentSession();
+      if (!current || current.studentId !== statePayload.intendedStudentId) {
+        return redirectLogin(appUrl, 'failed');
+      }
+      const [ownerRow] = await db
+        .select()
+        .from(students)
+        .where(eq(students.id, current.studentId))
+        .limit(1);
+      if (
+        !ownerRow ||
+        ownerRow.blocked ||
+        (ownerRow.googleSub ? ownerRow.googleSub !== sub : ownerRow.email !== email)
+      ) {
+        const failRes = NextResponse.redirect(new URL('/account?deleteError=mismatch', appUrl));
+        failRes.cookies.delete(OAUTH_COOKIE);
+        return failRes;
+      }
+      if (!ownerRow.googleSub) {
+        await db
+          .update(students)
+          .set({ googleSub: sub })
+          .where(sql`id=${ownerRow.id} and google_sub is null`);
+      }
+      const reauthToken = await sealToken(
+        { studentId: ownerRow.id, version: ownerRow.version, purpose: 'delete' },
+        '5m',
+      );
+      if (!reauthToken) return redirectLogin(appUrl, 'failed');
+      const res = NextResponse.redirect(new URL('/account?deleteReady=1', appUrl));
+      res.cookies.delete(OAUTH_COOKIE);
+      res.cookies.set(DELETE_REAUTH_COOKIE, reauthToken, cookieOptions(300));
+      return res;
+    }
+
+    // Match immutable Google sub first, falling back to email.
+    let [student]: (Student | undefined)[] = await db
+      .select()
+      .from(students)
+      .where(eq(students.googleSub, sub))
+      .limit(1);
+
+    if (!student) {
+      [student] = await db.select().from(students).where(eq(students.email, email)).limit(1);
+      if (student?.googleSub && student.googleSub !== sub) {
+        return redirectLogin(appUrl, 'failed');
+      }
+    }
 
     if (student) {
       if (student.blocked) return redirectLogin(appUrl, 'blocked');
-      if (!admitted(student)) return redirectLogin(appUrl, 'guardian');
 
       const dailyUpdate = utcDailyProgressSql();
+
+      if (!student.verified) {
+        // B01: Unverified password row claimed via verified Google sign-in.
+        // Atomically replace credentials, increment version (revoking old cookies), and revoke pending tokens.
+        const freshPasswordHash = await hashPassword(crypto.randomBytes(32).toString('hex'));
+        const claimed = await db.execute(sql`
+          WITH taken AS (
+            UPDATE students
+            SET verified = true,
+                google_sub = COALESCE(google_sub, ${sub}),
+                password_hash = ${freshPasswordHash},
+                version = version + 1,
+                age_confirmed = false,
+                streak = ${dailyUpdate.streak},
+                hearts = ${dailyUpdate.hearts},
+                last_active_date = ${dailyUpdate.lastActiveDate}
+            WHERE id = ${student.id}
+              AND version = ${student.version}
+              AND NOT blocked
+              AND (google_sub IS NULL OR google_sub = ${sub})
+            RETURNING id, full_name, email, age, age_confirmed, level, version, blocked, consent
+          ),
+          cancelled AS (
+            UPDATE events
+            SET used = true
+            WHERE student_id IN (SELECT id FROM taken)
+              AND NOT used
+              AND kind IN ('verify', 'reset', 'welcome')
+          )
+          SELECT * FROM taken
+        `);
+        const taken = claimed.rows[0];
+        if (!taken) return redirectLogin(appUrl, 'failed');
+
+        await db.execute(
+          sql`insert into audit(action,subject,status) values('auth/google',${digest('id:' + String(taken.id))},200)`,
+        );
+
+        const rowConsent = {
+          age: Number(taken.age),
+          blocked: Boolean(taken.blocked),
+          consent: taken.consent ? String(taken.consent) : null,
+        };
+        if (!admitted(rowConsent)) {
+          await clearStudentSessionCookie();
+          return redirectLogin(appUrl, 'guardian');
+        }
+
+        await setStudentSessionCookie({
+          studentId: Number(taken.id),
+          version: Number(taken.version),
+          email: String(taken.email),
+          fullName: String(taken.full_name),
+          age: Number(taken.age),
+          ageConfirmed: Boolean(taken.age_confirmed),
+          level: String(taken.level),
+        });
+        const res = NextResponse.redirect(new URL('/account?confirm=1', appUrl));
+        res.cookies.delete(OAUTH_COOKIE);
+        return res;
+      }
+
+      if (!admitted(student)) return redirectLogin(appUrl, 'guardian');
+
       const [updated] = await db
         .update(students)
         .set({
-          verified: true,
+          googleSub: student.googleSub ?? sub,
           streak: dailyUpdate.streak,
           hearts: dailyUpdate.hearts,
           lastActiveDate: dailyUpdate.lastActiveDate,
         })
-        .where(sql`id=${student.id} and version=${student.version} and not blocked`)
+        .where(
+          sql`id=${student.id} and version=${student.version} and not blocked and (google_sub is null or google_sub=${sub})`,
+        )
         .returning();
       if (!updated) return redirectLogin(appUrl, 'failed');
-      student = updated;
-    } else {
-      const generatedSecret = crypto.randomBytes(32).toString('hex');
-      const [created] = await db
-        .insert(students)
-        .values({
-          fullName: fullName.length >= 2 ? fullName : 'AECS Learner',
-          email,
-          passwordHash: await hashPassword(generatedSecret),
-          age: 18,
-          level: 'beginner',
-          verified: true,
-          xp: 50,
-          streak: 1,
-          hearts: 5,
-          lastActiveDate: today,
-        })
-        .onConflictDoNothing()
-        .returning();
 
-      if (!created) {
-        [student] = await db.select().from(students).where(eq(students.email, email)).limit(1);
-        if (!student || !admitted(student)) return redirectLogin(appUrl, 'failed');
-      } else {
-        student = created;
-        if (isMailConfigured()) {
-          try {
-            const resetCode = crypto.randomBytes(32).toString('hex');
-            await db.execute(
-              sql`insert into events(key,student_id,kind,data) values(${digest(resetCode)},${student.id},'welcome',${String(student.version)})`,
-            );
-            await sendRegistrationEmail({
-              to: student.email,
-              fullName: student.fullName,
-              appUrl,
-              token: resetCode,
-            });
-          } catch {
-            // Keep Google sign-in instant even if welcome email fails
-          }
-        }
-      }
+      await db.execute(
+        sql`insert into audit(action,subject,status) values('auth/google',${digest('id:' + updated.id)},200)`,
+      );
+
+      await setStudentSessionCookie({
+        studentId: updated.id,
+        version: updated.version,
+        email: updated.email,
+        fullName: updated.fullName,
+        age: updated.age,
+        ageConfirmed: updated.ageConfirmed,
+        level: updated.level,
+      });
+
+      const nextStr = typeof statePayload.next === 'string' ? statePayload.next : null;
+      const tabStr = typeof statePayload.tab === 'string' ? statePayload.tab : '';
+      const targetPath = !updated.ageConfirmed
+        ? '/account?confirm=1'
+        : returnPath(nextStr) || `/learn${tabStr ? `?tab=${encodeURIComponent(tabStr)}` : ''}`;
+      const res = NextResponse.redirect(new URL(targetPath, appUrl));
+      res.cookies.delete(OAUTH_COOKIE);
+      return res;
     }
 
-    await db.execute(
-      sql`insert into audit(action,subject,status) values('auth/google',${digest('id:' + student.id)},200)`,
+    // B02: Hold verified Google identity in short-lived sealed cookie until age & level are confirmed.
+    const nextStr = typeof statePayload.next === 'string' ? statePayload.next : undefined;
+    const tabStr = typeof statePayload.tab === 'string' ? statePayload.tab : undefined;
+    const pendingToken = await sealToken(
+      {
+        sub,
+        email,
+        fullName: fullName.length >= 2 ? fullName : 'AECS Learner',
+        ...(nextStr ? { next: nextStr } : {}),
+        ...(tabStr ? { tab: tabStr } : {}),
+      },
+      '15m',
     );
+    if (!pendingToken) return redirectLogin(appUrl, 'setup');
 
-    await setStudentSessionCookie({
-      studentId: student.id,
-      version: student.version,
-      email: student.email,
-      fullName: student.fullName,
-      age: student.age,
-      level: student.level,
-    });
+    const regUrl = new URL('/register', appUrl);
+    regUrl.searchParams.set('google', '1');
+    if (nextStr) regUrl.searchParams.set('next', nextStr);
+    if (tabStr) regUrl.searchParams.set('tab', tabStr);
 
-    const nextStr = typeof statePayload.next === 'string' ? statePayload.next : null;
-    const tabStr = typeof statePayload.tab === 'string' ? statePayload.tab : '';
-    const targetPath =
-      returnPath(nextStr) || `/learn${tabStr ? `?tab=${encodeURIComponent(tabStr)}` : ''}`;
-    const res = NextResponse.redirect(new URL(targetPath, appUrl));
+    const res = NextResponse.redirect(regUrl);
     res.cookies.delete(OAUTH_COOKIE);
+    res.cookies.set(GOOGLE_PENDING_COOKIE, pendingToken, cookieOptions(900));
     return res;
   } catch {
     return redirectLogin(appUrl, 'failed');

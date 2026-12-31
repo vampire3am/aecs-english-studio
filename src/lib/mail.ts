@@ -126,25 +126,45 @@ export async function sendAuthActionEmail({
   appUrl,
   token,
 }: {
-  kind: 'reset' | 'verify';
+  kind: 'reset' | 'verify' | 'delete';
   to: string;
   appUrl: string;
   token: string;
 }): Promise<boolean> {
-  const link = new URL(`/${kind}#${token}`, appUrl).toString();
+  const link =
+    kind === 'delete'
+      ? new URL(`/account?deleteToken=1#${token}`, appUrl).toString()
+      : new URL(`/${kind}#${token}`, appUrl).toString();
+  const copy = {
+    reset: {
+      subject: 'Reset your AECS password',
+      heading: 'Reset your password',
+      lead: 'Open the single-use link below within 30 minutes to choose a new password for your AECS English Studio account.',
+      cta: 'Set new password',
+    },
+    verify: {
+      subject: 'Verify your AECS email',
+      heading: 'Confirm your email',
+      lead: 'Open the single-use link below within 30 minutes to verify your email address.',
+      cta: 'Verify email',
+    },
+    delete: {
+      subject: 'Confirm deleting your AECS account',
+      heading: 'Delete your AECS account',
+      lead: 'Open this single-use link within 30 minutes if you chose to permanently delete your account and saved learning records.',
+      cta: 'Confirm account deletion',
+    },
+  }[kind];
   return sendEmail({
     to,
-    subject: kind === 'reset' ? 'Reset your AECS password' : 'Verify your AECS email',
+    subject: copy.subject,
     text:
       'Open this single-use link within 30 minutes. Ignore this message if you did not request it. ' +
       link,
     html: renderCardHtml({
-      heading: kind === 'reset' ? 'Reset your password' : 'Confirm your email',
-      lead:
-        kind === 'reset'
-          ? 'Open the single-use link below within 30 minutes to choose a new password for your AECS English Studio account.'
-          : 'Open the single-use link below within 30 minutes to verify your email address.',
-      ctaLabel: kind === 'reset' ? 'Set new password' : 'Verify email',
+      heading: copy.heading,
+      lead: copy.lead,
+      ctaLabel: copy.cta,
       ctaHref: link,
       footnote: 'Ignore this message if you did not request it.',
     }),

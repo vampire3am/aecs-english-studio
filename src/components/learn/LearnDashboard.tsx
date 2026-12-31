@@ -150,7 +150,7 @@ export function LearnDashboard({
           <h1>{activeItem.label}</h1>
           <p>
             {student.fullName.split(' ')[0]} <span>·</span>{' '}
-            {isKid ? 'Youth Track (<13)' : `English studio (${student.age} yrs)`}
+            {isKid ? 'Youth Track' : 'English Studio'}
           </p>
         </div>
         <div className="personal">

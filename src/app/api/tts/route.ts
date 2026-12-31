@@ -15,7 +15,8 @@ const bodySchema = z.object({
 export const POST = guarded('tts', async (req) => {
   const user = await getStudentSession();
   if (!user) return fail('Sign in again.', 401);
-  if (user.age < threshold || !available()) return fail('Neural voice unavailable.', 503);
+  if (!user.ageConfirmed || user.age < threshold || !available())
+    return fail('Neural voice unavailable.', 503);
 
   const parsed = bodySchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return fail('Provide valid speech text.', 400);

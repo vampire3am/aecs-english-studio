@@ -37,6 +37,7 @@ export interface StudentSessionPayload {
   email: string;
   fullName: string;
   age: number;
+  ageConfirmed: boolean;
   level: string;
 }
 
@@ -95,6 +96,7 @@ async function lookup(id: number, version: unknown) {
       email: students.email,
       fullName: students.fullName,
       age: students.age,
+      ageConfirmed: students.ageConfirmed,
       level: students.level,
       version: students.version,
     })
@@ -106,6 +108,7 @@ async function lookup(id: number, version: unknown) {
     version: row.version,
     email: row.email,
     age: row.age,
+    ageConfirmed: row.ageConfirmed,
     level: row.level,
     fullName: row.fullName,
   };
