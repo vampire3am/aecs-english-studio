@@ -27,7 +27,7 @@ process.on('message', async (m) => {
   }
   if (m === 'yesterday') {
     await db.exec(
-      "update students set last_active_date=(current_date-1)::text where email='demo@example.com'",
+      "update students set last_active_date=((now() AT TIME ZONE coalesce(time_zone, 'Asia/Kathmandu'))::date - 1)::text where email='demo@example.com'",
     );
     process.send({ changed: true });
   }

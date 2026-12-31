@@ -272,6 +272,39 @@
 .answer svg {
   margin-left: auto;
 }
+.question textarea {
+  width: 100%;
+  box-sizing: border-box;
+  margin-top: 12px;
+  padding: 12px 14px;
+  border: 1px solid #cbd9ec;
+  border-radius: 12px;
+  font: inherit;
+  line-height: 1.55;
+  color: var(--ink);
+  background: #ffffff;
+}
+.question .sampleNext {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-top: 14px;
+}
+.question .sampleNext button {
+  padding: 10px 16px;
+  border-radius: 10px;
+  font-weight: 700;
+  font-size: 14px;
+  border: 1px solid #cbd9ec;
+  background: #edf3ff;
+  color: #1748c2;
+}
+.question .sampleNext button:first-child {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #ffffff;
+}
 .sampleEnd {
   justify-content: space-between;
   font-size: 14px;

@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
-import { Space_Grotesk, Plus_Jakarta_Sans, JetBrains_Mono } from 'next/font/google';
+import localFont from 'next/font/local';
+import './tokens.css';
 import './globals.css';
 import './studio.css';
 import './english.css';
@@ -8,22 +9,25 @@ import './atlas.css';
 import './student.css';
 import './cabin.css';
 
-const spaceGrotesk = Space_Grotesk({
+const spaceGrotesk = localFont({
+  src: './fonts/space-grotesk.woff2',
   variable: '--font-display',
-  subsets: ['latin'],
-  weight: 'variable',
+  weight: '300 700',
+  display: 'swap',
 });
 
-const jakarta = Plus_Jakarta_Sans({
+const jakarta = localFont({
+  src: './fonts/plus-jakarta-sans.woff2',
   variable: '--font-jakarta',
-  subsets: ['latin'],
-  weight: 'variable',
+  weight: '200 800',
+  display: 'swap',
 });
 
-const jetbrainsMono = JetBrains_Mono({
+const jetbrainsMono = localFont({
+  src: './fonts/jetbrains-mono.woff2',
   variable: '--font-mono',
-  preload: false,
-  subsets: ['latin'],
+  weight: '100 800',
+  display: 'swap',
 });
 
 export const metadata: Metadata = {

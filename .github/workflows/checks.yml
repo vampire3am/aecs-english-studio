@@ -12,6 +12,15 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
+      - run: npm run typecheck
       - run: npm run lint
       - run: npm run build
       - run: npm test
+      - run: npm run test:catalogue
+      - run: npm run test:phases
+      - run: npm audit --omit=dev
+      - name: Run headless browser smoke tests (Playwright)
+        run: |
+          npm install --no-save playwright-core
+          npx playwright install chromium
+          BROWSER_CHANNEL= npm run test:browser

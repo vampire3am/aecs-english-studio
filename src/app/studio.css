@@ -726,6 +726,41 @@ footer small {
   background-size: cover;
   background-position: 50% 47%;
 }
+.wrap .btn,
+.wrap .go,
+.wrap .quiet {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 8px 16px;
+  border-radius: 10px;
+  font-size: 14px;
+  font-weight: 700;
+  text-decoration: none;
+  border: 1px solid transparent;
+}
+.wrap .btn,
+.wrap .go {
+  background: var(--blue);
+  color: #ffffff;
+}
+.wrap .quiet {
+  background: var(--pale);
+  color: var(--mark);
+  border-color: var(--line);
+}
+.wrap .sheet :is(input, textarea, select) {
+  width: 100%;
+  margin-top: 6px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #ffffff;
+  color: var(--ink);
+  font: inherit;
+}
 @media (max-width: 760px) {
   .studio .banner {
     background-position: 22% 36%;

@@ -7,6 +7,7 @@ import { z } from 'zod';
 import { getDb, isDatabaseConfigured } from '@/db';
 import { students } from '@/db/schema';
 import { hashPassword } from '@/lib/auth';
+import { dayInTimeZone } from '@/lib/time';
 import { isMailConfigured, resolveAppUrl, sendRegistrationEmail } from '@/lib/mail';
 
 const digest = (v: string) => createHash('sha256').update(v).digest('hex');
@@ -74,7 +75,7 @@ async function handle(req: Request) {
       );
 
     const db = getDb();
-    const today = new Date().toISOString().slice(0, 10);
+    const today = dayInTimeZone();
     const initialSecret = setPasswordByEmail ? randomBytes(32).toString('hex') : password!;
     const [created] = await db
       .insert(students)

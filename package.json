@@ -6,7 +6,10 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
+    "typecheck": "tsc --noEmit",
     "test": "node --test tests/bank.test.cjs tests/studio.test.cjs",
+    "test:catalogue": "node --test tests/catalogue.test.cjs",
+    "test:phases": "node --test tests/phase1-security.test.cjs && node --test tests/phase2-quality-scoring.test.cjs && node --test tests/phase3-studio.test.cjs && node --test tests/phase4-teach.test.cjs && node --test tests/phase5-exams.test.cjs && node --test tests/phase6-ai-eval.test.cjs && node --test tests/phase7-public.test.cjs && node --test tests/phase8-qa.test.cjs",
     "test:browser": "node tests/browser.cjs",
     "lint": "eslint src --max-warnings=0"
   },

@@ -1,0 +1,22 @@
+/* Central AECS English Studio Design Tokens (B35 / F13) */
+:root {
+  --aecs-ink: #0e2347;
+  --aecs-blue: #1754d8;
+  --aecs-blue-hover: #1449bd;
+  --aecs-line: #d8e4f0;
+  --aecs-quiet: #465d77;
+  --aecs-mist: #f2f7fc;
+  --aecs-paper: #ffffff;
+  --aecs-pale: #edf3ff;
+  --aecs-mark: #1748c2;
+  --ink: var(--aecs-ink);
+  --blue: var(--aecs-blue);
+  --accent: var(--aecs-blue);
+  --accent-hover: var(--aecs-blue-hover);
+  --line: var(--aecs-line);
+  --quiet: var(--aecs-quiet);
+  --mist: var(--aecs-mist);
+  --paper: var(--aecs-paper);
+  --pale: var(--aecs-pale);
+  --mark: var(--aecs-mark);
+}

@@ -10,6 +10,7 @@ import { GOOGLE_PENDING_COOKIE, readGooglePendingIdentity } from '@/lib/googleAu
 import { guarded } from '@/lib/guard';
 import { isMailConfigured, resolveAppUrl, sendRegistrationEmail } from '@/lib/mail';
 import { returnPath } from '@/lib/returnPath';
+import { dayInTimeZone } from '@/lib/time';
 
 const digest = (v: string) => crypto.createHash('sha256').update(v).digest('hex');
 
@@ -79,7 +80,7 @@ async function handle(req: Request) {
     return res;
   }
 
-  const today = new Date().toISOString().slice(0, 10);
+  const today = dayInTimeZone();
   const randomSecret = crypto.randomBytes(32).toString('hex');
   const [created] = await db
     .insert(students)
